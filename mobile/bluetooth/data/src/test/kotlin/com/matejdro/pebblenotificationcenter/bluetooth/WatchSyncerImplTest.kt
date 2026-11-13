@@ -505,6 +505,8 @@ class WatchSyncerImplTest {
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
+                  0,
+                  0, // Auto-close when opened manually: off
                )
             )
          )
@@ -539,6 +541,8 @@ class WatchSyncerImplTest {
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
+                  0,
+                  0, // Auto-close when opened manually: off
                )
             )
          )
@@ -573,6 +577,8 @@ class WatchSyncerImplTest {
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
+                  0,
+                  0, // Auto-close when opened manually: off
                )
             )
          )
@@ -607,6 +613,44 @@ class WatchSyncerImplTest {
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
+                  0,
+                  0, // Auto-close when opened manually: off
+               )
+            )
+         )
+      )
+   }
+
+   @Test
+   fun `Send updated auto close when opened manually`() = scope.runTest {
+      init(enablePreferences = true)
+      delay(2.seconds)
+
+      preferences.edit {
+         it[GlobalPreferenceKeys.autoCloseManualSeconds] = 300
+      }
+      delay(2.seconds)
+
+      bucketSyncRepository.awaitNextUpdate(0u, emptyList()) shouldBe BucketUpdate(
+         2u,
+         listOf(1u),
+         listOf(
+            Bucket(
+               1u,
+               byteArrayOf(
+                  0b00000100, // Both mutes disabled, defer-new-notifications enabled
+                  0x02,
+                  0x58,
+                  0,
+                  10,
+                  1, // Default text size
+                  1, // Bold sender
+                  1, // Bold message
+                  0, // Light theme
+                  1, // Group into sections
+                  1, // Stack app notifications
+                  0x01,
+                  0x2C, // Auto-close when opened manually: 300 s
                )
             )
          )
@@ -642,6 +686,8 @@ class WatchSyncerImplTest {
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
+                  0,
+                  0, // Auto-close when opened manually: off
                )
             )
          )

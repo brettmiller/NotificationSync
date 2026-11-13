@@ -11,6 +11,8 @@ static const uint16_t DEFAULT_NEW_NOTIFICATION_INTERACTION_TIMEOUT_SECONDS = 10;
 static const uint8_t CONFIG_FLAGS_INDEX = 0;
 static const uint8_t CONFIG_AUTO_CLOSE_SECONDS_INDEX = 1;
 static const uint8_t CONFIG_NEW_NOTIFICATION_INTERACTION_TIMEOUT_SECONDS_INDEX = 3;
+// An enum so it can size the config buffer below.
+enum { CONFIG_AUTO_CLOSE_MANUAL_SECONDS_INDEX = 11 };
 static const uint8_t CONFIG_DEFER_NEW_NOTIFICATIONS_FLAG = 0x04;
 static const uint32_t PERIODIC_VIBRATION_SEGMENTS[] = {50};
 const VibePattern PERIODIC_VIBRATION_PATTERN = {
@@ -87,19 +89,16 @@ void idle_handler_register_timers()
 
 static void maybe_start_auto_close_timer()
 {
-    if (launch_reason() != APP_LAUNCH_PHONE)
-    {
-        return;
-    }
-
-    uint8_t config[5];
+    uint8_t config[CONFIG_AUTO_CLOSE_MANUAL_SECONDS_INDEX + 2];
     if (!load_config(config, sizeof(config)))
     {
         return;
     }
 
-    const uint32_t duration =
-        read_uint16_from_byte_array(config, CONFIG_AUTO_CLOSE_SECONDS_INDEX) * 1000;
+    const uint8_t index = launch_reason() == APP_LAUNCH_PHONE
+                              ? CONFIG_AUTO_CLOSE_SECONDS_INDEX
+                              : CONFIG_AUTO_CLOSE_MANUAL_SECONDS_INDEX;
+    const uint32_t duration = read_uint16_from_byte_array(config, index) * 1000;
     if (duration != 0)
     {
         auto_close_timer = app_timer_register(duration, send_close_me, NULL);
