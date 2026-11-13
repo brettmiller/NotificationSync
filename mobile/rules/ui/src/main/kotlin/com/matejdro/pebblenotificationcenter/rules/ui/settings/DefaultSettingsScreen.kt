@@ -628,7 +628,11 @@ private fun TextSizeRow(
    selected: Int,
    onSelect: (Int) -> Unit,
 ) {
-   val options = listOf("Small" to MaterialTheme.typography.labelMedium, "Default" to MaterialTheme.typography.labelLarge, "Large" to MaterialTheme.typography.titleMedium)
+   val options = listOf(
+      "Small" to MaterialTheme.typography.labelMedium,
+      "Default" to MaterialTheme.typography.labelLarge,
+      "Large" to MaterialTheme.typography.titleMedium,
+   )
    ListItem(
       headlineContent = { Text("Text size") },
       supportingContent = {
@@ -702,14 +706,6 @@ private fun ValueRow(
       colors = ListItemDefaults.colors(containerColor = Color.Transparent),
       modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
    )
-}
-
-private fun summarizeList(values: List<String>): String {
-   return when {
-      values.isEmpty() -> "None"
-      values.size <= 2 -> values.joinToString()
-      else -> "${values.size} set"
-   }
 }
 
 @Composable
@@ -828,16 +824,3 @@ private data class CoreVibrationPattern(
    val name: String,
    val pattern: String,
 )
-
-private fun formatTimeout(seconds: Int): String {
-   if (seconds <= 0) {
-      return "Off"
-   }
-
-   if (seconds % 60 == 0) {
-      val minutes = seconds / 60
-      return "$minutes minute${if (minutes == 1) "" else "s"}"
-   }
-
-   return "$seconds seconds"
-}

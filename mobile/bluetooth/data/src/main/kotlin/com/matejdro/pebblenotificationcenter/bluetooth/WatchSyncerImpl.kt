@@ -320,6 +320,7 @@ private fun String.removeSenderPrefix(sender: String): String {
    }
 }
 
+@Suppress("LongMethod") // A lookup table; splitting it would hide the first-match order.
 internal fun ParsedNotification.pebbleOsIconId(): Int {
    val pkg = this.pkg.lowercase()
    val app = title.lowercase()
