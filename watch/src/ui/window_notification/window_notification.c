@@ -7,6 +7,7 @@
 #include "card.h"
 #include "detail_window.h"
 #include "idle_handler.h"
+#include "list_metrics.h"
 #include "notification_image.h"
 #include "notification_store.h"
 #include "touch_gesture.h"
@@ -14,7 +15,6 @@
 #include "commons/connection/bucket_sync.h"
 
 #define DEFAULT_LIST_HIGHLIGHT GColorFolly
-#define LIST_CELL_HEIGHT 46
 #define MAX_DEFERRED_VIBE_SEGMENTS 16
 // If the phone never answers a launch, stop showing the splash and show what we have.
 #define PHONE_LAUNCH_TIMEOUT_MS 6000
@@ -226,15 +226,16 @@ static void update_app_glance(void)
 
 // ------------------------------------------------------------------------------------------------ list window
 
-#define LIST_HEADER_HEIGHT PBL_IF_ROUND_ELSE(26, 22)
+// Fonts and row heights for the chosen text size (load_text_size).
+static ListMetrics list_style;
 
 static int16_t full_row_height(const ListRow* row)
 {
     if (row != NULL && (row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded)))
     {
-        return LIST_HEADER_HEIGHT;
+        return list_style.header_height + PBL_IF_ROUND_ELSE(4, 0);
     }
-    return LIST_CELL_HEIGHT;
+    return list_style.cell_height;
 }
 
 // ---------------------------------------------------------------------------------- open / close animation
@@ -474,19 +475,20 @@ static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect 
         snprintf(text, sizeof(text), "%s  %d", name, row->count);
     }
 
-    const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+    const GFont font = card_gothic(list_style.header_points, true);
+    const int16_t text_height = list_style.header_points + 4;
     // Categories sit a little further in than their Silent section; opened stacks further still.
     const int16_t indent = row->kind == ROW_STACK ? 16 : row->group >= GROUP_SUGGESTED ? 10 : 0;
 #if PBL_ROUND
-    const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, bounds.size.w - 60, 20),
+    const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, bounds.size.w - 60, text_height + 2),
                                                              GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
     const int16_t left = (bounds.size.w - size.w - 14) / 2 + indent / 2;
 #else
     const int16_t left = 8 + indent;
 #endif
-    const int16_t text_top = (bounds.size.h - 18) / 2;
+    const int16_t text_top = (bounds.size.h - text_height) / 2;
     draw_caret(ctx, GPoint(left + 4, bounds.size.h / 2), row->expanded);
-    graphics_draw_text(ctx, text, font, GRect(left + 14, text_top, bounds.size.w - left - 20, 18),
+    graphics_draw_text(ctx, text, font, GRect(left + 14, text_top, bounds.size.w - left - 20, text_height),
                        GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 
@@ -742,10 +744,10 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     // A closed stack keeps room on the right for its count.
     const int16_t right_room = PBL_IF_ROUND_ELSE(inset, 5) + (row->kind == ROW_STACK ? 22 : 0);
     const GRect text_box = grect_inset(bounds, GEdgeInsets(0, right_room, 0, text_left));
-    const GFont title_font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
-    const GFont subtitle_font = fonts_get_system_font(FONT_KEY_GOTHIC_14);
-    const int16_t title_height = 24;
-    const int16_t subtitle_height = subtitle != NULL ? 14 : 0;
+    const GFont title_font = card_gothic(list_style.title_points, true);
+    const GFont subtitle_font = card_gothic(list_style.subtitle_points, false);
+    const int16_t title_height = list_style.title_points;
+    const int16_t subtitle_height = subtitle != NULL ? list_style.subtitle_points : 0;
     const int16_t top = text_box.origin.y + (text_box.size.h - (title_height + subtitle_height + 10)) / 2;
 
     graphics_draw_text(ctx, title, title_font, GRect(text_box.origin.x, top, text_box.size.w, title_height + 4),
@@ -1737,6 +1739,13 @@ static void load_text_size(void)
     }
     card_set_text_style(config[SETTINGS_TEXT_SIZE_INDEX], config[SETTINGS_SENDER_WEIGHT_INDEX] != 0,
                         config[SETTINGS_MESSAGE_WEIGHT_INDEX] != 0);
+    const ListMetrics style = list_metrics(config[SETTINGS_TEXT_SIZE_INDEX]);
+    const bool heights_changed = style.cell_height != list_style.cell_height;
+    list_style = style;
+    if (heights_changed && menu_layer != NULL)
+    {
+        menu_layer_reload_data(menu_layer);
+    }
     theme_set_dark(config[SETTINGS_THEME_INDEX] == 1);
     notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0);
     apply_list_colors();

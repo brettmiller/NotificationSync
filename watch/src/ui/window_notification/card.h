@@ -1,6 +1,7 @@
 #pragma once
 #include <pebble.h>
 #include "notification_store.h"
+#include "text_size.h"
 
 // Geometry shared with PebbleOS' notification layout (src/fw/services/timeline/notification_layout.c).
 // Round (Gabbro): PebbleOS's LAYOUT_TOP_BANNER_HEIGHT_ROUND (60) less the status bar, its 16 px arrow, and a text
@@ -44,11 +45,10 @@ void card_measure(const NotificationItem* item, const char* body, int16_t width,
 void card_draw(GContext* ctx, const NotificationItem* item, const char* body, const CardMetrics* metrics,
                int16_t width, int16_t origin_y, int16_t counter_index, int16_t counter_total);
 
-#define CARD_TEXT_SIZE_SMALL 0
-#define CARD_TEXT_SIZE_DEFAULT 1
-#define CARD_TEXT_SIZE_LARGE 2
-
 /** Notification text size and weights, as chosen in the phone app's settings. */
 void card_set_text_style(uint8_t size, bool bold_sender, bool bold_message);
+
+/** The system Gothic font closest to `points` (14, 18, 24 or 28). */
+GFont card_gothic(uint8_t points, bool bold);
 
 void card_format_since(char* buffer, size_t size, time_t timestamp);

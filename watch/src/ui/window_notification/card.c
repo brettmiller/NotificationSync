@@ -233,7 +233,7 @@ void card_set_text_style(const uint8_t size, const bool bold_sender, const bool 
     message_bold = bold_message;
 }
 
-static GFont gothic(const uint8_t points, const bool bold)
+GFont card_gothic(const uint8_t points, const bool bold)
 {
     switch (points)
     {
@@ -251,13 +251,13 @@ static GFont gothic(const uint8_t points, const bool bold)
 static GFont header_font(void)
 {
     static const uint8_t points[] = {14, 18, 24};
-    return gothic(points[text_size], sender_bold);
+    return card_gothic(points[text_size], sender_bold);
 }
 
 static GFont body_font(void)
 {
     static const uint8_t points[] = {18, 24, 28};
-    return gothic(points[text_size], message_bold);
+    return card_gothic(points[text_size], message_bold);
 }
 
 static GFont footer_font(void)
