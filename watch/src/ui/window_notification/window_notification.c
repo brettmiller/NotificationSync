@@ -10,6 +10,7 @@
 #include "notification_image.h"
 #include "notification_store.h"
 #include "touch_gesture.h"
+#include "wrap_navigation.h"
 #include "connection/packets.h"
 #include "commons/connection/bucket_sync.h"
 
@@ -1692,12 +1693,71 @@ static void on_details_changed(const uint8_t bucket_id)
 
 // Settings bucket layout (phone: WatchSyncerImpl.syncPreferences): flags, auto close (2), interaction timeout (2),
 // text size.
+#define SETTINGS_FLAGS_INDEX 0
 #define SETTINGS_TEXT_SIZE_INDEX 5
 #define SETTINGS_SENDER_WEIGHT_INDEX 6
 #define SETTINGS_MESSAGE_WEIGHT_INDEX 7
 #define SETTINGS_THEME_INDEX 8
 #define SETTINGS_SECTIONS_INDEX 9
 #define SETTINGS_STACKS_INDEX 10
+#define SETTINGS_WRAP_NAVIGATION_FLAG 0x08
+// Same auto-repeat interval as PebbleOS's own MenuLayer.
+#define LIST_BUTTON_REPEAT_MS 100
+
+// The MenuLayer's own button handling, kept so wrap-around only replaces up and down.
+static ClickConfigProvider menu_click_config_provider;
+static void* menu_click_config_context;
+static bool list_wraps;
+
+static bool list_row_is_notification(const int16_t row)
+{
+    return row_item(notification_store_row(row)) != NULL;
+}
+
+static void list_step(ClickRecognizerRef recognizer, const bool up)
+{
+    // Holding a button stops at the end instead of cycling, like PebbleOS's own wrap-around.
+    const int16_t target = click_recognizer_is_repeating(recognizer)
+                               ? -1
+                               : wrap_navigation_target((int16_t)menu_layer_get_selected_index(menu_layer).row,
+                                                        (int16_t)notification_store_row_count(), up,
+                                                        list_row_is_notification);
+    if (target >= 0)
+    {
+        menu_layer_set_selected_index(menu_layer, MenuIndex(0, target), MenuRowAlignCenter, true);
+        return;
+    }
+    menu_layer_set_selected_next(menu_layer, up, MenuRowAlignCenter, true);
+}
+
+static void list_up_click(ClickRecognizerRef recognizer, void* context)
+{
+    (void)context;
+    list_step(recognizer, true);
+}
+
+static void list_down_click(ClickRecognizerRef recognizer, void* context)
+{
+    (void)context;
+    list_step(recognizer, false);
+}
+
+static void wrapping_list_click_config(void* context)
+{
+    menu_click_config_provider(context);
+    window_single_repeating_click_subscribe(BUTTON_ID_UP, LIST_BUTTON_REPEAT_MS, list_up_click);
+    window_single_repeating_click_subscribe(BUTTON_ID_DOWN, LIST_BUTTON_REPEAT_MS, list_down_click);
+}
+
+static void apply_list_wrap(void)
+{
+    if (list_window == NULL || menu_click_config_provider == NULL)
+    {
+        return;
+    }
+    window_set_click_config_provider_with_context(
+        list_window, list_wraps ? wrapping_list_click_config : menu_click_config_provider, menu_click_config_context);
+}
 
 static void apply_list_colors(void)
 {
@@ -1739,6 +1799,9 @@ static void load_text_size(void)
                         config[SETTINGS_MESSAGE_WEIGHT_INDEX] != 0);
     theme_set_dark(config[SETTINGS_THEME_INDEX] == 1);
     notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0);
+    list_wraps = (config[SETTINGS_FLAGS_INDEX] & SETTINGS_WRAP_NAVIGATION_FLAG) != 0;
+    wrap_navigation_set_enabled(list_wraps);
+    apply_list_wrap();
     apply_list_colors();
     sync_list_selection();
     update_layer_visibility();
@@ -1774,6 +1837,9 @@ static void window_load(Window* window)
     });
     apply_list_colors();
     menu_layer_set_click_config_onto_window(menu_layer, window);
+    menu_click_config_provider = window_get_click_config_provider(window);
+    menu_click_config_context = window_get_click_config_context(window);
+    apply_list_wrap();
     layer_add_child(root, menu_layer_get_layer(menu_layer));
 
     empty_layer = layer_create(bounds);
@@ -1800,6 +1866,8 @@ static void window_load(Window* window)
 static void window_unload(Window* window)
 {
     cancel_pending_alert();
+    menu_click_config_provider = NULL;
+    menu_click_config_context = NULL;
     cancel_launch_timeout();
     if (phone_timeout_timer != NULL)
     {

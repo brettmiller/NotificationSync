@@ -244,6 +244,9 @@ class WatchSyncerImpl(
             if (preferences[GlobalPreferenceKeys.deferNewNotificationsWhileInteracting]) {
                flags = flags or 0x04
             }
+            if (preferences[GlobalPreferenceKeys.watchWrapNavigation]) {
+               flags = flags or 0x08
+            }
 
             val autoClose = preferences[GlobalPreferenceKeys.autoCloseSeconds]
             val interactionTimeout = preferences[GlobalPreferenceKeys.newNotificationInteractionTimeoutSeconds]

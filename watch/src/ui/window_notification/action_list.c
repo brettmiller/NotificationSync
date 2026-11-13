@@ -1,4 +1,5 @@
 #include "action_list.h"
+#include "wrap_navigation.h"
 #include <string.h>
 #include "../theme.h"
 
@@ -402,7 +403,13 @@ void window_notification_action_list_move_up()
         return;
     }
 
-    if (selected_action_index > 0)
+    const int16_t target = wrap_navigation_target((int16_t)selected_action_index, (int16_t)get_num_actions(), true, NULL);
+    if (target >= 0)
+    {
+        selected_action_index = (uint16_t)target;
+        layer_mark_dirty(inline_action_layer);
+    }
+    else if (selected_action_index > 0)
     {
         selected_action_index--;
         layer_mark_dirty(inline_action_layer);
@@ -420,7 +427,13 @@ void window_notification_action_list_move_down()
         return;
     }
 
-    if (selected_action_index + 1 < get_num_actions())
+    const int16_t target = wrap_navigation_target((int16_t)selected_action_index, (int16_t)get_num_actions(), false, NULL);
+    if (target >= 0)
+    {
+        selected_action_index = (uint16_t)target;
+        layer_mark_dirty(inline_action_layer);
+    }
+    else if (selected_action_index + 1 < get_num_actions())
     {
         selected_action_index++;
         layer_mark_dirty(inline_action_layer);
