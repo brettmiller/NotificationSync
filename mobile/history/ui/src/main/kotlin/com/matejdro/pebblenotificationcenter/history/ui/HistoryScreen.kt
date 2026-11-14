@@ -1,15 +1,24 @@
 package com.matejdro.pebblenotificationcenter.history.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -17,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.matejdro.pebblenotificationcenter.history.HistoryEntry
 import com.matejdro.pebblenotificationcenter.navigation.keys.HistoryScreenKey
+import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.ui.components.ProgressErrorSuccessScaffold
 import com.matejdro.pebblenotificationcenter.ui.debugging.PreviewTheme
 import si.inova.kotlinova.compose.components.itemsWithDivider
@@ -45,18 +55,23 @@ class HistoryScreen(
          state::value,
          errorProgressModifier = Modifier.safeDrawingPadding(),
       ) {
-         HistoryScreenContent(it, timeProvider)
+         HistoryScreenContent(it, timeProvider, viewModel::createRule)
       }
    }
 }
 
 @Composable
-private fun HistoryScreenContent(history: List<HistoryEntry>, timeProvider: TimeProvider) {
+private fun HistoryScreenContent(
+   history: List<HistoryEntry>,
+   timeProvider: TimeProvider,
+   createRule: (HistoryEntry, HistoryRuleTarget, MasterSwitch) -> Unit,
+   initiallyOpenMenu: HistoryEntry? = null,
+) {
    LazyColumn(
       contentPadding = WindowInsets.safeDrawing.asPaddingValues(),
    ) {
       itemsWithDivider(history) { historyEntry ->
-         HistoryItem(historyEntry, timeProvider)
+         HistoryItem(historyEntry, timeProvider, createRule, menuInitiallyOpen = historyEntry == initiallyOpenMenu)
       }
    }
 }
@@ -65,8 +80,59 @@ private fun HistoryScreenContent(history: List<HistoryEntry>, timeProvider: Time
 private fun HistoryItem(
    historyEntry: HistoryEntry,
    timeProvider: TimeProvider,
+   createRule: (HistoryEntry, HistoryRuleTarget, MasterSwitch) -> Unit,
+   menuInitiallyOpen: Boolean,
 ) {
-   Column(Modifier.padding(16.dp)) {
+   var menuOpen by remember { mutableStateOf(menuInitiallyOpen) }
+   // Entries from test notifications and from before the update have no package, so no rule can target them.
+   val clickModifier = if (historyEntry.packageName != null) {
+      Modifier.clickable(onClickLabel = stringResource(R.string.create_rule)) { menuOpen = true }
+   } else {
+      Modifier
+   }
+
+   Box {
+      HistoryItemText(historyEntry, timeProvider, clickModifier)
+      DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+         for (option in ruleOptions(historyEntry)) {
+            DropdownMenuItem(
+               text = { Text(stringResource(option.label)) },
+               onClick = {
+                  menuOpen = false
+                  createRule(historyEntry, option.target, option.masterSwitch)
+               },
+            )
+         }
+      }
+   }
+}
+
+private class RuleMenuOption(val label: Int, val target: HistoryRuleTarget, val masterSwitch: MasterSwitch)
+
+private fun ruleOptions(entry: HistoryEntry): List<RuleMenuOption> = buildList {
+   if (entry.channelId != null) {
+      add(RuleMenuOption(R.string.silence_channel, HistoryRuleTarget.CHANNEL, MasterSwitch.MUTE))
+      add(RuleMenuOption(R.string.hide_channel, HistoryRuleTarget.CHANNEL, MasterSwitch.HIDE))
+   }
+   if (entry.channelGroupId != null) {
+      add(RuleMenuOption(R.string.silence_group, HistoryRuleTarget.GROUP, MasterSwitch.MUTE))
+      add(RuleMenuOption(R.string.hide_group, HistoryRuleTarget.GROUP, MasterSwitch.HIDE))
+   }
+   add(RuleMenuOption(R.string.silence_app, HistoryRuleTarget.APP, MasterSwitch.MUTE))
+   add(RuleMenuOption(R.string.hide_app, HistoryRuleTarget.APP, MasterSwitch.HIDE))
+}
+
+@Composable
+private fun HistoryItemText(
+   historyEntry: HistoryEntry,
+   timeProvider: TimeProvider,
+   modifier: Modifier,
+) {
+   Column(
+      modifier
+         .fillMaxWidth()
+         .padding(16.dp)
+   ) {
       Text(historyEntry.notificationTitle, fontWeight = FontWeight.Bold)
       Text(historyEntry.notificationSubtitle)
 
@@ -123,7 +189,31 @@ internal fun HistoryScreenPreview() {
             ),
             FakeAndroidTimeProvider(
                currentTimezone = { ZoneId.of("Europe/Berlin") }
-            )
+            ),
+            createRule = { _, _, _ -> },
+         )
+      }
+   }
+}
+
+@Preview
+@Composable
+internal fun HistoryEntryMenuPreview() {
+   val entry = HistoryEntry(
+      "Opsgenie",
+      "P1 - DB down",
+      ZonedDateTime.of(2026, 1, 10, 9, 30, 0, 0, ZoneId.of("Europe/Berlin")).toInstant(),
+      packageName = "com.opsgenie",
+      channelId = "high_now",
+      channelGroupId = "high",
+   )
+   PreviewTheme {
+      CompositionLocalProvider(LocalDateFormatter provides ComposeAndroidDateTimeFormatter(FakeAndroidDateTimeFormatter())) {
+         HistoryScreenContent(
+            listOf(entry),
+            FakeAndroidTimeProvider(currentTimezone = { ZoneId.of("Europe/Berlin") }),
+            createRule = { _, _, _ -> },
+            initiallyOpenMenu = entry,
          )
       }
    }

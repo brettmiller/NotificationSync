@@ -5,4 +5,11 @@
     <string name="history_notification_muted">Notification was shown, but muted. Reason: %1$s</string>
     <string name="history_notification_hidden">Notification was not shown. Reason: %1$s</string>
     <string name="history_notification_shown">Notification was shown on the watch normally</string>
+    <string name="create_rule">Create a rule</string>
+    <string name="silence_channel">Silence this channel</string>
+    <string name="hide_channel">Hide this channel</string>
+    <string name="silence_group">Silence this group</string>
+    <string name="hide_group">Hide this group</string>
+    <string name="silence_app">Silence this app</string>
+    <string name="hide_app">Hide this app</string>
 </resources>
