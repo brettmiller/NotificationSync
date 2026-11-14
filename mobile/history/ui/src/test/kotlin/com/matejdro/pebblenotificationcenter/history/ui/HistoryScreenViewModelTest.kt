@@ -247,6 +247,30 @@ class HistoryScreenViewModelTest {
       viewModel.activeRules.value shouldBeSuccessWithData emptyMap()
    }
 
+   @Test
+   fun `Unmuting an app with filters keeps its app-wide rule ahead of them`() = scope.runTest {
+      rulesRepository.insert("Default")
+      viewModel.applyRule(opsgenieEntry, HistoryRuleTarget.APP, MasterSwitch.MUTE)
+      runCurrent()
+      val filter = rulesRepository.insert("Opsgenie: test alerts")
+      rulesRepository.updateRulePreferences(
+         filter,
+         RuleOption.conditionAppPackage setTo "com.opsgenie",
+         RuleOption.conditionWhitelistRegexes setTo setOf("test"),
+      )
+
+      viewModel.applyRule(opsgenieEntry, HistoryRuleTarget.APP, null)
+      runCurrent()
+
+      rulesRepository.getAll().first() shouldBeSuccessWithData listOf(
+         RuleMetadata(1, "Default"),
+         RuleMetadata(2, "Opsgenie"),
+         RuleMetadata(3, "Opsgenie: test alerts"),
+      )
+      rulesRepository.getRulePreferences(2).first().asMap().keys.map { it.name } shouldNotContain
+         RuleOption.masterSwitch.key.name
+   }
+
    private val opsgenieEntry = HistoryEntry(
       "Opsgenie",
       "P1 DB down",

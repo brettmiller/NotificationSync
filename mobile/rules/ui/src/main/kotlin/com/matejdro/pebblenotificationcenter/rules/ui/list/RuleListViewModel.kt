@@ -8,6 +8,8 @@ import com.matejdro.pebblenotificationcenter.common.logging.ActionLogger
 import com.matejdro.pebblenotificationcenter.history.HistoryEntry
 import com.matejdro.pebblenotificationcenter.history.HistoryRepository
 import com.matejdro.pebblenotificationcenter.history.SeenApp
+import com.matejdro.pebblenotificationcenter.navigation.instructions.OpenScreenOrReplaceExistingType
+import com.matejdro.pebblenotificationcenter.navigation.keys.RuleDetailsScreenKey
 import com.matejdro.pebblenotificationcenter.navigation.keys.RuleListScreenKey
 import com.matejdro.pebblenotificationcenter.notification.NotificationServiceController
 import com.matejdro.pebblenotificationcenter.notification.api.AppNameProvider
@@ -17,7 +19,10 @@ import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
-import com.matejdro.pebblenotificationcenter.rules.isAppWideRule
+import com.matejdro.pebblenotificationcenter.rules.addFilterRule
+import com.matejdro.pebblenotificationcenter.rules.appFilterIds
+import com.matejdro.pebblenotificationcenter.rules.appWideRuleId
+import com.matejdro.pebblenotificationcenter.rules.findAppWideRule
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
@@ -31,12 +36,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import si.inova.kotlinova.core.outcome.CoroutineResourceManager
 import si.inova.kotlinova.core.outcome.Outcome
+import si.inova.kotlinova.navigation.navigator.Navigator
 import si.inova.kotlinova.navigation.services.ContributesScopedService
 import si.inova.kotlinova.navigation.services.SingleScreenViewModel
 import java.time.Instant
 
+@Suppress("TooManyFunctions") // One per action on the Rules tab and the app sheet.
 @Stable
 @Inject
 @ContributesScopedService
@@ -48,6 +58,7 @@ class RuleListViewModel(
    private val notificationServiceController: NotificationServiceController,
    private val appNameProvider: AppNameProvider,
    private val preferenceStore: DataStore<Preferences>,
+   private val navigator: Navigator,
 ) : SingleScreenViewModel<RuleListScreenKey>(resources.scope) {
    private val _uiState = MutableStateFlow<Outcome<RuleListState>>(Outcome.Progress())
    val uiState: StateFlow<Outcome<RuleListState>> = _uiState
@@ -63,7 +74,7 @@ class RuleListViewModel(
 
       resources.launchResourceControlTask(_uiState) {
          combine(
-            rulesRepository.getAll(),
+            rulesWithPreferences(),
             historyRepository.getHistory(),
             historyRepository.getSeenApps(),
             preferenceStore.data,
@@ -75,9 +86,11 @@ class RuleListViewModel(
                seenAppsOutcome is Outcome.Error -> Outcome.Error(seenAppsOutcome.exception)
                rulesOutcome is Outcome.Success && historyOutcome is Outcome.Success &&
                   seenAppsOutcome is Outcome.Success -> {
+                  // Keeps an open sheet in step with changes made elsewhere, such as the editor's master switch.
+                  appDetailsState.value?.data?.let { refreshOpenSheet(it.packageName, it.appName) }
                   Outcome.Success(
                      buildState(
-                        rules = rulesOutcome.data,
+                        preferencesByRule = rulesOutcome.data,
                         history = historyOutcome.data,
                         seenApps = seenAppsOutcome.data,
                         globalPreferences = globalPreferences,
@@ -175,30 +188,88 @@ class RuleListViewModel(
       }
    }
 
+   fun openAdvanced() = resources.launchWithExceptionReporting {
+      actionLogger.logAction { "RuleListViewModel.openAdvanced()" }
+      val details = appDetailsState.value?.data ?: return@launchWithExceptionReporting
+
+      openRuleEditor(ensureAppWideRule(details))
+   }
+
+   fun addFilter() = resources.launchWithExceptionReporting {
+      actionLogger.logAction { "RuleListViewModel.addFilter()" }
+      val details = appDetailsState.value?.data ?: return@launchWithExceptionReporting
+
+      ensureAppWideRule(details)
+      openRuleEditor(rulesRepository.addFilterRule(details.packageName, "${details.appName}: filter"))
+   }
+
+   fun openRule(id: Int) {
+      actionLogger.logAction { "RuleListViewModel.openRule($id)" }
+      openRuleEditor(id)
+   }
+
+   fun deleteRule(id: Int) = resources.launchWithExceptionReporting {
+      actionLogger.logAction { "RuleListViewModel.deleteRule($id)" }
+
+      rulesRepository.delete(id)
+      refreshRequests.value += 1
+      appDetailsState.value?.data?.let { refreshAfterDetailsRuleChange(it.packageName, it.appName) }
+   }
+
+   private suspend fun ensureAppWideRule(details: NotificationAppDetailsState): Int {
+      return rulesRepository.findAppWideRule(details.packageName)
+         ?: rulesRepository.setAppRule(details.packageName, details.appName, details.appWide.masterSwitch)
+   }
+
+   private fun openRuleEditor(id: Int) {
+      navigator.navigate(OpenScreenOrReplaceExistingType(RuleDetailsScreenKey(id)))
+   }
+
+   private fun rulesWithPreferences(): Flow<Outcome<Map<RuleMetadata, Preferences>>> {
+      return rulesRepository.getAll().flatMapLatest { outcome ->
+         when (outcome) {
+            is Outcome.Progress -> flowOf(Outcome.Progress())
+            is Outcome.Error -> flowOf(Outcome.Error(outcome.exception))
+            is Outcome.Success -> if (outcome.data.isEmpty()) {
+               flowOf(Outcome.Success(emptyMap()))
+            } else {
+               combine(
+                  outcome.data.map { rule -> rulesRepository.getRulePreferences(rule.id).map { rule to it } }
+               ) { Outcome.Success(it.toMap()) }
+            }
+         }
+      }
+   }
+
+   private fun refreshOpenSheet(packageName: String, appName: String) = resources.launchWithExceptionReporting {
+      val details = buildAppDetails(packageName, appName)
+      // The sheet may have been closed or switched to another app while this was built.
+      if (appDetailsState.value?.data?.packageName == packageName) {
+         _appDetailsState.value = Outcome.Success(details)
+      }
+   }
+
    private suspend fun refreshAfterDetailsRuleChange(packageName: String, appName: String) {
       refreshRequests.value += 1
       _appDetailsState.value = Outcome.Success(buildAppDetails(packageName, appName))
    }
 
    private suspend fun buildState(
-      rules: List<RuleMetadata>,
+      preferencesByRule: Map<RuleMetadata, Preferences>,
       history: List<HistoryEntry>,
       seenApps: List<SeenApp>,
       globalPreferences: Preferences,
    ): RuleListState {
-      val preferencesByRule = rules.associateWith { rulesRepository.getRulePreferences(it.id).first() }
       val defaultMasterSwitch = preferencesByRule.defaultMasterSwitch()
-      // Later rules win, so the last app-wide rule of a package is the one in effect (associate keeps the last).
-      val appWideRules = preferencesByRule.entries
-         .filter { (_, preferences) -> preferences.isAppWideRule() }
-         .mapNotNull { (rule, preferences) ->
-            val packageName = preferences[RuleOption.conditionAppPackage] ?: return@mapNotNull null
-            packageName to (rule.id to preferences[RuleOption.masterSwitch])
-         }
-         .toMap()
       val packagesWithRules = preferencesByRule.values.mapNotNullTo(mutableSetOf()) {
          it[RuleOption.conditionAppPackage]
       }
+      val rulePreferences = preferencesByRule.ruleIds()
+      val appWideRules = packagesWithRules.mapNotNull { packageName ->
+         val ruleId = rulePreferences.appWideRuleId(packageName) ?: return@mapNotNull null
+         val masterSwitch = rulePreferences.first { it.first == ruleId }.second[RuleOption.masterSwitch]
+         packageName to (ruleId to masterSwitch)
+      }.toMap()
       val countsByPackage = history.groupingBy { it.packageName }.eachCount()
       val seenByPackage = seenApps.associateBy { it.packageName }
 
@@ -233,6 +304,12 @@ class RuleListViewModel(
          filter = NotificationFilter.entries.firstOrNull {
             it.id == globalPreferences[GlobalPreferenceKeys.ruleListFilter]
          } ?: NotificationFilter.All,
+         otherRules = preferencesByRule
+            .filter { (rule, preferences) ->
+               rule.id != RULE_ID_DEFAULT_SETTINGS && preferences[RuleOption.conditionAppPackage] == null
+            }
+            .keys
+            .toList(),
       )
    }
 
@@ -255,6 +332,13 @@ class RuleListViewModel(
       return result
    }
 
+   private suspend fun lastNotificationByChannel(packageName: String): Map<String?, HistoryEntry> {
+      return historyRepository.getHistory().firstSuccessOrThrow()
+         .filter { it.packageName == packageName && it.channelId != null }
+         .groupBy { it.channelId }
+         .mapValues { (_, entries) -> entries.maxBy { it.time } }
+   }
+
    private suspend fun buildAppDetails(
       packageName: String,
       appName: String,
@@ -272,13 +356,10 @@ class RuleListViewModel(
                channels = preferences[RuleOption.conditionNotificationChannels],
             )
          }
-      val appWideRule = appRules.lastOrNull { it.appWide }
+      val appWideRule = preferencesByRule.appWideRuleId(packageName).let { id -> appRules.firstOrNull { it.id == id } }
       val appWideMasterSwitch = appWideRule?.masterSwitch ?: preferencesByRule.defaultMasterSwitch()
 
-      val lastNotificationByChannel = historyRepository.getHistory().firstSuccessOrThrow()
-         .filter { it.packageName == packageName && it.channelId != null }
-         .groupBy { it.channelId }
-         .mapValues { (_, entries) -> entries.maxBy { it.time } }
+      val lastNotificationByChannel = lastNotificationByChannel(packageName)
 
       val androidGroups = notificationServiceController.getNotificationChannelGroups(packageName)
       val androidChannels = notificationServiceController.getNotificationChannels(packageName)
@@ -343,6 +424,7 @@ class RuleListViewModel(
             explicit = appWideRule != null,
          ),
          groups = groups + listOfNotNull(otherGroup),
+         filters = preferencesByRule.filtersOf(packageName),
       )
    }
 }
@@ -354,6 +436,8 @@ data class RuleListState(
    val defaultMasterSwitch: MasterSwitch,
    val sort: NotificationSort = NotificationSort.Recent,
    val filter: NotificationFilter = NotificationFilter.All,
+   /** Rules tied to no app, such as old copies; listed only so they can be found and removed. */
+   val otherRules: List<RuleMetadata> = emptyList(),
 )
 
 @Stable
@@ -374,6 +458,14 @@ data class NotificationAppDetailsState(
    val appWide: NotificationAppWideRuleState,
    /** Android's groups in Android's order, then "Other" (id null) for ungrouped and removed channels. */
    val groups: List<NotificationChannelGroupState>,
+   /** The app's text filters, in rule order. */
+   val filters: List<AppFilterState> = emptyList(),
+)
+
+@Stable
+data class AppFilterState(
+   val id: Int,
+   val name: String,
 )
 
 @Stable
@@ -431,6 +523,19 @@ private data class AppRule(
    val channels: Set<String>,
 ) {
    val appWide: Boolean = groups.isEmpty() && channels.isEmpty()
+}
+
+private fun Map<RuleMetadata, Preferences>.ruleIds(): List<Pair<Int, Preferences>> {
+   return map { (rule, preferences) -> rule.id to preferences }
+}
+
+private fun Map<RuleMetadata, Preferences>.appWideRuleId(packageName: String): Int? {
+   return ruleIds().appWideRuleId(packageName)
+}
+
+private fun Map<RuleMetadata, Preferences>.filtersOf(packageName: String): List<AppFilterState> {
+   val names = keys.associate { it.id to it.name }
+   return ruleIds().appFilterIds(packageName).map { AppFilterState(it, names.getValue(it)) }
 }
 
 private fun Map<RuleMetadata, Preferences>.defaultMasterSwitch(): MasterSwitch {

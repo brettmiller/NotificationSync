@@ -169,23 +169,8 @@ class RuleDetailsViewModelTest {
    }
 
    @Test
-   fun `Update target app`() = scope.runTest {
+   fun `Update target app of a rule tied to no app`() = scope.runTest {
       insertDefaultRules()
-      rulesRepository.updateRulePreferences(
-         2,
-         RuleOption.conditionAppPackage setTo "pkg",
-         RuleOption.conditionNotificationChannels setTo setOf("C1", "C2"),
-      )
-
-      notificationServiceController.putNotificationChannels(
-         "pkg",
-         listOf(
-            LightNotificationChannel("C1", "Channel 1"),
-            LightNotificationChannel("C2", "Channel 2"),
-            LightNotificationChannel("C3", "Channel 3"),
-         )
-      )
-
       notificationServiceController.putNotificationChannels(
          "pkg2",
          listOf(
@@ -228,7 +213,7 @@ class RuleDetailsViewModelTest {
    }
 
    @Test
-   fun `Changing the target app drops the old app's channel groups`() = scope.runTest {
+   fun `A rule tied to an app locks the app and is not a filter`() = scope.runTest {
       insertDefaultRules()
       rulesRepository.updateRulePreferences(
          2,
@@ -239,33 +224,87 @@ class RuleDetailsViewModelTest {
       viewModel.onServiceRegistered()
       runCurrent()
 
-      viewModel.changeTargetApp("pkg", emptyList())
-      runCurrent()
-      rulesRepository.getRulePreferences(2).first()[RuleOption.conditionNotificationChannelGroups] shouldBe setOf("high")
-
-      viewModel.changeTargetApp("pkg2", emptyList())
-      runCurrent()
-      rulesRepository.getRulePreferences(2).first()[RuleOption.conditionNotificationChannelGroups] shouldBe emptySet()
+      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.apply {
+         appLocked shouldBe true
+         filter shouldBe false
+      }
    }
 
    @Test
-   fun `Update target to null when blank`() = scope.runTest {
+   fun `Changing the app of a rule tied to an app is refused`() = scope.runTest {
       insertDefaultRules()
       rulesRepository.updateRulePreferences(
          2,
          RuleOption.conditionAppPackage setTo "pkg",
+         RuleOption.conditionNotificationChannelGroups setTo setOf("high"),
       )
 
       viewModel.onServiceRegistered()
       runCurrent()
 
+      viewModel.changeTargetApp("pkg2", emptyList())
       viewModel.changeTargetApp("", emptyList())
       runCurrent()
 
-      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.apply {
-         targetAppName shouldBe null
-         targetChannelNames shouldBe emptyList()
+      rulesRepository.getRulePreferences(2).first().apply {
+         this[RuleOption.conditionAppPackage] shouldBe "pkg"
+         this[RuleOption.conditionNotificationChannelGroups] shouldBe setOf("high")
       }
+   }
+
+   @Test
+   fun `A rule tied to no app is not locked`() = scope.runTest {
+      insertDefaultRules()
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.appLocked shouldBe false
+   }
+
+   @Test
+   fun `The app-wide rule is not a filter`() = scope.runTest {
+      insertDefaultRules()
+      rulesRepository.updateRulePreferences(2, RuleOption.conditionAppPackage setTo "pkg")
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.apply {
+         appLocked shouldBe true
+         filter shouldBe false
+      }
+   }
+
+   @Test
+   fun `An app's later rule without channels or groups is a filter, even before it has a regex`() = scope.runTest {
+      insertDefaultRules()
+      rulesRepository.updateRulePreferences(2, RuleOption.conditionAppPackage setTo "pkg")
+      rulesRepository.insert("Rule C")
+      rulesRepository.updateRulePreferences(3, RuleOption.conditionAppPackage setTo "pkg")
+      viewModel.key = RuleDetailsScreenKey(3)
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.apply {
+         appLocked shouldBe true
+         filter shouldBe true
+      }
+   }
+
+   @Test
+   fun `Updating the master switch persists it`() = scope.runTest {
+      insertDefaultRules()
+      rulesRepository.updateRulePreferences(2, RuleOption.conditionAppPackage setTo "pkg")
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.updatePreference(RuleOption.masterSwitch, MasterSwitch.HIDE)
+      runCurrent()
+
+      rulesRepository.getRulePreferences(2).first()[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
    }
 
    @Test
@@ -407,32 +446,6 @@ class RuleDetailsViewModelTest {
 
       viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.blacklistRegexes
          .shouldContainExactly("R2", "R3")
-   }
-
-   @Test
-   fun `Create a copy of the current rule`() = scope.runTest {
-      insertDefaultRules()
-
-      viewModel.onServiceRegistered()
-      runCurrent()
-
-      viewModel.copyRule("Copy of B")
-      runCurrent()
-
-      rulesRepository.getSingle(3).first() shouldBeSuccessWithData RuleMetadata(3, "Copy of B")
-   }
-
-   @Test
-   fun `Navigate to the details of created copy`() = scope.runTest {
-      insertDefaultRules()
-
-      viewModel.onServiceRegistered()
-      runCurrent()
-
-      viewModel.copyRule("Copy of B")
-      runCurrent()
-
-      navigator.backstack.shouldContainExactly(RuleDetailsScreenKey(3))
    }
 
    @Test

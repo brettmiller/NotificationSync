@@ -6,6 +6,7 @@ import com.matejdro.pebblenotificationcenter.FakeNotificationServiceController
 import com.matejdro.pebblenotificationcenter.common.test.InMemoryDataStore
 import com.matejdro.pebblenotificationcenter.history.FakeHistoryRepository
 import com.matejdro.pebblenotificationcenter.history.HistoryEntry
+import com.matejdro.pebblenotificationcenter.navigation.keys.RuleDetailsScreenKey
 import com.matejdro.pebblenotificationcenter.navigation.keys.RuleListScreenKey
 import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannel
 import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannelGroup
@@ -13,6 +14,7 @@ import com.matejdro.pebblenotificationcenter.rules.FakeRulesRepository
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
+import com.matejdro.pebblenotificationcenter.rules.keys.PreferencePair
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import io.kotest.matchers.collections.shouldContainExactly
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.Test
 import si.inova.kotlinova.core.test.TestScopeWithDispatcherProvider
 import si.inova.kotlinova.core.test.outcomes.shouldBeSuccessWithData
 import si.inova.kotlinova.core.test.outcomes.testCoroutineResourceManager
+import si.inova.kotlinova.navigation.test.FakeNavigator
 import java.time.Instant
 
 class RuleListViewModelTest {
@@ -34,6 +37,7 @@ class RuleListViewModelTest {
    private val serviceController = FakeNotificationServiceController()
    private val preferenceStore = InMemoryDataStore<Preferences>(emptyPreferences())
    private val installedAppNames = mutableMapOf<String, String>()
+   private val navigator = FakeNavigator(RuleListScreenKey())
 
    private val viewModel = createViewModel()
 
@@ -45,6 +49,7 @@ class RuleListViewModelTest {
       serviceController,
       { pkg -> installedAppNames[pkg] ?: pkg },
       preferenceStore,
+      navigator,
    ).also { it.key = key }
 
    @Test
@@ -248,7 +253,186 @@ class RuleListViewModelTest {
       opened.appDetailsState.value?.data.shouldNotBeNull().appName shouldBe "Opsgenie"
    }
 
+   @Test
+   fun `Advanced on an app without a rule creates its app-wide rule and opens it`() = scope.runTest {
+      rulesRepository.insert("Default")
+      rulesRepository.updateRulePreferences(1, RuleOption.masterSwitch setTo MasterSwitch.MUTE)
+      rulesRepository.insert("Other app")
+      openSheet()
+
+      viewModel.openAdvanced()
+      runCurrent()
+
+      rulesRepository.getAll().first() shouldBeSuccessWithData listOf(
+         RuleMetadata(1, "Default"),
+         RuleMetadata(3, "Opsgenie"),
+         RuleMetadata(2, "Other app"),
+      )
+      rulesRepository.getRulePreferences(3).first().apply {
+         this[RuleOption.conditionAppPackage] shouldBe "com.opsgenie"
+         this[RuleOption.masterSwitch] shouldBe MasterSwitch.MUTE
+      }
+      navigator.backstack.last() shouldBe RuleDetailsScreenKey(3)
+   }
+
+   @Test
+   fun `Advanced on an app with a rule opens it without creating another`() = scope.runTest {
+      rulesRepository.insert("Default")
+      openSheet()
+      viewModel.setAppMasterSwitch(MasterSwitch.HIDE)
+      runCurrent()
+
+      viewModel.openAdvanced()
+      runCurrent()
+
+      rulesRepository.getAll().first().data.shouldNotBeNull().size shouldBe 2
+      rulesRepository.getRulePreferences(2).first()[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
+      navigator.backstack.last() shouldBe RuleDetailsScreenKey(2)
+   }
+
+   @Test
+   fun `Add filter creates a filter rule after the app's channel rules and opens it`() = scope.runTest {
+      rulesRepository.insert("Default")
+      putOpsgenieChannels()
+      openSheet()
+      viewModel.setChannelMasterSwitch(channel("high_now"), MasterSwitch.SHOW)
+      runCurrent()
+
+      viewModel.addFilter()
+      runCurrent()
+      viewModel.setChannelMasterSwitch(channel("low_now"), MasterSwitch.HIDE)
+      runCurrent()
+      viewModel.setGroupMasterSwitch(group("high", "High priority"), MasterSwitch.MUTE)
+      runCurrent()
+
+      rulesRepository.getAll().first() shouldBeSuccessWithData listOf(
+         RuleMetadata(1, "Default"),
+         RuleMetadata(3, "Opsgenie"),
+         RuleMetadata(6, "Opsgenie: High priority"),
+         RuleMetadata(2, "Opsgenie: Immediately"),
+         RuleMetadata(5, "Opsgenie: Immediately"),
+         RuleMetadata(4, "Opsgenie: filter"),
+      )
+      rulesRepository.getRulePreferences(4).first().apply {
+         this[RuleOption.conditionAppPackage] shouldBe "com.opsgenie"
+         this[RuleOption.conditionNotificationChannels] shouldBe emptySet()
+         this[RuleOption.conditionNotificationChannelGroups] shouldBe emptySet()
+         this[RuleOption.conditionWhitelistRegexes] shouldBe emptySet()
+         this[RuleOption.conditionBlacklistRegexes] shouldBe emptySet()
+      }
+      navigator.backstack.last() shouldBe RuleDetailsScreenKey(4)
+   }
+
+   @Test
+   fun `A filter waiting for its first regex does not replace the app-wide rule`() = scope.runTest {
+      rulesRepository.insert("Default")
+      openSheet()
+      viewModel.addFilter()
+      runCurrent()
+
+      viewModel.setAppMasterSwitch(MasterSwitch.HIDE)
+      runCurrent()
+      viewModel.openAdvanced()
+      runCurrent()
+
+      rulesRepository.getRulePreferences(2).first()[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
+      rulesRepository.getRulePreferences(3).first().contains(RuleOption.masterSwitch.key) shouldBe false
+      navigator.backstack.last() shouldBe RuleDetailsScreenKey(2)
+      viewModel.appDetailsState.value?.data.shouldNotBeNull().filters.map { it.id }.shouldContainExactly(3)
+   }
+
+   @Test
+   fun `The sheet lists only that app's filters, in rule order`() = scope.runTest {
+      rulesRepository.insert("Default")
+      insertRule("Opsgenie", RuleOption.conditionAppPackage setTo "com.opsgenie")
+      insertRule(
+         "Opsgenie: promo",
+         RuleOption.conditionAppPackage setTo "com.opsgenie",
+         RuleOption.conditionBlacklistRegexes setTo setOf("promo"),
+      )
+      insertRule(
+         "Chat: spam",
+         RuleOption.conditionAppPackage setTo "com.chat",
+         RuleOption.conditionWhitelistRegexes setTo setOf("spam"),
+      )
+      insertRule(
+         "Opsgenie: Immediately",
+         RuleOption.conditionAppPackage setTo "com.opsgenie",
+         RuleOption.conditionNotificationChannels setTo setOf("high_now"),
+      )
+      insertRule("Opsgenie: filter", RuleOption.conditionAppPackage setTo "com.opsgenie")
+
+      openSheet().filters.shouldContainExactly(
+         AppFilterState(3, "Opsgenie: promo"),
+         AppFilterState(6, "Opsgenie: filter"),
+      )
+   }
+
+   @Test
+   fun `Deleting a filter removes only that rule`() = scope.runTest {
+      rulesRepository.insert("Default")
+      insertRule("Opsgenie", RuleOption.conditionAppPackage setTo "com.opsgenie")
+      insertRule(
+         "Opsgenie: promo",
+         RuleOption.conditionAppPackage setTo "com.opsgenie",
+         RuleOption.conditionBlacklistRegexes setTo setOf("promo"),
+      )
+      openSheet()
+
+      viewModel.deleteRule(3)
+      runCurrent()
+
+      rulesRepository.getAll().first() shouldBeSuccessWithData listOf(
+         RuleMetadata(1, "Default"),
+         RuleMetadata(2, "Opsgenie"),
+      )
+      viewModel.appDetailsState.value?.data.shouldNotBeNull().filters shouldBe emptyList()
+   }
+
+   @Test
+   fun `Rules tied to no app are listed under Other rules`() = scope.runTest {
+      rulesRepository.insert("Default")
+      insertRule("Copy of Default")
+      insertRule("Opsgenie", RuleOption.conditionAppPackage setTo "com.opsgenie")
+      insertRule("Any app: promo", RuleOption.conditionBlacklistRegexes setTo setOf("promo"))
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.uiState.value.data.shouldNotBeNull().otherRules.shouldContainExactly(
+         RuleMetadata(2, "Copy of Default"),
+         RuleMetadata(4, "Any app: promo"),
+      )
+   }
+
+   @Test
+   fun `Opening a rule goes to its editor`() = scope.runTest {
+      viewModel.openRule(4)
+      runCurrent()
+
+      navigator.backstack.last() shouldBe RuleDetailsScreenKey(4)
+   }
+
+   @Test
+   fun `The open sheet follows master switch changes made in the editor`() = scope.runTest {
+      rulesRepository.insert("Default")
+      insertRule("Opsgenie", RuleOption.conditionAppPackage setTo "com.opsgenie")
+      viewModel.onServiceRegistered()
+      openSheet()
+
+      rulesRepository.updateRulePreferences(2, RuleOption.masterSwitch setTo MasterSwitch.HIDE)
+      runCurrent()
+
+      viewModel.appDetailsState.value?.data.shouldNotBeNull().appWide.masterSwitch shouldBe MasterSwitch.HIDE
+   }
+
+   private suspend fun insertRule(name: String, vararg preferences: PreferencePair<*>) {
+      val id = rulesRepository.insert(name)
+      rulesRepository.updateRulePreferences(id, *preferences)
+   }
+
    private suspend fun kotlinx.coroutines.test.TestScope.openSheet(): NotificationAppDetailsState {
+      putOpsgenieChannels()
       viewModel.openAppDetails(app(ruleId = null).copy(packageName = "com.opsgenie", name = "Opsgenie"))
       runCurrent()
       return viewModel.appDetailsState.value?.data.shouldNotBeNull()

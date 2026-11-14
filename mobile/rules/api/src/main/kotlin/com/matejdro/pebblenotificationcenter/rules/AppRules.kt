@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // Finding, reading and writing the per-app rules stays in one place.
+
 package com.matejdro.pebblenotificationcenter.rules
 
 import androidx.datastore.preferences.core.Preferences
@@ -7,11 +9,11 @@ import kotlinx.coroutines.flow.first
 import si.inova.kotlinova.core.outcome.Outcome
 
 // The Rules tab, History and the watch all write per-app rules through these, so a rule lands in the same place
-// whichever made it. Order is app-wide -> channel groups -> channels: the last matching rule wins, so the most
-// specific one must come last.
+// whichever made it. Order is app-wide -> channel groups -> channels -> filters: the last matching rule wins, so the
+// most specific one must come last.
 
 suspend fun RulesRepository.setAppRule(packageName: String, ruleName: String, masterSwitch: MasterSwitch): Int {
-   val ruleId = findRule(packageName, groups = emptySet(), channels = emptySet()) ?: insert(ruleName)
+   val ruleId = withPreferences().appWideRuleId(packageName) ?: insert(ruleName)
    writeRule(ruleId, packageName, groups = emptySet(), channels = emptySet(), masterSwitch)
 
    val rules = getAllRules()
@@ -31,13 +33,14 @@ suspend fun RulesRepository.setChannelGroupRule(
    val ruleId = findRule(packageName, groups, channels = emptySet()) ?: insert(ruleName)
    writeRule(ruleId, packageName, groups, channels = emptySet(), masterSwitch)
 
-   val others = getAllRules().filter { it.id != ruleId }
-   val firstChannelRule = others.indexOfFirst { rule ->
-      val preferences = getRulePreferences(rule.id).first()
-      preferences[RuleOption.conditionAppPackage] == packageName &&
+   val others = withPreferences().filter { it.first != ruleId }
+   val filters = others.appFilterIds(packageName)
+   val firstChannelRuleOrFilter = others.indexOfFirst { (id, preferences) ->
+      id in filters ||
+         preferences[RuleOption.conditionAppPackage] == packageName &&
          preferences[RuleOption.conditionNotificationChannels].isNotEmpty()
    }
-   moveTo(ruleId, if (firstChannelRule >= 0) firstChannelRule else others.size)
+   moveTo(ruleId, if (firstChannelRuleOrFilter >= 0) firstChannelRuleOrFilter else others.size)
    return ruleId
 }
 
@@ -51,7 +54,9 @@ suspend fun RulesRepository.setChannelRule(
    val ruleId = findRule(packageName, groups = emptySet(), channels) ?: insert(ruleName)
    writeRule(ruleId, packageName, groups = emptySet(), channels, masterSwitch)
 
-   moveTo(ruleId, getAllRules().lastIndex)
+   val others = withPreferences().filter { it.first != ruleId }
+   val firstFilter = others.appFilterIds(packageName).firstOrNull()
+   moveTo(ruleId, if (firstFilter != null) others.indexOfFirst { it.first == firstFilter } else others.size)
    return ruleId
 }
 
@@ -64,7 +69,7 @@ suspend fun RulesRepository.getMasterSwitch(
    groupId: String? = null,
    channelId: String? = null,
 ): MasterSwitch? {
-   val ruleId = findRule(packageName, setOfNotNull(groupId), setOfNotNull(channelId)) ?: return null
+   val ruleId = targetRuleId(packageName, groupId, channelId) ?: return null
    val preferences = getRulePreferences(ruleId).first()
    return preferences[RuleOption.masterSwitch].takeIf { RuleOption.masterSwitch.key in preferences }
 }
@@ -74,12 +79,23 @@ suspend fun RulesRepository.getMasterSwitch(
  * settings stay; a rule that held nothing but its target and the master switch is deleted.
  */
 suspend fun RulesRepository.clearMasterSwitch(packageName: String, groupId: String? = null, channelId: String? = null) {
-   val ruleId = findRule(packageName, setOfNotNull(groupId), setOfNotNull(channelId)) ?: return
+   val ruleId = targetRuleId(packageName, groupId, channelId) ?: return
    val otherSettings = getRulePreferences(ruleId).first().asMap().keys - targetAndMasterSwitchKeys
-   if (otherSettings.isEmpty()) {
+   // The app's filters must come after its app-wide rule, so that rule stays while the app has any.
+   val appWideWithFilters = groupId == null && channelId == null &&
+      withPreferences().appFilterIds(packageName).isNotEmpty()
+   if (otherSettings.isEmpty() && !appWideWithFilters) {
       delete(ruleId)
    } else {
       removeRulePreferences(ruleId, RuleOption.masterSwitch)
+   }
+}
+
+private suspend fun RulesRepository.targetRuleId(packageName: String, groupId: String?, channelId: String?): Int? {
+   return if (groupId == null && channelId == null) {
+      withPreferences().appWideRuleId(packageName)
+   } else {
+      findRule(packageName, setOfNotNull(groupId), setOfNotNull(channelId))
    }
 }
 
@@ -89,6 +105,45 @@ private val targetAndMasterSwitchKeys = setOf(
    RuleOption.conditionNotificationChannels.key,
    RuleOption.masterSwitch.key,
 )
+
+/**
+ * Adds an empty filter for the app, after all of its other rules. The app-wide rule must exist first, or the new
+ * filter, having no regex yet, would itself be taken for the app-wide rule.
+ */
+suspend fun RulesRepository.addFilterRule(packageName: String, ruleName: String): Int {
+   check(withPreferences().appWideRuleId(packageName) != null) { "App-wide rule for $packageName must exist" }
+   val ruleId = insert(ruleName)
+   updateRulePreferences(ruleId, RuleOption.conditionAppPackage setTo packageName)
+   return ruleId
+}
+
+suspend fun RulesRepository.findAppWideRule(packageName: String): Int? = withPreferences().appWideRuleId(packageName)
+
+/** The app's own rule: the first rule for the package with no channel, group or regex condition. */
+fun List<Pair<Int, Preferences>>.appWideRuleId(packageName: String): Int? {
+   return firstOrNull { (id, preferences) -> preferences.isAppScoped(id, packageName) && !preferences.hasRegex() }
+      ?.first
+}
+
+/**
+ * The app's filters, in rule order: its rules with no channel or group condition other than the app-wide rule.
+ * A filter normally has a regex, but one just added has none yet; it is told apart from the app-wide rule by coming
+ * after it, which [setAppRule] and [addFilterRule] guarantee.
+ */
+fun List<Pair<Int, Preferences>>.appFilterIds(packageName: String): List<Int> {
+   val appWideRuleId = appWideRuleId(packageName)
+   return filter { (id, preferences) -> id != appWideRuleId && preferences.isAppScoped(id, packageName) }
+      .map { it.first }
+}
+
+private fun Preferences.isAppScoped(ruleId: Int, packageName: String): Boolean {
+   return ruleId != RULE_ID_DEFAULT_SETTINGS && this[RuleOption.conditionAppPackage] == packageName && isAppWideRule()
+}
+
+fun Preferences.hasRegex(): Boolean {
+   return this[RuleOption.conditionWhitelistRegexes].isNotEmpty() ||
+      this[RuleOption.conditionBlacklistRegexes].isNotEmpty()
+}
 
 private suspend fun RulesRepository.findRule(packageName: String, groups: Set<String>, channels: Set<String>): Int? {
    return getAllRules().lastOrNull { rule ->
@@ -122,6 +177,10 @@ private suspend fun RulesRepository.moveTo(ruleId: Int, targetIndex: Int) {
    if (currentIndex >= 0 && currentIndex != targetIndex && targetIndex > 0) {
       reorder(ruleId, targetIndex)
    }
+}
+
+private suspend fun RulesRepository.withPreferences(): List<Pair<Int, Preferences>> {
+   return getAllRules().map { it.id to getRulePreferences(it.id).first() }
 }
 
 private suspend fun RulesRepository.getAllRules(): List<RuleMetadata> {

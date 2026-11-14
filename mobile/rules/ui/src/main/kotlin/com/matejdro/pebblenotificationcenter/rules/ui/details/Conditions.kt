@@ -61,7 +61,7 @@ internal fun ColumnScope.Conditions(
             appText,
             modifier = Modifier
                .padding(horizontal = 12.dp)
-               .clickable(onClick = changeTargetApp)
+               .clickable(enabled = !state.appLocked, onClick = changeTargetApp)
                .padding(4.dp)
          )
 
@@ -104,7 +104,7 @@ internal fun ColumnScope.Conditions(
                channelsText,
                modifier = Modifier
                   .padding(horizontal = 12.dp)
-                  .clickable(onClick = changeTargetApp)
+                  .clickable(enabled = !state.appLocked, onClick = changeTargetApp)
                   .padding(4.dp)
             )
          }
@@ -145,14 +145,35 @@ internal fun ColumnScope.Conditions(
       }
    }
 
-   if (state.ruleMetadata.id != RULE_ID_DEFAULT_SETTINGS) {
-      FlowRow(
-         Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
-         horizontalArrangement = Arrangement.spacedBy(8.dp)
-      ) {
-         Button(onClick = changeTargetApp) { Text(stringResource(R.string.change_target_app)) }
-         Button(onClick = { addRegex(true) }) { Text("Add whitelist regex") }
-         Button(onClick = { addRegex(false) }) { Text("Add blacklist regex") }
+   ConditionButtons(state, changeTargetApp, addRegex)
+}
+
+@Composable
+private fun ConditionButtons(
+   state: RuleDetailsScreenState,
+   changeTargetApp: () -> Unit,
+   addRegex: (whitelist: Boolean) -> Unit,
+) {
+   Column {
+      if (state.filter && state.whitelistRegexes.isEmpty() && state.blacklistRegexes.isEmpty()) {
+         Text(
+            stringResource(R.string.filter_needs_regex),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp),
+         )
+      }
+
+      if (state.ruleMetadata.id != RULE_ID_DEFAULT_SETTINGS && (!state.appLocked || state.filter)) {
+         FlowRow(
+            Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+         ) {
+            if (!state.appLocked) {
+               Button(onClick = changeTargetApp) { Text(stringResource(R.string.change_target_app)) }
+            }
+            Button(onClick = { addRegex(true) }) { Text("Add whitelist regex") }
+            Button(onClick = { addRegex(false) }) { Text("Add blacklist regex") }
+         }
       }
    }
 }
@@ -233,6 +254,28 @@ internal fun ConditionsWithTargetAppAndRegexesPreview() {
                targetChannelNames = listOf("Channel 1", "Channel 2", "Channel 3"),
                whitelistRegexes = listOf("a.*b", "^aa.bb$"),
                blacklistRegexes = listOf("c+d")
+            ),
+            {},
+            { _, _ -> },
+            {},
+         )
+      }
+   }
+}
+
+// Not registered with Showkase, so the screenshot tests need no new reference images.
+@Preview
+@Composable
+internal fun ConditionsLockedAppFilterPreview() {
+   PreviewTheme {
+      Column {
+         Conditions(
+            state = RuleDetailsScreenState(
+               ruleMetadata = RuleMetadata(3, "Opsgenie: filter"),
+               preferences = emptyPreferences(),
+               targetAppName = "Opsgenie",
+               appLocked = true,
+               filter = true,
             ),
             {},
             { _, _ -> },

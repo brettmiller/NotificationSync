@@ -12,6 +12,8 @@ import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import com.matejdro.pebblenotificationcenter.rules.findAppWideRule
+import com.matejdro.pebblenotificationcenter.rules.isAppWideRule
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
@@ -30,7 +32,6 @@ import si.inova.kotlinova.core.outcome.CoroutineResourceManager
 import si.inova.kotlinova.core.outcome.Outcome
 import si.inova.kotlinova.core.outcome.mapDataSuspend
 import si.inova.kotlinova.navigation.instructions.goBack
-import si.inova.kotlinova.navigation.instructions.replaceTopWith
 import si.inova.kotlinova.navigation.navigator.Navigator
 import si.inova.kotlinova.navigation.services.ContributesScopedService
 import si.inova.kotlinova.navigation.services.SingleScreenViewModel
@@ -99,7 +100,10 @@ class RuleDetailsViewModel(
                      targetChannelNames = targetChannelNames,
                      targetChannelGroupNames = targetChannelGroupNames,
                      whitelistRegexes = preferences[RuleOption.conditionWhitelistRegexes].toList(),
-                     blacklistRegexes = preferences[RuleOption.conditionBlacklistRegexes].toList()
+                     blacklistRegexes = preferences[RuleOption.conditionBlacklistRegexes].toList(),
+                     appLocked = targetAppPackage != null,
+                     filter = targetAppPackage != null && preferences.isAppWideRule() &&
+                        rulesRepository.findAppWideRule(targetAppPackage) != key.id,
                   )
                }
             }
@@ -141,6 +145,8 @@ class RuleDetailsViewModel(
       val nullableAppPkg = appPkg.takeIf(String::isNotBlank)
       val ruleId = this@RuleDetailsViewModel.key.id
       val previousPreferences = rulesRepository.getRulePreferences(ruleId).first()
+      // An app's rules are found by their app; moving one to another app would orphan it.
+      if (previousPreferences[RuleOption.conditionAppPackage] != null) return@launchWithExceptionReporting
       // Groups can't be edited here; they belong to the old app, so keeping them would make the rule match nothing.
       val groups = previousPreferences[RuleOption.conditionNotificationChannelGroups]
          .takeIf { previousPreferences[RuleOption.conditionAppPackage] == nullableAppPkg }
@@ -176,13 +182,6 @@ class RuleDetailsViewModel(
       }
    }
 
-   fun copyRule(newName: String) = resources.launchResourceControlTask(_uiState) {
-      actionLogger.logAction { "RuleDetailsViewModel.copyRule(newName = $newName)" }
-
-      val newId = rulesRepository.copyRule(key.id, newName)
-      navigator.replaceTopWith(RuleDetailsScreenKey(newId))
-   }
-
    private suspend fun updateRegexes(whitelist: Boolean, update: (List<String>) -> List<String>) {
       val data = uiState.value.data ?: return
       val existingValue = if (whitelist) data.whitelistRegexes else data.blacklistRegexes
@@ -202,4 +201,8 @@ data class RuleDetailsScreenState(
    val targetChannelGroupNames: List<String> = emptyList(),
    val whitelistRegexes: List<String> = emptyList(),
    val blacklistRegexes: List<String> = emptyList(),
+   /** Tied to an app (app-wide, group, channel or filter rule), so the app can't be changed here. */
+   val appLocked: Boolean = false,
+   /** One of an app's text filters, the only app-tied rule whose regexes are edited here. */
+   val filter: Boolean = false,
 )

@@ -31,6 +31,8 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -48,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -60,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.matejdro.pebblenotificationcenter.navigation.keys.RuleListScreenKey
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
+import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.ui.R
 import com.matejdro.pebblenotificationcenter.ui.components.ProgressErrorSuccessScaffold
 import com.matejdro.pebblenotificationcenter.ui.debugging.FullScreenPreviews
@@ -74,6 +78,7 @@ import si.inova.kotlinova.navigation.screens.InjectNavigationScreen
 import si.inova.kotlinova.navigation.screens.Screen
 import java.time.Instant
 import java.time.format.FormatStyle
+import com.matejdro.pebblenotificationcenter.sharedresources.R as sharedR
 
 @InjectNavigationScreen
 class RuleListScreen(
@@ -102,10 +107,25 @@ class RuleListScreen(
             setAppMasterSwitch = viewModel::setAppMasterSwitch,
             setGroupMasterSwitch = viewModel::setGroupMasterSwitch,
             setChannelMasterSwitch = viewModel::setChannelMasterSwitch,
+            ruleActions = RuleActions(
+               openAdvanced = viewModel::openAdvanced,
+               addFilter = viewModel::addFilter,
+               openRule = viewModel::openRule,
+               deleteRule = viewModel::deleteRule,
+            ),
          )
       }
    }
 }
+
+private class RuleActions(
+   val openAdvanced: () -> Unit,
+   val addFilter: () -> Unit,
+   val openRule: (Int) -> Unit,
+   val deleteRule: (Int) -> Unit,
+)
+
+private val previewRuleActions = RuleActions({}, {}, {}, {})
 
 @Composable
 private fun RuleListScreenContent(
@@ -121,6 +141,7 @@ private fun RuleListScreenContent(
    setAppMasterSwitch: (MasterSwitch) -> Unit,
    setGroupMasterSwitch: (NotificationChannelGroupState, MasterSwitch) -> Unit,
    setChannelMasterSwitch: (NotificationChannelRuleState, MasterSwitch) -> Unit,
+   ruleActions: RuleActions,
 ) {
    if (appDetailsOutcome != null) {
       NotificationTypeListScreen(
@@ -130,6 +151,7 @@ private fun RuleListScreenContent(
          setAppMasterSwitch = setAppMasterSwitch,
          setGroupMasterSwitch = setGroupMasterSwitch,
          setChannelMasterSwitch = setChannelMasterSwitch,
+         ruleActions = ruleActions,
       )
       return
    }
@@ -282,6 +304,19 @@ private fun RuleListScreenContent(
             onEnabledChanged = { setAppEnabled(app, it) },
          )
       }
+
+      if (state.otherRules.isNotEmpty()) {
+         item {
+            SectionHeader(
+               title = stringResource(R.string.other_rules),
+               subtitle = stringResource(R.string.other_rules_description),
+            )
+         }
+
+         items(items = state.otherRules, key = { "rule-${it.id}" }) { rule ->
+            EditableRuleRow(rule.id, rule.name, ruleActions)
+         }
+      }
    }
 }
 
@@ -293,6 +328,7 @@ private fun NotificationTypeListScreen(
    setAppMasterSwitch: (MasterSwitch) -> Unit,
    setGroupMasterSwitch: (NotificationChannelGroupState, MasterSwitch) -> Unit,
    setChannelMasterSwitch: (NotificationChannelRuleState, MasterSwitch) -> Unit,
+   ruleActions: RuleActions,
 ) {
    BackHandler(onBack = onBack)
 
@@ -337,6 +373,7 @@ private fun NotificationTypeListScreen(
             setAppMasterSwitch = setAppMasterSwitch,
             setGroupMasterSwitch = setGroupMasterSwitch,
             setChannelMasterSwitch = setChannelMasterSwitch,
+            ruleActions = ruleActions,
          )
       }
    }
@@ -348,6 +385,7 @@ private fun LazyListScope.appDetails(
    setAppMasterSwitch: (MasterSwitch) -> Unit,
    setGroupMasterSwitch: (NotificationChannelGroupState, MasterSwitch) -> Unit,
    setChannelMasterSwitch: (NotificationChannelRuleState, MasterSwitch) -> Unit,
+   ruleActions: RuleActions,
 ) {
    item {
       AppDetailsHeader(details)
@@ -393,6 +431,83 @@ private fun LazyListScope.appDetails(
          )
       }
    }
+
+   appRuleActions(details, ruleActions)
+}
+
+private fun LazyListScope.appRuleActions(details: NotificationAppDetailsState, ruleActions: RuleActions) {
+   if (details.filters.isNotEmpty()) {
+      item {
+         SectionHeader(title = stringResource(R.string.filters), subtitle = null)
+      }
+      items(items = details.filters, key = { "filter-${it.id}" }) { filter ->
+         EditableRuleRow(filter.id, filter.name, ruleActions)
+      }
+   }
+
+   item {
+      ActionRow(
+         title = stringResource(R.string.add_filter),
+         subtitle = stringResource(R.string.add_filter_description),
+         onClick = ruleActions.addFilter,
+      )
+   }
+
+   item {
+      ActionRow(
+         title = stringResource(R.string.advanced_app_rule),
+         subtitle = stringResource(R.string.advanced_app_rule_description),
+         onClick = ruleActions.openAdvanced,
+      )
+   }
+}
+
+@Composable
+private fun SectionHeader(title: String, subtitle: String?) {
+   Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 8.dp)) {
+      Text(
+         text = title,
+         style = MaterialTheme.typography.titleMedium,
+         color = MaterialTheme.colorScheme.primary,
+         modifier = Modifier.semantics { heading() },
+      )
+      if (subtitle != null) {
+         Text(text = subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+   }
+   HorizontalDivider()
+}
+
+@Composable
+private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
+   ListItem(
+      headlineContent = { Text(title) },
+      supportingContent = { Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+      shadowElevation = 0.dp,
+      modifier = Modifier.clickable(onClick = onClick),
+   )
+   HorizontalDivider()
+}
+
+@Composable
+private fun EditableRuleRow(id: Int, name: String, ruleActions: RuleActions) {
+   ListItem(
+      headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+      trailingContent = {
+         IconButton(onClick = { ruleActions.deleteRule(id) }) {
+            Icon(
+               painterResource(sharedR.drawable.ic_delete),
+               contentDescription = stringResource(R.string.delete_rule_named, name),
+            )
+         }
+      },
+      shadowElevation = 0.dp,
+      modifier = Modifier.clickable(
+         onClickLabel = stringResource(R.string.edit_rule_named, name),
+         onClick = { ruleActions.openRule(id) },
+      ),
+   )
+   HorizontalDivider()
 }
 
 @Composable
@@ -684,6 +799,7 @@ internal fun RuleListScreenPreview() {
             ),
             defaultEnabled = true,
             defaultMasterSwitch = MasterSwitch.SHOW,
+            otherRules = listOf(RuleMetadata(7, "Copy of Default Settings")),
          ),
          appDetailsOutcome = null,
          timeProvider = FakeAndroidTimeProvider(),
@@ -696,6 +812,7 @@ internal fun RuleListScreenPreview() {
          setAppMasterSwitch = {},
          setGroupMasterSwitch = { _, _ -> },
          setChannelMasterSwitch = { _, _ -> },
+         ruleActions = previewRuleActions,
       )
    }
 }
@@ -736,6 +853,7 @@ internal fun RuleListAppSheetPreview() {
                      ),
                   ),
                ),
+               filters = listOf(AppFilterState(5, "Opsgenie: promo")),
             )
          ),
          timeProvider = FakeAndroidTimeProvider(),
@@ -748,6 +866,7 @@ internal fun RuleListAppSheetPreview() {
          setAppMasterSwitch = {},
          setGroupMasterSwitch = { _, _ -> },
          setChannelMasterSwitch = { _, _ -> },
+         ruleActions = previewRuleActions,
       )
    }
 }

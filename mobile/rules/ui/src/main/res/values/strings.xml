@@ -33,8 +33,6 @@
     <string name="blacklist_regex_condition_prefix">"• Notification does not contain "</string>
     <string name="enter_regular_expression">Enter regular expression</string>
     <string name="edit_regular_expression">Edit regular expression</string>
-    <string name="name_of_the_copied_rule">Name of the copied rule</string>
-    <string name="copy_rule">Copy rule</string>
     <string name="create_a_blank_rule">Create a blank rule</string>
     <string name="hide_an_app">Hide an app</string>
     <string name="mute_an_app">Mute an app</string>
@@ -181,4 +179,14 @@
     <string name="reset">Reset</string>
     <string name="reset_watch_mirror">Reset watch mirror</string>
     <string name="reset_watch_mirror_description">Clear Notification Sync\'s watch-side notification cache and rebuild it from Android\'s current notification shade.</string>
+    <string name="filter_needs_regex">Add a regex below. Without one, this filter applies to every notification from the app.</string>
+    <string name="advanced_app_rule">Advanced…</string>
+    <string name="advanced_app_rule_description">Every option for this app, such as vibration and actions</string>
+    <string name="add_filter">Add filter…</string>
+    <string name="add_filter_description">Act on this app\'s notifications whose text matches a pattern</string>
+    <string name="filters">Filters</string>
+    <string name="edit_rule_named">Edit %1$s</string>
+    <string name="delete_rule_named">Delete %1$s</string>
+    <string name="other_rules">Other rules</string>
+    <string name="other_rules_description">Rules not tied to an app, such as old copies</string>
 </resources>
