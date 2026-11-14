@@ -7,10 +7,8 @@
 #define REQUEST_RETRY_MS 250
 #define REQUEST_MAX_TRIES 20
 #define TRANSFER_TIMEOUT_MS 20000
-// Also covers "no image" (setting off, app gone), so turning the setting on shows icons without a relaunch.
+// Also covers "no image" (setting off, app gone).
 #define APP_ICON_RETRY_AFTER_S 30
-// A shown icon is asked again after this, so turning the setting off (or an app update) reaches the watch.
-#define APP_ICON_REFRESH_AFTER_S 60
 
 typedef enum
 {
@@ -26,7 +24,7 @@ typedef struct
     IconState state;
     GBitmap* bitmap;
     uint32_t last_used;
-    /** When it last became ready or failed. */
+    /** When it failed. */
     time_t resolved_at;
 } IconSlot;
 
@@ -34,23 +32,13 @@ static IconSlot slots[APP_ICON_SLOTS];
 static uint32_t use_clock;
 static IconSlot* pending;
 static uint8_t pending_bucket;
-// Decoded apart from the slot, so a refreshed icon keeps showing the old one until the new one is complete.
+// The transfer being decoded (asked for or not): the phone sends one icon at a time.
 static GBitmap* incoming;
+static uint8_t incoming_bucket;
 static uint8_t request_tries;
 static AppTimer* retry_timer;
 static AppTimer* timeout_timer;
 static void (*listener)(void);
-
-static uint32_t hash_app_name(const char* name)
-{
-    // djb2; 0 is kept for "no key" so an empty slot never matches.
-    uint32_t hash = 5381;
-    for (const char* c = name; *c != '\0'; c++)
-    {
-        hash = hash * 33 + (uint8_t)*c;
-    }
-    return hash != 0 ? hash : 1;
-}
 
 static void cancel_timer(AppTimer** timer)
 {
@@ -70,26 +58,34 @@ static void empty_slot(IconSlot* slot)
     *slot = (IconSlot){0};
 }
 
-static void end_request(void)
+static void drop_incoming(void)
 {
-    cancel_timer(&retry_timer);
-    cancel_timer(&timeout_timer);
     if (incoming != NULL)
     {
         gbitmap_destroy(incoming);
         incoming = NULL;
     }
+}
+
+static void end_request(void)
+{
+    cancel_timer(&retry_timer);
+    cancel_timer(&timeout_timer);
+    drop_incoming();
     pending = NULL;
+}
+
+static void notify(void)
+{
+    if (listener != NULL)
+    {
+        listener();
+    }
 }
 
 static void resolve(const IconState state)
 {
     IconSlot* slot = pending;
-    if (slot->bitmap != NULL)
-    {
-        gbitmap_destroy(slot->bitmap);
-    }
-    slot->bitmap = NULL;
     if (state == IconReady)
     {
         slot->bitmap = incoming;
@@ -98,22 +94,12 @@ static void resolve(const IconState state)
     end_request();
     slot->state = state;
     slot->resolved_at = time(NULL);
-    if (listener != NULL)
-    {
-        listener();
-    }
+    notify();
 }
 
-/** The phone never answered: a refreshed icon is kept and asked again later, a new one counts as failed. */
 static void give_up(void)
 {
-    if (pending->state != IconReady)
-    {
-        resolve(IconFailed);
-        return;
-    }
-    pending->resolved_at = time(NULL);
-    end_request();
+    resolve(IconFailed);
 }
 
 static void on_transfer_timeout(void* context)
@@ -164,19 +150,24 @@ static IconSlot* find(const uint32_t key)
     return NULL;
 }
 
-/** An empty slot, else the least recently used one. */
+/** An empty slot, else the least recently used one; never the one the request in flight will fill. */
 static IconSlot* victim(void)
 {
-    IconSlot* oldest = &slots[0];
+    IconSlot* oldest = NULL;
     for (int i = 0; i < APP_ICON_SLOTS; i++)
     {
-        if (slots[i].state == IconEmpty)
+        IconSlot* slot = &slots[i];
+        if (slot == pending)
         {
-            return &slots[i];
+            continue;
         }
-        if (slots[i].last_used < oldest->last_used)
+        if (slot->state == IconEmpty)
         {
-            oldest = &slots[i];
+            return slot;
+        }
+        if (oldest == NULL || slot->last_used < oldest->last_used)
+        {
+            oldest = slot;
         }
     }
     return oldest;
@@ -192,25 +183,17 @@ static void start_request(IconSlot* slot, const uint8_t bucket_id)
 
 GBitmap* app_icon_get(const NotificationItem* item)
 {
-    if (item == NULL || item->app_name[0] == '\0')
+    if (item == NULL || item->app_key == 0)
     {
         return NULL;
     }
-    const uint32_t key = hash_app_name(item->app_name);
+    const uint32_t key = item->app_key;
     IconSlot* slot = find(key);
     if (slot != NULL)
     {
         slot->last_used = ++use_clock;
-        const time_t age = time(NULL) - slot->resolved_at;
-        const bool ready = slot->state == IconReady;
-        if (slot->state == IconPending || pending != NULL ||
-            age < (ready ? APP_ICON_REFRESH_AFTER_S : APP_ICON_RETRY_AFTER_S))
+        if (slot->state != IconFailed || pending != NULL || time(NULL) - slot->resolved_at < APP_ICON_RETRY_AFTER_S)
         {
-            return slot->bitmap;
-        }
-        if (ready)
-        {
-            start_request(slot, item->bucket_id);
             return slot->bitmap;
         }
     }
@@ -231,13 +214,56 @@ GBitmap* app_icon_get(const NotificationItem* item)
     return NULL;
 }
 
+/** Key of the app of an icon nobody asked for, if it is in the list and has no slot yet (else 0: not wanted). */
+static uint32_t unasked_key(const uint8_t bucket_id)
+{
+    const NotificationItem* item = notification_store_item_by_bucket(bucket_id);
+    if (item == NULL || item->app_key == 0 || find(item->app_key) != NULL)
+    {
+        return 0;
+    }
+    return item->app_key;
+}
+
+static void store_unasked(const uint32_t key)
+{
+    IconSlot* slot = victim();
+    empty_slot(slot);
+    *slot = (IconSlot){.key = key, .state = IconReady, .bitmap = incoming, .last_used = ++use_clock};
+    incoming = NULL;
+    notify();
+}
+
 void app_icon_receive(const uint8_t* data, const size_t length)
 {
-    if (length < 4 || pending == NULL || data[0] != pending_bucket)
+    if (length < 4)
     {
         return;
     }
-    switch (image_chunk_receive(&incoming, data, length, GSize(APP_ICON_SIZE, APP_ICON_SIZE)))
+    const uint8_t bucket = data[0];
+    const bool asked = pending != NULL && bucket == pending_bucket;
+    // Checked on every chunk, so an app that got a slot meanwhile (asked, or already stored) is not stored twice.
+    const uint32_t key = asked ? 0 : unasked_key(bucket);
+    if (!asked && key == 0)
+    {
+        return;
+    }
+    if (bucket != incoming_bucket)
+    {
+        // Another transfer took over: the half-decoded one is never completed.
+        drop_incoming();
+        incoming_bucket = bucket;
+    }
+    const ImageChunkResult result = image_chunk_receive(&incoming, data, length, GSize(APP_ICON_SIZE, APP_ICON_SIZE));
+    if (!asked)
+    {
+        if (result == IMAGE_CHUNK_DONE)
+        {
+            store_unasked(key);
+        }
+        return;
+    }
+    switch (result)
     {
     case IMAGE_CHUNK_NO_IMAGE:
         resolve(IconFailed);
@@ -261,10 +287,7 @@ void app_icon_cancel_request(void)
     }
     IconSlot* slot = pending;
     end_request();
-    if (slot->state == IconPending)
-    {
-        empty_slot(slot);
-    }
+    empty_slot(slot);
 }
 
 void app_icon_set_listener(void (*on_changed)(void))
@@ -280,4 +303,5 @@ void app_icon_clear(void)
         empty_slot(&slots[i]);
     }
     use_clock = 0;
+    incoming_bucket = 0;
 }

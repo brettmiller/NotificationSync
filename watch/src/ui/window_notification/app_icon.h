@@ -5,9 +5,9 @@
 
 /**
  * Real launcher icons of the apps in the list (packet 19), drawn instead of the stock icon once they are here.
- * A few slots keyed by a hash of the app name, least recently used evicted, one request to the phone at a time.
- * Lives only in RAM. A shown icon is asked for again after a minute, so switching Real app icons off (or an app
- * update) reaches the watch without a relaunch.
+ * A few slots keyed by the item's app_key, least recently used evicted, one request to the phone at a time. The phone
+ * also sends the newest apps' icons unasked after the list sync. Lives only in RAM, so each launch gets fresh icons
+ * (and a Real app icons change applies on the next launch).
  */
 #define APP_ICON_SLOTS 8
 /** One square size for the list row and the card banner (30x25 box), so each app needs one transfer. */
@@ -16,7 +16,7 @@
 /** The app's icon if it is here, else NULL (draw the stock icon); a miss asks the phone for it. */
 GBitmap* app_icon_get(const NotificationItem* item);
 
-/** Phone -> watch icon chunk (packet 19, same framing as photos). */
+/** Phone -> watch icon chunk (packet 19, same framing as photos): an answer, or unasked for an app in the list. */
 void app_icon_receive(const uint8_t* data, size_t length);
 
 /** A photo needs the connection: drop the request in flight, it is asked again on the next draw. */
