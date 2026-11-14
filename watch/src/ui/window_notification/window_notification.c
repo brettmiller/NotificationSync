@@ -1692,6 +1692,8 @@ static void on_details_changed(const uint8_t bucket_id)
 
 // Settings bucket layout (phone: WatchSyncerImpl.syncPreferences): flags, auto close (2), interaction timeout (2),
 // text size.
+#define SETTINGS_FLAGS_INDEX 0
+#define SETTINGS_FLAG_NEWEST_SECTION_FIRST 0x10
 #define SETTINGS_TEXT_SIZE_INDEX 5
 #define SETTINGS_SENDER_WEIGHT_INDEX 6
 #define SETTINGS_MESSAGE_WEIGHT_INDEX 7
@@ -1738,7 +1740,8 @@ static void load_text_size(void)
     card_set_text_style(config[SETTINGS_TEXT_SIZE_INDEX], config[SETTINGS_SENDER_WEIGHT_INDEX] != 0,
                         config[SETTINGS_MESSAGE_WEIGHT_INDEX] != 0);
     theme_set_dark(config[SETTINGS_THEME_INDEX] == 1);
-    notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0);
+    notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0,
+                                    (config[SETTINGS_FLAGS_INDEX] & SETTINGS_FLAG_NEWEST_SECTION_FIRST) != 0);
     apply_list_colors();
     sync_list_selection();
     update_layer_visibility();

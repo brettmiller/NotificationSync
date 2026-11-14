@@ -27,6 +27,7 @@ static uint8_t row_count = 0;
 
 static bool group_sections = false;
 static bool group_stacks = false;
+static bool newest_section_first = false;
 
 // Closed sections and categories (bit per GROUP_*), remembered between launches. Silent starts closed.
 #define STORAGE_COLLAPSED_GROUPS 3500
@@ -350,9 +351,29 @@ static uint8_t count_in_group(const uint8_t group, const bool with_categories)
     return count;
 }
 
+// Whether the newest Notifications item is newer than every Conversation (Silent never counts).
+static bool notifications_newest(void)
+{
+    time_t newest_conversation = 0;
+    time_t newest_notification = 0;
+    for (uint8_t i = 0; i < item_count; i++)
+    {
+        if (items[i].group == GROUP_CONVERSATIONS && items[i].receive_time > newest_conversation)
+        {
+            newest_conversation = items[i].receive_time;
+        }
+        else if (items[i].group == GROUP_NOTIFICATIONS && items[i].receive_time > newest_notification)
+        {
+            newest_notification = items[i].receive_time;
+        }
+    }
+    return newest_notification > newest_conversation;
+}
+
 /**
  * Lays the notifications out like the phone's shade: sections (Conversations, Notifications, Silent with its
- * categories) in that order, each in the phone's own order, with an app's stacked notifications kept together
+ * categories) in that order (Notifications first when newest section first is on and it holds the newest one),
+ * each in the phone's own order, with an app's stacked notifications kept together
  * at the place of its newest one. Builds both the card order and the list rows.
  */
 static void rebuild_layout(void)
@@ -361,8 +382,18 @@ static void rebuild_layout(void)
     uint8_t placed_count = 0;
     row_count = 0;
 
-    for (uint8_t group = 0; group < GROUP_COUNT; group++)
+    const bool notifications_first = group_sections && newest_section_first && notifications_newest();
+    for (uint8_t step = 0; step < GROUP_COUNT; step++)
     {
+        uint8_t group = step;
+        if (notifications_first && step == GROUP_CONVERSATIONS)
+        {
+            group = GROUP_NOTIFICATIONS;
+        }
+        else if (notifications_first && step == GROUP_NOTIFICATIONS)
+        {
+            group = GROUP_CONVERSATIONS;
+        }
         const uint8_t total = count_in_group(group, true);
         if (total == 0)
         {
@@ -411,14 +442,15 @@ static void rebuild_layout(void)
     }
 }
 
-void notification_store_set_grouping(const bool sections, const bool stacks)
+void notification_store_set_grouping(const bool sections, const bool stacks, const bool newest_first)
 {
-    if (sections == group_sections && stacks == group_stacks)
+    if (sections == group_sections && stacks == group_stacks && newest_first == newest_section_first)
     {
         return;
     }
     group_sections = sections;
     group_stacks = stacks;
+    newest_section_first = newest_first;
     rebuild_layout();
 }
 

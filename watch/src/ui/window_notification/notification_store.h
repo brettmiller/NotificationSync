@@ -111,8 +111,11 @@ void notification_store_on_details_unavailable(uint8_t bucket_id);
 bool notification_store_is_live(void);
 void notification_store_set_settings_listener(void (*listener)(void));
 
-/** Group into the phone's sections (with headers) and/or stack an app's notifications. */
-void notification_store_set_grouping(bool sections, bool stacks);
+/**
+ * Group into the phone's sections (with headers) and/or stack an app's notifications. newest_first puts
+ * Notifications above Conversations while it holds the newer of the two.
+ */
+void notification_store_set_grouping(bool sections, bool stacks, bool newest_first);
 /** Rows of the list: headers, stacks and notifications, as currently opened and closed. */
 uint8_t notification_store_row_count(void);
 const ListRow* notification_store_row(uint8_t row);

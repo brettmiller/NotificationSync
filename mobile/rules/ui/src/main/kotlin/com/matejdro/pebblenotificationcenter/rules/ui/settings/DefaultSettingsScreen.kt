@@ -324,6 +324,15 @@ private fun DefaultSettingsContent(
                checked = grouped,
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchGroupSections, it) },
             )
+            Nested(enabled = grouped) {
+               SwitchRow(
+                  title = "Newest section first",
+                  description = "Put Notifications above Conversations when it has the newest one. Silent stays last.",
+                  checked = globalPreferences[GlobalPreferenceKeys.watchNewestSectionFirst],
+                  enabled = grouped,
+                  onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchNewestSectionFirst, it) },
+               )
+            }
             SwitchRow(
                title = "Stack each app",
                description = "Fold several notifications from one app into one row, so a busy app doesn't fill the list.",

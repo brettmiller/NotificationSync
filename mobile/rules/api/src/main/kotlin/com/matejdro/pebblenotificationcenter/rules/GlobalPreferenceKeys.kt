@@ -45,6 +45,9 @@ object GlobalPreferenceKeys {
    /** Watch list in the phone's sections (Conversations, Notifications, Silent) with headers. */
    val watchGroupSections = BooleanPreferenceKeyWithDefault("watch_group_sections", true)
 
+   /** With sections on, Notifications goes above Conversations when it holds the newest one. Silent stays last. */
+   val watchNewestSectionFirst = BooleanPreferenceKeyWithDefault("watch_newest_section_first", false)
+
    /** Notifications the phone stacks together (same app group) fold into one row on the watch. */
    val watchStackApps = BooleanPreferenceKeyWithDefault("watch_stack_apps", true)
 
