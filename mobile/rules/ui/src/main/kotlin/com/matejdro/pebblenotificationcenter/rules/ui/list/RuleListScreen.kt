@@ -1,4 +1,4 @@
-@file:Suppress("MultipleEmitters")
+@file:Suppress("MultipleEmitters", "TooManyFunctions")
 
 package com.matejdro.pebblenotificationcenter.rules.ui.list
 
@@ -350,30 +350,7 @@ private fun LazyListScope.appDetails(
    setChannelMasterSwitch: (NotificationChannelRuleState, MasterSwitch) -> Unit,
 ) {
    item {
-      ListItem(
-         leadingContent = {
-            AppIcon(
-               packageName = details.packageName,
-               modifier = Modifier
-                  .size(46.dp)
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-         },
-         headlineContent = {
-            Text(
-               text = details.appName,
-               style = MaterialTheme.typography.headlineSmall,
-               maxLines = 1,
-               overflow = TextOverflow.Ellipsis,
-            )
-         },
-         supportingContent = {
-            Text(stringResource(R.string.notification_types))
-         },
-         shadowElevation = 0.dp,
-      )
-      HorizontalDivider()
+      AppDetailsHeader(details)
    }
 
    item {
@@ -416,6 +393,34 @@ private fun LazyListScope.appDetails(
          )
       }
    }
+}
+
+@Composable
+private fun AppDetailsHeader(details: NotificationAppDetailsState) {
+   ListItem(
+      leadingContent = {
+         AppIcon(
+            packageName = details.packageName,
+            modifier = Modifier
+               .size(46.dp)
+               .clip(RoundedCornerShape(10.dp))
+               .background(MaterialTheme.colorScheme.surfaceVariant),
+         )
+      },
+      headlineContent = {
+         Text(
+            text = details.appName,
+            style = MaterialTheme.typography.headlineSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+         )
+      },
+      supportingContent = {
+         Text(stringResource(R.string.notification_types))
+      },
+      shadowElevation = 0.dp,
+   )
+   HorizontalDivider()
 }
 
 @Composable

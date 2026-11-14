@@ -90,7 +90,7 @@ class RuleListViewModel(
          }.let { emitAll(it) }
       }
 
-      key.openAppPackage?.let { openAppDetails(it, appNameProvider.getAppName(it)) }
+      key.openAppPackage?.let { loadAppDetails(it, appNameProvider.getAppName(it)) }
    }
 
    fun setSort(sort: NotificationSort) = resources.launchWithExceptionReporting {
@@ -121,11 +121,12 @@ class RuleListViewModel(
       refreshRequests.value += 1
    }
 
-   fun openAppDetails(app: NotificationAppState) = openAppDetails(app.packageName, app.name)
+   fun openAppDetails(app: NotificationAppState) {
+      actionLogger.logAction { "RuleListViewModel.openAppDetails(${app.packageName})" }
+      loadAppDetails(app.packageName, app.name)
+   }
 
-   private fun openAppDetails(packageName: String, appName: String) = resources.launchWithExceptionReporting {
-      actionLogger.logAction { "RuleListViewModel.openAppDetails($packageName)" }
-
+   private fun loadAppDetails(packageName: String, appName: String) = resources.launchWithExceptionReporting {
       _appDetailsState.value = Outcome.Progress()
       _appDetailsState.value = Outcome.Success(buildAppDetails(packageName, appName))
    }

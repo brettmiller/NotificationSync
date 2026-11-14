@@ -87,16 +87,10 @@ class RuleDetailsViewModel(
                      }
                   }.orEmpty()
 
-                  val targetChannelGroupNames = targetAppPackage?.let { pkg ->
-                     val groupIds = preferences[RuleOption.conditionNotificationChannelGroups]
-                     if (groupIds.isNotEmpty()) {
-                        val allGroups = withDefault { notificationServiceController.getNotificationChannelGroups(pkg) }
-
-                        groupIds.map { id -> allGroups.firstOrNull { it.id == id }?.title ?: id }
-                     } else {
-                        emptyList()
-                     }
-                  }.orEmpty()
+                  val targetChannelGroupNames = channelGroupNames(
+                     targetAppPackage,
+                     preferences[RuleOption.conditionNotificationChannelGroups],
+                  )
 
                   RuleDetailsScreenState(
                      ruleMetadata = requireNotNull(rule) { "Rule should not be null here, it was checked above" },
@@ -132,6 +126,13 @@ class RuleDetailsViewModel(
       actionLogger.logAction { "RuleDetailsViewModel.updatePreference($key, ${value ?: "null"})" }
 
       rulesRepository.updateRulePreferences(this@RuleDetailsViewModel.key.id, key setTo value)
+   }
+
+   private suspend fun channelGroupNames(pkg: String?, groupIds: Set<String>): List<String> {
+      if (pkg == null || groupIds.isEmpty()) return emptyList()
+
+      val allGroups = withDefault { notificationServiceController.getNotificationChannelGroups(pkg) }
+      return groupIds.map { id -> allGroups.firstOrNull { it.id == id }?.title ?: id }
    }
 
    fun changeTargetApp(appPkg: String, channelIds: List<String>) = resources.launchWithExceptionReporting {

@@ -54,15 +54,15 @@ class HistoryScreenViewModel(
          when (target) {
             HistoryRuleTarget.CHANNEL -> {
                val channelId = entry.channelId ?: return@launchWithExceptionReporting
-               val title = withDefault { notificationServiceController.getNotificationChannels(packageName) }
-                  .firstOrNull { it.id == channelId }?.title?.ifBlank { null } ?: channelId
+               val channels = withDefault { notificationServiceController.getNotificationChannels(packageName) }
+               val title = channels.firstOrNull { it.id == channelId }?.title?.ifBlank { null } ?: channelId
                rulesRepository.setChannelRule(packageName, "$appName: $title", channelId, masterSwitch)
             }
 
             HistoryRuleTarget.GROUP -> {
                val groupId = entry.channelGroupId ?: return@launchWithExceptionReporting
-               val title = withDefault { notificationServiceController.getNotificationChannelGroups(packageName) }
-                  .firstOrNull { it.id == groupId }?.title?.ifBlank { null } ?: groupId
+               val groups = withDefault { notificationServiceController.getNotificationChannelGroups(packageName) }
+               val title = groups.firstOrNull { it.id == groupId }?.title?.ifBlank { null } ?: groupId
                rulesRepository.setChannelGroupRule(packageName, "$appName: $title", groupId, masterSwitch)
             }
 

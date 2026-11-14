@@ -92,7 +92,7 @@ private fun HistoryItem(
    }
 
    Box {
-      HistoryItemText(historyEntry, timeProvider, clickModifier)
+      HistoryItemText(historyEntry, timeProvider, modifier = clickModifier)
       DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
          for (option in ruleOptions(historyEntry)) {
             DropdownMenuItem(
@@ -126,7 +126,7 @@ private fun ruleOptions(entry: HistoryEntry): List<RuleMenuOption> = buildList {
 private fun HistoryItemText(
    historyEntry: HistoryEntry,
    timeProvider: TimeProvider,
-   modifier: Modifier,
+   modifier: Modifier = Modifier,
 ) {
    Column(
       modifier
