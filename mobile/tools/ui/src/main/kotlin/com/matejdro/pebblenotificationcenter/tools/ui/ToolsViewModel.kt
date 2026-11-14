@@ -4,19 +4,13 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.core.content.FileProvider
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import com.matejdro.pebble.common.logging.FileLoggingController
 import com.matejdro.pebblenotificationcenter.common.logging.ActionLogger
 import com.matejdro.pebblenotificationcenter.navigation.keys.ToolsScreenKey
-import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
-import com.matejdro.pebblenotificationcenter.rules.keys.set
 import dev.zacsweers.metro.Inject
 import dispatch.core.withDefault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import si.inova.kotlinova.core.outcome.CoroutineResourceManager
 import si.inova.kotlinova.core.outcome.Outcome
 import si.inova.kotlinova.navigation.services.ContributesScopedService
@@ -35,7 +29,6 @@ class ToolsViewModel(
    private val actionLogger: ActionLogger,
    private val context: Context,
    private val fileLoggingController: FileLoggingController,
-   private val preferenceStore: DataStore<Preferences>,
 ) : SingleScreenViewModel<ToolsScreenKey>(resources.scope) {
    private val _uiState = MutableStateFlow<Outcome<ToolsState>>(Outcome.Progress())
    val appVersion: StateFlow<Outcome<ToolsState>>
@@ -50,18 +43,7 @@ class ToolsViewModel(
       val pInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0)
       val versionName = pInfo.versionName.orEmpty()
 
-      resources.launchResourceControlTask(_uiState) {
-         emitAll(
-            preferenceStore.data.map { preferences ->
-               Outcome.Success(
-                  ToolsState(
-                     versionName,
-                     preferences
-                  )
-               )
-            }
-         )
-      }
+      _uiState.value = Outcome.Success(ToolsState(versionName))
    }
 
    @Suppress("MissingUseCall") // Stream wrapping is fine
@@ -109,18 +91,10 @@ class ToolsViewModel(
       actionLogger.logAction { "ToolsViewModel.resetLog()" }
       _logSave.value = Outcome.Success(null)
    }
-
-   fun <T> updatePreference(key: PreferenceKeyWithDefault<T>, value: T) = resources.launchWithExceptionReporting {
-      actionLogger.logAction { "ToolsViewModel.updatePreference($key)" }
-      preferenceStore.edit {
-         it[key] = value
-      }
-   }
 }
 
 data class ToolsState(
    val versionName: String,
-   val preferences: Preferences,
 )
 
 private const val ZIP_BUFFER_SIZE = 1024

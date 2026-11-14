@@ -61,4 +61,8 @@ object GlobalPreferenceKeys {
    val popUpOnWatch = BooleanPreferenceKeyWithDefault("pop_up_on_watch", true)
 
    val notifyOnReconnect = BooleanPreferenceKeyWithDefault("notify_on_reconnect", true)
+
+   /** Phone-only UI state: whether a Settings section is open. Keyed by a stable id, not its title. */
+   fun settingsSectionExpanded(sectionId: String) =
+      BooleanPreferenceKeyWithDefault("settings_section_expanded_$sectionId", false)
 }
