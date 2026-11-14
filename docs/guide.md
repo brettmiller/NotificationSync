@@ -197,7 +197,11 @@ The most specific setting wins: a type beats its group, a group beats the app, t
 
 ### Filters
 
-**Add filter…** makes a rule that only acts on this app's notifications whose text matches a pattern. It opens the rule editor; add a regular expression under Conditions. Without one, the filter applies to every notification from the app.
+**Add filter…** makes a rule that only acts on this app's notifications whose text matches a pattern. It asks for a name (optional) and a regular expression; tick *Match notifications that do not contain it* to act on the ones that don't match. Nothing is saved until you enter a pattern, so cancelling leaves no rule behind. The filter then opens in the rule editor, where you can add more conditions or rename it.
+
+The filter is listed as *App: name*. Left unnamed, it's numbered instead: *App: filter 1*, *App: filter 2*, and so on.
+
+A filter left with no regular expression (for example, made by an earlier version) applies to every notification from the app. Add a pattern to it or delete it.
 
 - *Notification contains* conditions must all match; *does not contain* conditions must all fail to match. Title, subtitle and text are searched.
 - A filter can change anything the rule editor offers: show, mute or hide, vibration, actions, text replacements.
