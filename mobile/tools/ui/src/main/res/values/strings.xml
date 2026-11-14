@@ -6,8 +6,11 @@
     <string name="save_logs_hint">If something goes wrong, tap Save logs and send the file to the developer.</string>
     <string name="about_credits">Based on Notification Center 2 by Matej Drobnič. Open source under the Apache 2.0 license. No internet access, no tracking.</string>
     <string name="save_logs">Save logs</string>
-    <string name="setting_action_order">Action order</string>
-    <string name="setting_action_order_description">Choose which actions come first on the watch, so the ones you use most are one press away.</string>
+    <string name="setting_action_order">Actions</string>
+    <string name="setting_action_order_description">Choose which actions show on the watch and in what order, so the ones you use most are one press away.</string>
+    <string name="action_pause_app_description">Until this app\'s notifications are cleared</string>
+    <string name="action_pause_conversation_description">Until this chat\'s notifications are cleared</string>
+    <string name="action_drag_handle">Hold and drag to move %1$s</string>
     <string name="setting_auto_close">Auto close</string>
     <string name="setting_auto_close_description">%1$d\n\nAuto close the notification popup after this many seconds. Pressing any
         button will stop the timer until the next notification. Set to 0 to disable.

@@ -1,6 +1,8 @@
 package com.matejdro.pebblenotificationcenter.tools.ui.dialogs
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -8,16 +10,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.airbnb.android.showkase.annotation.ShowkaseComposable
+import com.matejdro.pebblenotificationcenter.notification.ActionOrderEntry
 import com.matejdro.pebblenotificationcenter.notification.ActionOrderRepository
 import com.matejdro.pebblenotificationcenter.tools.ui.R
 import com.matejdro.pebblenotificationcenter.ui.components.AlertDialogInnerContent
@@ -52,15 +61,21 @@ class ActionOrderListScreen(
                actionOrderRepository.moveOrder(value, to)
             }
          },
+         setEnabled = { id, enabled ->
+            scope.launch {
+               actionOrderRepository.setEnabled(id, enabled)
+            }
+         },
       )
    }
 }
 
 @Composable
 private fun ActionOrderListScreenContent(
-   list: List<String>,
+   list: List<ActionOrderEntry>,
    dismiss: () -> Unit,
-   move: (value: String, to: Int) -> Unit,
+   move: (id: String, to: Int) -> Unit,
+   setEnabled: (id: String, enabled: Boolean) -> Unit,
 ) {
    AlertDialogInnerContent(
       title = {
@@ -97,25 +112,65 @@ private fun ActionOrderListScreenContent(
                   )
                }
 
-               items(shownList, key = { it }) { entry ->
+               items(shownList, key = { it.id }) { entry ->
                   ReorderableListItem(
-                     entry,
+                     entry.id,
                      entry,
                      move,
                      popupBackground = MaterialTheme.colorScheme.surfaceContainerHigh
                   ) { modifier, _ ->
-                     Text(
-                        entry,
-                        modifier = modifier
-                           .padding(16.dp)
-                           .fillMaxWidth()
-                     )
+                     ActionRow(entry, setEnabled, modifier)
                   }
                }
             }
          }
       },
    )
+}
+
+@Composable
+private fun ActionRow(
+   entry: ActionOrderEntry,
+   setEnabled: (id: String, enabled: Boolean) -> Unit,
+   modifier: Modifier,
+) {
+   Row(
+      modifier
+         .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+         .fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+   ) {
+      Column(Modifier.weight(1f)) {
+         Text(entry.title)
+
+         val description = when (entry.id) {
+            "pause_app" -> stringResource(R.string.action_pause_app_description)
+            "pause_conversation" -> stringResource(R.string.action_pause_conversation_description)
+            else -> null
+         }
+         if (description != null) {
+            Text(
+               description,
+               style = MaterialTheme.typography.bodySmall,
+               color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+         }
+      }
+
+      if (entry.canDisable) {
+         Switch(
+            checked = entry.enabled,
+            onCheckedChange = { setEnabled(entry.id, it) },
+            modifier = Modifier.semantics { contentDescription = entry.title },
+         )
+      }
+
+      Icon(
+         painterResource(R.drawable.drag_handle),
+         contentDescription = stringResource(R.string.action_drag_handle, entry.title),
+         modifier = Modifier.padding(start = 8.dp),
+      )
+   }
 }
 
 @ShowkaseComposable(group = "test")
@@ -125,8 +180,14 @@ internal fun ActionOrderListScreenPreview() {
    PreviewTheme {
       Box {
          ActionOrderListScreenContent(
-            listOf("Option A", "Option B", "Option C"),
+            listOf(
+               ActionOrderEntry("dismiss", "Dismiss", enabled = true, canDisable = false),
+               ActionOrderEntry("other", "App actions go here", enabled = true, canDisable = false),
+               ActionOrderEntry("pause_app", "Mute for now", enabled = true, canDisable = true),
+               ActionOrderEntry("silence_app", "Mute app", enabled = false, canDisable = true),
+            ),
             { },
+            { _, _ -> },
             { _, _ -> },
          )
       }
