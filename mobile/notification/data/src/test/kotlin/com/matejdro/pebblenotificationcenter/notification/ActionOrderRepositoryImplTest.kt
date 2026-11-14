@@ -13,6 +13,15 @@ import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import io.kotest.matchers.shouldBe
+import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
+import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import dispatch.core.DefaultCoroutineScope
+import dispatch.core.DispatcherProvider
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import si.inova.kotlinova.core.outcome.Outcome
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,6 +33,7 @@ class ActionOrderRepositoryImplTest {
    private val context = FakeActivity()
    private val preferenceStore = InMemoryDataStore(emptyPreferences())
    private val rulesRepository = FakeRulesRepository()
+   private val defaultScope = DefaultCoroutineScope(object : DispatcherProvider {})
    private lateinit var repo: ActionOrderRepositoryImpl
 
    @BeforeEach
@@ -38,7 +48,7 @@ class ActionOrderRepositoryImplTest {
       context.resources.putString(R.string.show_image, "Show image")
       context.resources.putString(R.string.silence_app, "Mute app")
 
-      repo = ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository)
+      repo = ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope)
    }
 
    @Test
@@ -85,7 +95,7 @@ class ActionOrderRepositoryImplTest {
       )
 
       repo.getList().first().map { it.id } shouldBe expected
-      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first().map { it.id } shouldBe expected
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first().map { it.id } shouldBe expected
    }
 
    @Test
@@ -93,7 +103,7 @@ class ActionOrderRepositoryImplTest {
       repo.sort(listOf(Action.TaskerTask("Dismiss", 0u)))
 
       val stored = preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder]
-      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first().map { it.id } shouldBe stored
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first().map { it.id } shouldBe stored
       stored.contains("tasker:Dismiss") shouldBe true
    }
 
@@ -120,7 +130,7 @@ class ActionOrderRepositoryImplTest {
    fun `Switch an action off and on again`() = runTest {
       repo.setEnabled("silence_app", false)
       repo.getList().first().first { it.id == "silence_app" }.enabled shouldBe false
-      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first()
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first()
          .first { it.id == "silence_app" }.enabled shouldBe false
 
       repo.setEnabled("silence_app", true)
@@ -258,7 +268,7 @@ class ActionOrderRepositoryImplTest {
       repo.getList().first().none { it.id.startsWith("app:") } shouldBe true
       preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
 
-      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first()
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first()
          .none { it.id.startsWith("app:") } shouldBe true
       preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
    }
@@ -302,7 +312,7 @@ class ActionOrderRepositoryImplTest {
       preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder] shouldBe expected
       preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
 
-      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first()
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first()
       preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder] shouldBe expected
    }
 
@@ -334,5 +344,18 @@ class ActionOrderRepositoryImplTest {
 
       repo.getList().first().map { it.id }.take(3) shouldBe listOf("tasker:Lights", "dismiss", "other")
       preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("tasker:Lights")
+   }
+
+   @Test
+   fun `Reading the list from a caller without dispatchers does not crash`() = runTest {
+      // The real rules store throws in debug builds when the caller's context has no dispatchers
+      val strictRules = object : RulesRepository by rulesRepository {
+         override fun getAll(): Flow<Outcome<List<RuleMetadata>>> = flow {
+            checkNotNull(currentCoroutineContext()[DispatcherProvider]) { "Dispatchers not provided via coroutine scope." }
+            emitAll(rulesRepository.getAll())
+         }
+      }
+
+      ActionOrderRepositoryImpl(context, preferenceStore, strictRules, defaultScope).getList().first()
    }
 }

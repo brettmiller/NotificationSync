@@ -14,11 +14,15 @@ import com.matejdro.pebblenotificationcenter.rules.keys.set
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import dispatch.core.DefaultCoroutineScope
+import dispatch.core.DispatcherProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
@@ -26,6 +30,7 @@ class ActionOrderRepositoryImpl(
    private val context: Context,
    private val preferenceStore: DataStore<Preferences>,
    private val rulesRepository: RulesRepository,
+   private val defaultScope: DefaultCoroutineScope,
 ) : ActionOrderRepository {
    // Insertion order is the default order
    private val builtInTitles = linkedMapOf(
@@ -89,9 +94,12 @@ class ActionOrderRepositoryImpl(
       checkedForMigration = true
    }
 
-   private suspend fun configuredTaskerTasks(): Set<String> {
+   // The rules store needs the app's dispatchers in context, and the Actions screen collects from plain UI scope
+   private suspend fun configuredTaskerTasks(): Set<String> = withContext(
+      defaultScope.coroutineContext[DispatcherProvider] ?: EmptyCoroutineContext
+   ) {
       val ruleIds = rulesRepository.getAll().first().data.orEmpty().map { it.id } + RULE_ID_DEFAULT_SETTINGS
-      return ruleIds.distinct().flatMap { rulesRepository.getRulePreferences(it).first()[RuleOption.taskerTaskActions] }.toSet()
+      ruleIds.distinct().flatMap { rulesRepository.getRulePreferences(it).first()[RuleOption.taskerTaskActions] }.toSet()
    }
 
    private fun currentTitles(): Map<String, String> {
