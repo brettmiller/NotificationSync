@@ -69,7 +69,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
 
                   // UTF8 Bytes for the title, followed by null terminator
                   84,
@@ -130,7 +131,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
                ) +
 
                   // 21 'a' characters, followed by the ... and null
@@ -139,8 +141,8 @@ class WatchSyncerImplTest {
                   // 37 'b' characters, followed by the ... and null
                   ByteArray(37) { 'b'.code.toByte() } +
                   byteArrayOf(46, 46, 46, 0) +
-                  // 21 'c' characters, followed by the ...
-                  ByteArray(21) { 'c'.code.toByte() } +
+                  // 19 'c' characters, followed by the ...
+                  ByteArray(19) { 'c'.code.toByte() } +
                   byteArrayOf(46, 46, 46)
             )
          )
@@ -177,7 +179,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
 
                   // UTF8 Bytes for the title, followed by null terminator
                   97,
@@ -187,8 +190,8 @@ class WatchSyncerImplTest {
                   98,
                   0,
                ) +
-                  // 83 'c' characters, followed by the ...
-                  ByteArray(83) { 'c'.code.toByte() } +
+                  // 81 'c' characters, followed by the ...
+                  ByteArray(81) { 'c'.code.toByte() } +
                   byteArrayOf(46, 46, 46)
             )
          )
@@ -330,7 +333,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
 
                   // UTF8 Bytes for the title, followed by null terminator
                   84,
@@ -462,7 +466,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
 
                   // UTF8 Bytes for the title, followed by null terminator
                   97,
@@ -683,7 +688,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
 
                   // UTF8 Bytes for the title, followed by null terminator
                   84,
@@ -748,7 +754,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
 
                   // UTF8 Bytes for the title, followed by null terminator
                   84,
@@ -815,7 +822,8 @@ class WatchSyncerImplTest {
 
                   // Icon, color, image aspect, image tag
                   0, 0, 0, 0,
-                  0, 0, // Section and category, stack
+                  0x80.toByte(), 0, // Section and category (0x80: package hash follows), stack
+                  0xf6.toByte(), 0xa5.toByte(), // CRC-32 of "com.app", low 16 bits
 
                   // UTF8 Bytes for the title, followed by null terminator
                   84,

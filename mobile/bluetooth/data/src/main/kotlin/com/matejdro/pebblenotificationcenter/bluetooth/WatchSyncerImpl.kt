@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import logcat.logcat
 import okio.Buffer
+import java.util.zip.CRC32
 import kotlin.experimental.or
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -104,9 +105,13 @@ class WatchSyncerImpl(
       val image = notificationImageStore.prepare(notificationData)
       buffer.writeUByte((image?.aspect ?: 0).toUByte())
       buffer.writeUByte((image?.tag ?: 0).toUByte())
-      // Where the phone shows it (section, Android 16 category) and which app stack it belongs to.
-      buffer.writeUByte(((notificationData.shadeSection and 0x03) or (notificationData.shadeCategory shl 2)).toUByte())
+      // Where the phone shows it (section, Android 16 category) and which app stack it belongs to. Bit 7 says a
+      // hash of the package follows, which the watch keys app icons by; buckets of older phones lack it.
+      buffer.writeUByte(
+         ((notificationData.shadeSection and 0x03) or (notificationData.shadeCategory shl 2) or 0x80).toUByte()
+      )
       buffer.writeUByte(notificationData.groupKey?.let { (it.hashCode() and 0xFF).coerceAtLeast(1) }?.toUByte() ?: 0u)
+      buffer.writeUShort(packageHash(notificationData.pkg))
 
       buffer.write(
          utf8Encoder.encodeSizeLimited(
@@ -275,6 +280,13 @@ class WatchSyncerImpl(
          }
       }
    }
+}
+
+/** Low 16 bits of the package's CRC-32: fixed by the CRC-32 standard, so it never changes between runs or devices. */
+internal fun packageHash(pkg: String): UShort {
+   val crc = CRC32()
+   crc.update(pkg.toByteArray(Charsets.UTF_8))
+   return crc.value.toUShort()
 }
 
 private const val BASALT_SAFE_WATCH_SYNC_BUCKET_PAYLOAD_BYTES = 100
