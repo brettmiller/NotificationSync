@@ -42,7 +42,7 @@ class ActionOrderRepositoryImpl(
          .map { prefs ->
             val disabled = prefs[GlobalPreferenceKeys.disabledActions]
             prefs[GlobalPreferenceKeys.actionOrder].map { id ->
-               val canDisable = id != ID_DISMISS && id != ID_OTHER
+               val canDisable = canDisable(id)
                ActionOrderEntry(
                   id = id,
                   title = builtInTitles[id]?.let { context.getString(it) } ?: id.substringAfter(':'),
@@ -101,7 +101,15 @@ class ActionOrderRepositoryImpl(
       var prefs = preferenceStore.data.first()
       if (ids.any { it !in prefs[GlobalPreferenceKeys.actionOrder] }) {
          prefs = preferenceStore.edit { mutablePrefs ->
-            val existing = mutablePrefs[GlobalPreferenceKeys.actionOrder]
+            // The title migration can't tell Tasker tasks from app actions, so a task first comes back as app:<name>
+            val existing = mutablePrefs[GlobalPreferenceKeys.actionOrder].map { id ->
+               val asTask = TASKER_PREFIX + id.removePrefix(APP_PREFIX)
+               if (id.startsWith(APP_PREFIX) && asTask in ids && asTask !in mutablePrefs[GlobalPreferenceKeys.actionOrder]) {
+                  asTask
+               } else {
+                  id
+               }
+            }
             mutablePrefs[GlobalPreferenceKeys.actionOrder] = existing.toMutableList().apply {
                addAll(existing.indexOf(ID_OTHER) + 1, ids.distinct() - existing.toSet())
             }
@@ -111,9 +119,11 @@ class ActionOrderRepositoryImpl(
       val order = prefs[GlobalPreferenceKeys.actionOrder]
       val disabled = prefs[GlobalPreferenceKeys.disabledActions]
       return list
-         .filter { it is Action.Dismiss || it.orderId() !in disabled }
+         .filter { !canDisable(it.orderId()) || it.orderId() !in disabled }
          .sortedBy { order.indexOf(it.orderId()) }
    }
+
+   private fun canDisable(id: String) = id != ID_DISMISS && id != ID_OTHER
 
    private fun Action.orderId(): String = when (this) {
       is Action.Dismiss -> ID_DISMISS

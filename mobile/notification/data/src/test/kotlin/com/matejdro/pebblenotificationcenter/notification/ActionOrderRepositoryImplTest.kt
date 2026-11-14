@@ -220,6 +220,21 @@ class ActionOrderRepositoryImplTest {
    }
 
    @Test
+   fun `Tasker task migrated as an app entry keeps its position once seen`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("Lights", "Dismiss")
+      }
+
+      repo.sort(listOf(Action.Dismiss("Dismiss", 0u), Action.TaskerTask("Lights", 1u))) shouldBe listOf(
+         Action.TaskerTask("Lights", 1u),
+         Action.Dismiss("Dismiss", 0u),
+      )
+
+      repo.getList().first().map { it.id }.take(2) shouldBe listOf("tasker:Lights", "dismiss")
+      repo.getList().first().none { it.id == "app:Lights" } shouldBe true
+   }
+
+   @Test
    fun `Disabled app actions are dropped by their title`() = runTest {
       val intent = Any()
       repo.sort(listOf(Action.Native("Archive", intent, 2u)))
