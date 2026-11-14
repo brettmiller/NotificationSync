@@ -107,6 +107,18 @@ When user requests an image from the phone, one or more packets 11 will be sent,
 
 When sent, watch should re-send the welcome packet (packet 0) to the phone
 
+### Notification photo (packet 16) and app icon (packet 19)
+
+Answers to the watch's packets 16 and 19, in chunks sized to the watch's buffer.
+
+* `1` - Chunk (byte array, big endian)
+  * Bucket id the watch asked about (uint8)
+  * Flags (uint8): 0x01 first chunk, 0x02 last chunk, 0x04 no image (nothing else follows)
+  * Offset of this chunk's pixels in the pixel stream (uint16)
+  * First chunk only: width (uint16), height (uint16), palette count (uint8, 1-16), palette (GColor8 bytes;
+    0x00 is transparent)
+  * Pixels: 4 bits per palette index, rows of (width + 1) / 2 bytes, even x in the high nibble
+
 ## Watch -> Phone
 
 ### Watch Welcome (packet 0)
@@ -149,6 +161,15 @@ Sent from the watch when it wants to close. Phone app will open the last app, cl
 * `2` - Value of the setting (uint8)
   * 0 = OFF
   * 1 = ON
+
+### Request a notification photo (packet 16) or app icon (packet 19)
+
+Packet 16 asks for the photo of a notification, packet 19 for the launcher icon of the notification's app. The phone
+answers with the same packet id. Icons come back as "no image" when the Real app icons setting is off.
+
+* `1` - id of the notification bucket (uint8)
+* `2` - Width in pixels (uint16)
+* `3` - Height in pixels (uint16)
 
 # Buckets
 
