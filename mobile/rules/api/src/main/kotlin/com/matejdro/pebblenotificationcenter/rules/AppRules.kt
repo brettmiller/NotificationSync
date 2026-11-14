@@ -97,7 +97,6 @@ private suspend fun RulesRepository.getAllRules(): List<RuleMetadata> {
    }
 }
 
-/** Whether these rule preferences belong to an app-wide rule: a package, and no channel or group condition. */
 fun Preferences.isAppWideRule(): Boolean {
    return this[RuleOption.conditionAppPackage] != null &&
       this[RuleOption.conditionNotificationChannels].isEmpty() &&

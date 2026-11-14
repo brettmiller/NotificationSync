@@ -44,7 +44,6 @@ class HistoryScreenViewModel(
       }
    }
 
-   /** Writes the same rule the Rules tab would for this entry's channel, group or app, then opens that app there. */
    fun createRule(entry: HistoryEntry, target: HistoryRuleTarget, masterSwitch: MasterSwitch) =
       resources.launchWithExceptionReporting {
          actionLogger.logAction { "HistoryScreenViewModel.createRule(${entry.packageName}, $target, $masterSwitch)" }

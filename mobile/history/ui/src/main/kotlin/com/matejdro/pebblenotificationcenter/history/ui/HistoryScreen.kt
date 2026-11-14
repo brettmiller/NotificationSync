@@ -1,5 +1,6 @@
 package com.matejdro.pebblenotificationcenter.history.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +108,7 @@ private fun HistoryItem(
    }
 }
 
-private class RuleMenuOption(val label: Int, val target: HistoryRuleTarget, val masterSwitch: MasterSwitch)
+private class RuleMenuOption(@StringRes val label: Int, val target: HistoryRuleTarget, val masterSwitch: MasterSwitch)
 
 private fun ruleOptions(entry: HistoryEntry): List<RuleMenuOption> = buildList {
    if (entry.channelId != null) {
