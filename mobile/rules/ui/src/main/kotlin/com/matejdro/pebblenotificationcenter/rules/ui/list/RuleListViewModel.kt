@@ -212,7 +212,6 @@ class RuleListViewModel(
       actionLogger.logAction { "RuleListViewModel.deleteRule($id)" }
 
       rulesRepository.delete(id)
-      refreshRequests.value += 1
       appDetailsState.value?.data?.let { refreshAfterDetailsRuleChange(it.packageName, it.appName) }
    }
 
@@ -264,7 +263,7 @@ class RuleListViewModel(
       val packagesWithRules = preferencesByRule.values.mapNotNullTo(mutableSetOf()) {
          it[RuleOption.conditionAppPackage]
       }
-      val rulePreferences = preferencesByRule.ruleIds()
+      val rulePreferences = preferencesByRule.idsWithPreferences()
       val appWideRules = packagesWithRules.mapNotNull { packageName ->
          val ruleId = rulePreferences.appWideRuleId(packageName) ?: return@mapNotNull null
          val masterSwitch = rulePreferences.first { it.first == ruleId }.second[RuleOption.masterSwitch]
@@ -525,17 +524,17 @@ private data class AppRule(
    val appWide: Boolean = groups.isEmpty() && channels.isEmpty()
 }
 
-private fun Map<RuleMetadata, Preferences>.ruleIds(): List<Pair<Int, Preferences>> {
+private fun Map<RuleMetadata, Preferences>.idsWithPreferences(): List<Pair<Int, Preferences>> {
    return map { (rule, preferences) -> rule.id to preferences }
 }
 
 private fun Map<RuleMetadata, Preferences>.appWideRuleId(packageName: String): Int? {
-   return ruleIds().appWideRuleId(packageName)
+   return idsWithPreferences().appWideRuleId(packageName)
 }
 
 private fun Map<RuleMetadata, Preferences>.filtersOf(packageName: String): List<AppFilterState> {
    val names = keys.associate { it.id to it.name }
-   return ruleIds().appFilterIds(packageName).map { AppFilterState(it, names.getValue(it)) }
+   return idsWithPreferences().appFilterIds(packageName).map { AppFilterState(it, names.getValue(it)) }
 }
 
 private fun Map<RuleMetadata, Preferences>.defaultMasterSwitch(): MasterSwitch {

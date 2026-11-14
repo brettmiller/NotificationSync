@@ -30,7 +30,6 @@ import com.matejdro.pebblenotificationcenter.ui.debugging.PreviewTheme
 @Composable
 internal fun ColumnScope.Conditions(
    state: RuleDetailsScreenState,
-   changeTargetApp: () -> Unit,
    changeRegex: (index: Int, whitelist: Boolean) -> Unit,
    addRegex: (whitelist: Boolean) -> Unit,
 ) {
@@ -61,7 +60,6 @@ internal fun ColumnScope.Conditions(
             appText,
             modifier = Modifier
                .padding(horizontal = 12.dp)
-               .clickable(enabled = !state.appLocked, onClick = changeTargetApp)
                .padding(4.dp)
          )
 
@@ -104,7 +102,6 @@ internal fun ColumnScope.Conditions(
                channelsText,
                modifier = Modifier
                   .padding(horizontal = 12.dp)
-                  .clickable(enabled = !state.appLocked, onClick = changeTargetApp)
                   .padding(4.dp)
             )
          }
@@ -145,13 +142,12 @@ internal fun ColumnScope.Conditions(
       }
    }
 
-   ConditionButtons(state, changeTargetApp, addRegex)
+   ConditionButtons(state, addRegex)
 }
 
 @Composable
 private fun ConditionButtons(
    state: RuleDetailsScreenState,
-   changeTargetApp: () -> Unit,
    addRegex: (whitelist: Boolean) -> Unit,
 ) {
    Column {
@@ -168,9 +164,6 @@ private fun ConditionButtons(
             Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
          ) {
-            if (!state.appLocked) {
-               Button(onClick = changeTargetApp) { Text(stringResource(R.string.change_target_app)) }
-            }
             Button(onClick = { addRegex(true) }) { Text("Add whitelist regex") }
             Button(onClick = { addRegex(false) }) { Text("Add blacklist regex") }
          }
@@ -191,7 +184,6 @@ internal fun ConditionsWithTargetAppPreview() {
                targetAppName = "My super app",
                targetChannelNames = emptyList()
             ),
-            {},
             { _, _ -> },
             {},
          )
@@ -212,7 +204,6 @@ internal fun ConditionsWithTargetAppAndChannelsPreview() {
                targetAppName = "My super app",
                targetChannelNames = listOf("Channel 1", "Channel 2", "Channel 3")
             ),
-            {},
             { _, _ -> },
             {},
          )
@@ -232,7 +223,6 @@ internal fun ConditionsWithRegexPreview() {
                preferences = emptyPreferences(),
                blacklistRegexes = listOf("c+d")
             ),
-            {},
             { _, _ -> },
             {},
          )
@@ -255,7 +245,6 @@ internal fun ConditionsWithTargetAppAndRegexesPreview() {
                whitelistRegexes = listOf("a.*b", "^aa.bb$"),
                blacklistRegexes = listOf("c+d")
             ),
-            {},
             { _, _ -> },
             {},
          )
@@ -277,7 +266,6 @@ internal fun ConditionsLockedAppFilterPreview() {
                appLocked = true,
                filter = true,
             ),
-            {},
             { _, _ -> },
             {},
          )

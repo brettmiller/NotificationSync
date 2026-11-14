@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -40,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,6 +120,7 @@ class RuleListScreen(
    }
 }
 
+@Stable
 private class RuleActions(
    val openAdvanced: () -> Unit,
    val addFilter: () -> Unit,
@@ -491,10 +494,32 @@ private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun EditableRuleRow(id: Int, name: String, ruleActions: RuleActions) {
+   var confirmDelete by remember { mutableStateOf(false) }
+   if (confirmDelete) {
+      AlertDialog(
+         title = { Text(stringResource(R.string.delete_rule)) },
+         text = { Text(stringResource(R.string.delete_confirmation_text, name)) },
+         onDismissRequest = { confirmDelete = false },
+         confirmButton = {
+            TextButton(onClick = {
+               confirmDelete = false
+               ruleActions.deleteRule(id)
+            }) {
+               Text(stringResource(R.string.delete_rule))
+            }
+         },
+         dismissButton = {
+            TextButton(onClick = { confirmDelete = false }) {
+               Text(stringResource(sharedR.string.cancel))
+            }
+         },
+      )
+   }
+
    ListItem(
       headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
       trailingContent = {
-         IconButton(onClick = { ruleActions.deleteRule(id) }) {
+         IconButton(onClick = { confirmDelete = true }) {
             Icon(
                painterResource(sharedR.drawable.ic_delete),
                contentDescription = stringResource(R.string.delete_rule_named, name),

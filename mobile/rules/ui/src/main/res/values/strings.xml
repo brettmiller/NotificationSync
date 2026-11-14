@@ -11,7 +11,6 @@
     <string name="any_app">Any app</string>
     <string name="affected_channels">Affected Channels</string>
     <string name="select_all">Select all</string>
-    <string name="change_target_app">Change target app</string>
     <string name="no_conditions">Below settings apply to all notifications</string>
     <string name="conditions_header">Below settings only apply to the notifications that match ALL of the following:</string>
     <string name="conditions">Conditions</string>

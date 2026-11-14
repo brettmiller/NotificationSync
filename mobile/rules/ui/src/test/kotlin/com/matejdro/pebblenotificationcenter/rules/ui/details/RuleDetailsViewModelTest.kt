@@ -169,30 +169,6 @@ class RuleDetailsViewModelTest {
    }
 
    @Test
-   fun `Update target app of a rule tied to no app`() = scope.runTest {
-      insertDefaultRules()
-      notificationServiceController.putNotificationChannels(
-         "pkg2",
-         listOf(
-            LightNotificationChannel("C1", "Channelu 1"),
-            LightNotificationChannel("C2", "Channelu 2"),
-            LightNotificationChannel("C3", "Channelu 3"),
-         )
-      )
-
-      viewModel.onServiceRegistered()
-      runCurrent()
-
-      viewModel.changeTargetApp("pkg2", listOf("C3"))
-      runCurrent()
-
-      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.apply {
-         targetAppName shouldBe "Name of pkg2"
-         targetChannelNames shouldBe listOf("Channelu 3")
-      }
-   }
-
-   @Test
    fun `Provide target channel groups by name`() = scope.runTest {
       insertDefaultRules()
       rulesRepository.updateRulePreferences(
@@ -231,25 +207,20 @@ class RuleDetailsViewModelTest {
    }
 
    @Test
-   fun `Changing the app of a rule tied to an app is refused`() = scope.runTest {
+   fun `The app-wide rule can't be deleted, so a filter can't take its place`() = scope.runTest {
       insertDefaultRules()
-      rulesRepository.updateRulePreferences(
-         2,
-         RuleOption.conditionAppPackage setTo "pkg",
-         RuleOption.conditionNotificationChannelGroups setTo setOf("high"),
-      )
+      rulesRepository.updateRulePreferences(2, RuleOption.conditionAppPackage setTo "pkg")
+      rulesRepository.insert("Rule C")
+      rulesRepository.updateRulePreferences(3, RuleOption.conditionAppPackage setTo "pkg")
 
       viewModel.onServiceRegistered()
       runCurrent()
+      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data.appWide shouldBe true
 
-      viewModel.changeTargetApp("pkg2", emptyList())
-      viewModel.changeTargetApp("", emptyList())
+      viewModel.deleteRule(largeScreen = true)
       runCurrent()
 
-      rulesRepository.getRulePreferences(2).first().apply {
-         this[RuleOption.conditionAppPackage] shouldBe "pkg"
-         this[RuleOption.conditionNotificationChannelGroups] shouldBe setOf("high")
-      }
+      rulesRepository.getSingle(2).first() shouldBeSuccessWithData RuleMetadata(2, "Rule B")
    }
 
    @Test

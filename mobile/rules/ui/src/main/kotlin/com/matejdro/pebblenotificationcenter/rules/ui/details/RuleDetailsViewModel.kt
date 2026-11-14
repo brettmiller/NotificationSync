@@ -93,6 +93,8 @@ class RuleDetailsViewModel(
                      preferences[RuleOption.conditionNotificationChannelGroups],
                   )
 
+                  val isTheAppWideRule = isTheAppWideRule(preferences)
+
                   RuleDetailsScreenState(
                      ruleMetadata = requireNotNull(rule) { "Rule should not be null here, it was checked above" },
                      preferences = preferences,
@@ -102,8 +104,8 @@ class RuleDetailsViewModel(
                      whitelistRegexes = preferences[RuleOption.conditionWhitelistRegexes].toList(),
                      blacklistRegexes = preferences[RuleOption.conditionBlacklistRegexes].toList(),
                      appLocked = targetAppPackage != null,
-                     filter = targetAppPackage != null && preferences.isAppWideRule() &&
-                        rulesRepository.findAppWideRule(targetAppPackage) != key.id,
+                     filter = isTheAppWideRule == false,
+                     appWide = isTheAppWideRule == true,
                   )
                }
             }
@@ -111,8 +113,17 @@ class RuleDetailsViewModel(
       }
    }
 
+   /** Null unless the rule is an app's app-wide rule or one of its filters; otherwise whether it's the app-wide one. */
+   private suspend fun isTheAppWideRule(preferences: Preferences): Boolean? {
+      val packageName = preferences[RuleOption.conditionAppPackage] ?: return null
+      if (!preferences.isAppWideRule()) return null
+      return rulesRepository.findAppWideRule(packageName) == key.id
+   }
+
    fun deleteRule(largeScreen: Boolean) = resources.launchWithExceptionReporting {
       actionLogger.logAction { "RuleDetailsViewModel.deleteRule()" }
+      // Removing the app-wide rule would let a filter still waiting for its regex take its place.
+      if (uiState.value.data?.appWide == true) return@launchWithExceptionReporting
 
       rulesRepository.delete(key.id)
       if (!largeScreen) {
@@ -137,27 +148,6 @@ class RuleDetailsViewModel(
 
       val allGroups = withDefault { notificationServiceController.getNotificationChannelGroups(pkg) }
       return groupIds.map { id -> allGroups.firstOrNull { it.id == id }?.title ?: id }
-   }
-
-   fun changeTargetApp(appPkg: String, channelIds: List<String>) = resources.launchWithExceptionReporting {
-      actionLogger.logAction { "RuleDetailsViewModel.changeTargetApp(appPkg = $appPkg, channelIds = $channelIds)" }
-
-      val nullableAppPkg = appPkg.takeIf(String::isNotBlank)
-      val ruleId = this@RuleDetailsViewModel.key.id
-      val previousPreferences = rulesRepository.getRulePreferences(ruleId).first()
-      // An app's rules are found by their app; moving one to another app would orphan it.
-      if (previousPreferences[RuleOption.conditionAppPackage] != null) return@launchWithExceptionReporting
-      // Groups can't be edited here; they belong to the old app, so keeping them would make the rule match nothing.
-      val groups = previousPreferences[RuleOption.conditionNotificationChannelGroups]
-         .takeIf { previousPreferences[RuleOption.conditionAppPackage] == nullableAppPkg }
-         .orEmpty()
-
-      rulesRepository.updateRulePreferences(
-         ruleId,
-         RuleOption.conditionAppPackage setTo nullableAppPkg,
-         RuleOption.conditionNotificationChannels setTo channelIds.toSet(),
-         RuleOption.conditionNotificationChannelGroups setTo groups,
-      )
    }
 
    fun addRegex(whitelist: Boolean, regex: String) = resources.launchWithExceptionReporting {
@@ -205,4 +195,6 @@ data class RuleDetailsScreenState(
    val appLocked: Boolean = false,
    /** One of an app's text filters, the only app-tied rule whose regexes are edited here. */
    val filter: Boolean = false,
+   /** The app's own rule; set back to the default from the Rules tab, not deleted. */
+   val appWide: Boolean = false,
 )
