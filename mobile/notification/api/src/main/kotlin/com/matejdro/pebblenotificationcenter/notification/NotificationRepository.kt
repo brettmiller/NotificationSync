@@ -15,4 +15,10 @@ interface NotificationRepository {
    suspend fun markAsRead(bucketId: Int)
 
    suspend fun notifyPackagePauseStatusChanged(pkg: String)
+
+   /**
+    * Removes the notification from the watch only. It stays off the watch until its content changes or it is
+    * removed from the phone.
+    */
+   suspend fun dismissFromWatch(bucketId: Int): Boolean
 }

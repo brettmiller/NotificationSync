@@ -27,6 +27,9 @@ object GlobalPreferenceKeys {
    val actionOrder = StringListPreferenceKeyWithDefault("action_order", emptyList())
    val disabledActions = StringSetPreferenceKeyWithDefault("disabled_actions", emptySet())
 
+   /** Notifications dismissed from the watch only, as "<content hash>:<notification key>". */
+   val dismissedFromWatch = StringSetPreferenceKeyWithDefault("dismissed_from_watch", emptySet())
+
    /** 0 = [actionOrder] holds display titles, 1 = it holds stable action ids. */
    val actionOrderVersion = IntPreferenceKeyWithDefault("action_order_version", 0)
 

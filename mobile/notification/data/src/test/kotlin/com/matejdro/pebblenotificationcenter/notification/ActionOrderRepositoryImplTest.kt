@@ -40,6 +40,7 @@ class ActionOrderRepositoryImplTest {
    @BeforeEach
    fun setUp() {
       context.resources.putString(R.string.dismiss, "Dismiss")
+      context.resources.putString(R.string.dismiss_from_watch, "Dismiss from watch")
       context.resources.putString(R.string.pause_app, "Mute app for now")
       context.resources.putString(R.string.unpause_app, "Unmute app")
       context.resources.putString(R.string.pause_conversation, "Mute updates/thread")
@@ -59,6 +60,7 @@ class ActionOrderRepositoryImplTest {
 
          expectMostRecentItem() shouldBe listOf(
             ActionOrderEntry("dismiss", "Dismiss", enabled = true, canDisable = false),
+            ActionOrderEntry("dismiss_from_watch", "Dismiss from watch", enabled = true, canDisable = true),
             ActionOrderEntry("show_image", "Show image", enabled = true, canDisable = true),
             ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
             ActionOrderEntry("snooze", "Snooze", enabled = true, canDisable = true),
@@ -91,6 +93,7 @@ class ActionOrderRepositoryImplTest {
          "show_image",
          "pause_conversation",
          "dismiss",
+         "dismiss_from_watch",
          "silence_app",
          "snooze",
       )
@@ -153,6 +156,7 @@ class ActionOrderRepositoryImplTest {
          expectMostRecentItem().map { it.id } shouldBe listOf(
             "pause_app",
             "dismiss",
+            "dismiss_from_watch",
             "show_image",
             "other",
             "snooze",
@@ -227,6 +231,43 @@ class ActionOrderRepositoryImplTest {
    }
 
    @Test
+   fun `Dismiss from watch joins a stored order right after Dismiss`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf(
+            "other",
+            "snooze",
+            "dismiss",
+            "show_image",
+            "pause_app",
+            "silence_app",
+            "pause_conversation",
+         )
+      }
+
+      repo.getList().first().map { it.id } shouldBe listOf(
+         "other",
+         "snooze",
+         "dismiss",
+         "dismiss_from_watch",
+         "show_image",
+         "pause_app",
+         "silence_app",
+         "pause_conversation",
+      )
+   }
+
+   @Test
+   fun `Sort drops Dismiss from watch when switched off`() = runTest {
+      val actions = listOf(Action.Dismiss("Dismiss", 0u), Action.DismissFromWatch("Dismiss from watch", 1u))
+      repo.sort(actions) shouldBe actions
+
+      repo.setEnabled("dismiss_from_watch", false)
+
+      repo.sort(actions) shouldBe listOf(Action.Dismiss("Dismiss", 0u))
+   }
+
+   @Test
    fun `Sort never drops Dismiss`() = runTest {
       preferenceStore.edit { prefs ->
          prefs[GlobalPreferenceKeys.disabledActions] = setOf("dismiss")
@@ -247,6 +288,7 @@ class ActionOrderRepositoryImplTest {
 
       repo.getList().first().map { it.id } shouldBe listOf(
          "dismiss",
+         "dismiss_from_watch",
          "show_image",
          "other",
          "tasker:Lights",
@@ -317,7 +359,7 @@ class ActionOrderRepositoryImplTest {
 
       repo.moveOrder("snooze", 1)
 
-      repo.getList().first().map { it.id }.take(3) shouldBe listOf("dismiss", "snooze", "other")
+      repo.getList().first().map { it.id }.take(4) shouldBe listOf("dismiss", "snooze", "dismiss_from_watch", "other")
    }
 
    @Test
@@ -338,6 +380,7 @@ class ActionOrderRepositoryImplTest {
       val expected = listOf(
          "snooze",
          "dismiss",
+         "dismiss_from_watch",
          "other",
          "show_image",
          "pause_app",
@@ -378,7 +421,7 @@ class ActionOrderRepositoryImplTest {
          prefs[GlobalPreferenceKeys.disabledActions] = setOf("app:Lights")
       }
 
-      repo.getList().first().map { it.id }.take(3) shouldBe listOf("tasker:Lights", "dismiss", "other")
+      repo.getList().first().map { it.id }.take(4) shouldBe listOf("tasker:Lights", "dismiss", "dismiss_from_watch", "other")
       preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("tasker:Lights")
    }
 

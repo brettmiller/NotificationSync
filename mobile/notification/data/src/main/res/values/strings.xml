@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dismiss">Dismiss</string>
+    <string name="dismiss_from_watch">Dismiss from watch</string>
     <string name="voice">- Voice -</string>
     <string name="pause_app">Mute app for now</string>
     <string name="pause_app_named">Mute %1$s for now</string>
@@ -30,6 +31,7 @@
     <string name="reason_group_summary">Group summary notification</string>
     <string name="reason_local_only">Local only notification</string>
     <string name="reason_media">Media notification</string>
+    <string name="reason_dismissed_from_watch">Dismissed from the watch</string>
     <string name="reason_phone_unlocked">Phone unlocked</string>
     <string name="open_on_phone">Open on phone</string>
 </resources>

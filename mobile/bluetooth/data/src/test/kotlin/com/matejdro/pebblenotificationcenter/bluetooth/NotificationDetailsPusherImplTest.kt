@@ -184,8 +184,8 @@ class NotificationDetailsPusherImplTest {
             ),
             actions = listOf(
                Action.Dismiss("A1", 0u),
-               Action.Dismiss("A2", 1u),
-               Action.Dismiss("A3", 2u),
+               Action.DismissFromWatch("A2", 1u),
+               Action.Snooze("A3", 2u),
             )
          ),
       )
@@ -201,9 +201,9 @@ class NotificationDetailsPusherImplTest {
                   12, // Notification id
 
                   3, // 3 actions
-                  0, // Action ID 0
+                  0x80.toByte(), // Action ID 0 with the dismiss bit
                   65, 49, 0, // A1 & null
-                  1, // Action ID 1
+                  0x81.toByte(), // Action ID 1 with the dismiss bit
                   65, 50, 0, // A2 & null
                   2, // Action ID 2
                   65, 51, 0, // A2 & null
@@ -310,7 +310,7 @@ class NotificationDetailsPusherImplTest {
                Instant.MIN,
             ),
             actions = listOf(
-               Action.Dismiss("a".repeat(100), 0u),
+               Action.Snooze("a".repeat(100), 0u),
             )
          ),
       )
@@ -721,9 +721,9 @@ class NotificationDetailsPusherImplTest {
                Instant.MIN,
             ),
             actions = listOf(
-               Action.Dismiss("A1", 0u),
-               Action.Dismiss("A2", 1u),
-               Action.Dismiss("A3", 2u),
+               Action.Snooze("A1", 0u),
+               Action.Snooze("A2", 1u),
+               Action.Snooze("A3", 2u),
             )
          ),
       )

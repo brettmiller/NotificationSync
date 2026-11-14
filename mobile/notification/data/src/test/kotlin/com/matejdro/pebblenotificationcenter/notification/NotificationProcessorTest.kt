@@ -79,6 +79,7 @@ class NotificationProcessorTest {
    @BeforeEach
    fun setUp() {
       context.resources.putString(R.string.dismiss, "Dismiss")
+      context.resources.putString(R.string.dismiss_from_watch, "Dismiss from watch")
       context.resources.putString(R.string.pause_app, "Mute app for now")
       context.resources.putString(R.string.pause_app_named) { "Mute ${it.elementAt(0)} for now" }
       context.resources.putString(R.string.unpause_app, "Unmute app")
@@ -369,10 +370,11 @@ class NotificationProcessorTest {
 
       processor.getNotification(1)?.actions shouldBe listOf(
          Action.Dismiss("Dismiss", 0u),
-         Action.Snooze("Snooze", 1u),
-         Action.PauseApp("Mute Title for now", 2u),
-         Action.PauseConversation("Mute updates/thread", 3u),
-         Action.SilenceApp("Always mute Title", 4u),
+         Action.DismissFromWatch("Dismiss from watch", 1u),
+         Action.Snooze("Snooze", 2u),
+         Action.PauseApp("Mute Title for now", 3u),
+         Action.PauseConversation("Mute updates/thread", 4u),
+         Action.SilenceApp("Always mute Title", 5u),
       )
    }
 
@@ -1589,16 +1591,17 @@ class NotificationProcessorTest {
 
       processor.getNotification(1)?.actions shouldBe listOf(
          Action.Dismiss("Dismiss", 0u),
-         Action.Snooze("Snooze", 1u),
-         Action.PauseApp("Mute app for now", 2u),
-         Action.PauseConversation("Mute updates/thread", 3u),
-         Action.SilenceApp("Always mute app", 4u),
+         Action.DismissFromWatch("Dismiss from watch", 1u),
+         Action.Snooze("Snooze", 2u),
+         Action.PauseApp("Mute app for now", 3u),
+         Action.PauseConversation("Mute updates/thread", 4u),
+         Action.SilenceApp("Always mute app", 5u),
       )
 
       pauseController.pauseStatuses[notification] = PauseStatus(app = true)
       processor.notifyPackagePauseStatusChanged("com.app")
 
-      processor.getNotification(1)?.actions.orEmpty().shouldContain(Action.PauseApp("Unmute app", 2u))
+      processor.getNotification(1)?.actions.orEmpty().shouldContain(Action.PauseApp("Unmute app", 3u))
    }
 
    @Test
@@ -1637,8 +1640,8 @@ class NotificationProcessorTest {
       processor.notifyPackagePauseStatusChanged("com.app")
 
       processor.getNotification(1)?.actions.orEmpty().shouldContainAll(
-         Action.PauseApp("Unmute Title", 2u),
-         Action.Native("Unmute Title (Title)", "intent", 5u),
+         Action.PauseApp("Unmute Title", 3u),
+         Action.Native("Unmute Title (Title)", "intent", 6u),
       )
    }
 
@@ -1699,9 +1702,10 @@ class NotificationProcessorTest {
 
       processorWithOldVersion.getNotification(1)?.actions shouldBe listOf(
          Action.Dismiss("Dismiss", 0u),
-         Action.PauseApp("Mute Title for now", 1u),
-         Action.PauseConversation("Mute updates/thread", 2u),
-         Action.SilenceApp("Always mute Title", 3u),
+         Action.DismissFromWatch("Dismiss from watch", 1u),
+         Action.PauseApp("Mute Title for now", 2u),
+         Action.PauseConversation("Mute updates/thread", 3u),
+         Action.SilenceApp("Always mute Title", 4u),
       )
    }
 
@@ -1837,6 +1841,105 @@ class NotificationProcessorTest {
          subtitle shouldBe "stitle"
          body shouldBe "body"
       }
+   }
+
+   @Test
+   fun `Dismiss from watch clears it from the watch only and logs it to history`() = runTest {
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+      processor.onNotificationPosted(notification)
+      historyInserter.insertedEntries.clear()
+
+      processor.dismissFromWatch(1) shouldBe true
+
+      watchSyncer.clearedNotifications.shouldContainExactly("key")
+      processor.getNotification(1).shouldBeNull()
+      historyInserter.insertedEntries.map { it.hideReason }.shouldContainExactly(HideReason.DISMISSED_FROM_WATCH)
+   }
+
+   @Test
+   fun `Dismiss from watch of an unknown notification fails`() = runTest {
+      processor.dismissFromWatch(1) shouldBe false
+   }
+
+   @Test
+   fun `Unchanged re-posts of a notification dismissed from watch are dropped silently`() = runTest {
+      rulesRepository.updateRulePreferences(RULE_ID_DEFAULT_SETTINGS, RuleOption.muteSilentNotifications setTo false)
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+      processor.onNotificationPosted(notification)
+      processor.dismissFromWatch(1)
+      processor.pollNextVibration()
+      openController.watchappOpened = false
+      watchSyncer.syncedNotifications.clear()
+
+      processor.onActiveNotificationsResynced(listOf(notification))
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.shouldBeEmpty()
+      processor.pollNextVibration().shouldBeNull()
+      openController.watchappOpened shouldBe false
+   }
+
+   @Test
+   fun `A changed notification dismissed from watch comes back and is no longer dismissed`() = runTest {
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+      processor.onNotificationPosted(notification)
+      processor.dismissFromWatch(1)
+      watchSyncer.syncedNotifications.clear()
+
+      processor.onNotificationPosted(notification.copy(body = "New message"))
+      processor.onNotificationPosted(notification, suppressVibration = true)
+
+      watchSyncer.syncedNotifications.map { it.systemData.body }.shouldContainExactly("New message", "Body")
+   }
+
+   @Test
+   fun `Removing a notification dismissed from watch from the phone forgets the dismissal`() = runTest {
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+      processor.onNotificationPosted(notification)
+      processor.dismissFromWatch(1)
+      processor.onNotificationDismissed("key")
+      watchSyncer.syncedNotifications.clear()
+
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.map { it.systemData }.shouldContainExactly(notification)
+   }
+
+   @Test
+   fun `A resync forgets dismissals of notifications no longer on the phone`() = runTest {
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+      processor.onNotificationPosted(notification)
+      processor.dismissFromWatch(1)
+      processor.onActiveNotificationsResynced(listOf(notification.copy(key = "other")))
+      watchSyncer.syncedNotifications.clear()
+
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.map { it.systemData }.shouldContainExactly(notification)
+   }
+
+   @Test
+   fun `Dismiss from watch survives an app restart`() = runTest {
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+      processor.onNotificationPosted(notification)
+      processor.dismissFromWatch(1)
+
+      val restartedSyncer = FakeWatchSyncer()
+      val restarted = NotificationProcessor(
+         context,
+         restartedSyncer,
+         openController,
+         RuleResolver(rulesRepository),
+         globalPreferences,
+         pauseController,
+         historyInserter,
+         phoneStateDetector,
+         DefaultCoroutineScope(processorCoroutineScope.backgroundScope.coroutineContext),
+         androidVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM
+      )
+      restarted.onActiveNotificationsResynced(listOf(notification))
+
+      restartedSyncer.syncedNotifications.shouldBeEmpty()
    }
 
    private class FakePhoneStateDetector : PhoneStateDetector {

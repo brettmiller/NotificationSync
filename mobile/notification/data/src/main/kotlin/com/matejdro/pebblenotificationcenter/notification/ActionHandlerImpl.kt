@@ -42,7 +42,8 @@ class ActionHandlerImpl(
          return false
       }
 
-      val action = notification.actions.firstOrNull { it.id == actionId.toUByte() }
+      // The top bit only tells the watch that the action dismisses; it is not part of the id.
+      val action = notification.actions.firstOrNull { it.id == (actionId and ACTION_ID_MASK).toUByte() }
       if (action == null) {
          logcat { "Got action for unknown actionIndex: $actionId, notification has ${notification.actions.size} actions..." }
          return false
@@ -56,6 +57,10 @@ class ActionHandlerImpl(
       return when (action) {
          is Action.Dismiss -> {
             serviceController.cancelNotification(notification.systemData.key)
+         }
+
+         is Action.DismissFromWatch -> {
+            notificationRepository.dismissFromWatch(notification.bucketId)
          }
 
          is Action.Native -> {
@@ -181,3 +186,5 @@ class ActionHandlerImpl(
       return true
    }
 }
+
+private const val ACTION_ID_MASK = 0x7F

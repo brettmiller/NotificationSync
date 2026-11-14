@@ -35,6 +35,7 @@ class ActionOrderRepositoryImpl(
    // Insertion order is the default order
    private val builtInTitles = linkedMapOf(
       ID_DISMISS to R.string.dismiss,
+      ID_DISMISS_FROM_WATCH to R.string.dismiss_from_watch,
       ID_SHOW_IMAGE to R.string.show_image,
       ID_OTHER to R.string.other_actions,
       ID_SNOOZE to R.string.snooze,
@@ -89,7 +90,13 @@ class ActionOrderRepositoryImpl(
                prefs[GlobalPreferenceKeys.disabledActions].mapNotNull(::resolve).toSet()
             prefs[GlobalPreferenceKeys.actionOrderVersion] = ACTION_ORDER_VERSION_NO_APP
          }
-         prefs[GlobalPreferenceKeys.actionOrder] = list + (builtInTitles.keys - list.toSet())
+         val missing = builtInTitles.keys - list.toSet()
+         list = list + (missing - ID_DISMISS_FROM_WATCH)
+         if (ID_DISMISS_FROM_WATCH in missing) {
+            // Added after the id switch: existing orders get it next to Dismiss, not at the end.
+            list = list.toMutableList().apply { add(indexOf(ID_DISMISS) + 1, ID_DISMISS_FROM_WATCH) }
+         }
+         prefs[GlobalPreferenceKeys.actionOrder] = list
       }
       checkedForMigration = true
    }
@@ -153,6 +160,7 @@ class ActionOrderRepositoryImpl(
 
    private fun Action.orderId(): String = when (this) {
       is Action.Dismiss -> ID_DISMISS
+      is Action.DismissFromWatch -> ID_DISMISS_FROM_WATCH
       is Action.Snooze -> ID_SNOOZE
       is Action.ShowImage -> ID_SHOW_IMAGE
       is Action.PauseApp -> ID_PAUSE_APP
@@ -165,6 +173,7 @@ class ActionOrderRepositoryImpl(
 }
 
 private const val ID_DISMISS = "dismiss"
+private const val ID_DISMISS_FROM_WATCH = "dismiss_from_watch"
 private const val ID_SHOW_IMAGE = "show_image"
 private const val ID_OTHER = "other"
 private const val ID_SNOOZE = "snooze"

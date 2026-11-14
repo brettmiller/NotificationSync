@@ -9,4 +9,5 @@ enum class HideReason {
    PHONE_UNLOCKED,
    APP_PAUSED,
    CATEGORY_OFF,
+   DISMISSED_FROM_WATCH,
 }

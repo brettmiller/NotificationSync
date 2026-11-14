@@ -222,6 +222,7 @@ class StockPebbleOsNotificationTransport(
             is Action.Dismiss -> ACTION_TYPE_DISMISS
             is Action.Reply -> ACTION_TYPE_RESPONSE
             is Action.Snooze -> ACTION_TYPE_SNOOZE
+            is Action.DismissFromWatch,
             is Action.Native,
             is Action.PauseApp,
             is Action.PauseConversation,
