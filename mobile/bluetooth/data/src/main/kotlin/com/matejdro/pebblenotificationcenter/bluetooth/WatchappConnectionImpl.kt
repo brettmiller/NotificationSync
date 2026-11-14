@@ -261,6 +261,8 @@ class WatchappConnectionImpl(
          watchVersion,
          watchMetadata.watchBufferSize,
          onBucketsChanged = { pushVibration() },
+         // Behind the notification text queued below, at the same low priority.
+         onInitialSyncDone = { appIconServer.prefetch() },
          currentlyActiveBuckets = activeBuckets,
       )
       preloadInitialNotificationDetails(phoneLaunchNotificationBucket)

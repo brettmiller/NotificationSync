@@ -15,6 +15,7 @@ import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
 import io.rebble.pebblekit2.common.model.PebbleDictionaryItem
 import io.rebble.pebblekit2.common.model.WatchIdentifier
 import kotlinx.coroutines.launch
@@ -132,8 +133,91 @@ class AppIconServerTest {
       drawableExtractor.appIconRenders.shouldContainExactly("com.ynab", "com.ynab")
    }
 
-   private fun notification(pkg: String) = ProcessedNotification(
-      ParsedNotification(key = pkg, pkg = pkg, title = "", subtitle = "", body = "", timestamp = Instant.EPOCH)
+   @Test
+   fun `Prefetch the icons of the newest apps, one per app, up to eight`() = scope.runTest {
+      notifications.removeNotification(3)
+      notifications.removeNotification(4)
+      for (i in 0..9) {
+         notifications.putNotification(10 + i, notification("app$i", bucketId = 10 + i, second = i.toLong()))
+         drawableExtractor.registerAppIcon("app$i", 25, 25, colorWatch = true, icon)
+      }
+      // Older notification of the newest app: that app is sent once, for its newest notification.
+      notifications.putNotification(20, notification("app9", bucketId = 20, second = -1))
+
+      server().prefetch()
+      runCurrent()
+
+      sender.sentData.shouldContainExactly((19 downTo 12).map { iconPacket(it) })
+   }
+
+   @Test
+   fun `Prefetch nothing when real app icons are off`() = scope.runTest {
+      preferences.edit { it[GlobalPreferenceKeys.watchRealAppIcons] = false }
+      notifications.putNotification(3, notification("com.ynab", bucketId = 3))
+
+      server().prefetch()
+      runCurrent()
+
+      sender.sentData.shouldBeEmpty()
+   }
+
+   @Test
+   fun `Prefetch skips apps without an icon, without telling the watch`() = scope.runTest {
+      notifications.putNotification(3, notification("com.ynab", bucketId = 3))
+      notifications.removeNotification(4)
+      notifications.putNotification(5, notification("com.gone", bucketId = 5, second = 1))
+
+      server().prefetch()
+      runCurrent()
+
+      sender.sentData.shouldContainExactly(iconPacket(3))
+   }
+
+   @Test
+   fun `A request during a prefetch never interleaves the two transfers' chunks`() = scope.runTest {
+      // Each icon takes several chunks.
+      val smallWatch = WatchMetadata(watchBufferSize = 30, colorWatch = true)
+      val wide = WatchImage(width = 25, height = 2, palette = byteArrayOf(0xC0.toByte()), pixels = ByteArray(26))
+      drawableExtractor.registerAppIcon("com.ynab", 25, 25, colorWatch = true, wide)
+      notifications.putNotification(3, notification("com.ynab", bucketId = 3))
+      notifications.removeNotification(4)
+      notifications.putNotification(5, notification("com.mail", bucketId = 5))
+      drawableExtractor.registerAppIcon("com.mail", 25, 25, colorWatch = true, wide)
+      val server = AppIconServer(
+         scope.backgroundScope,
+         packetQueue,
+         smallWatch,
+         notifications,
+         preferences,
+         drawableExtractor,
+      )
+
+      server.prefetch()
+      server.onIconRequested(bucketId = 5, width = 25, height = 25)
+      runCurrent()
+
+      // Each transfer runs from its first chunk to its last without another bucket's chunk in between.
+      val chunks = sender.sentData.map { (it.getValue(1u) as PebbleDictionaryItem.Bytes).value }
+      val transfers = mutableListOf<MutableList<ByteArray>>()
+      for (chunk in chunks) {
+         if (chunk[1].toInt() and 0x01 != 0) transfers += mutableListOf<ByteArray>()
+         transfers.last() += chunk
+      }
+      transfers.map { transfer -> transfer.map { it[0].toInt() }.distinct().size } shouldBe listOf(1, 1, 1)
+      transfers.map { transfer -> transfer.size > 1 && transfer.last()[1].toInt() and 0x02 != 0 } shouldBe
+         listOf(true, true, true)
+   }
+
+   private fun notification(pkg: String, bucketId: Int = 0, second: Long = 0) = ProcessedNotification(
+      ParsedNotification(
+         key = pkg + bucketId,
+         pkg = pkg,
+         title = "",
+         subtitle = "",
+         body = "",
+         timestamp = Instant.ofEpochSecond(second),
+      ),
+      bucketId = bucketId,
    )
 
    private fun iconPacket(bucketId: Int) =

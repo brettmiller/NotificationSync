@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.logcat
 import java.util.Collections
 
@@ -38,6 +40,7 @@ class AppIconServer(
    // A cancelled transfer can still be storing its result while the next one reads, possibly on another thread.
    private val cache: MutableMap<CacheKey, WatchImage?> = Collections.synchronizedMap(HashMap())
    private var transfer: Job? = null
+   private val sending = Mutex()
 
    fun onIconRequested(bucketId: Int, width: Int, height: Int) {
       // The watch has one icon request in flight; a new one means it gave up on the previous.
@@ -59,6 +62,33 @@ class AppIconServer(
       transfer?.cancel()
    }
 
+   /**
+    * Sends the icons of the newest apps in the list unasked, once the watch has the list, so they are there before
+    * the rows are drawn. Apps without an icon are skipped; the watch asks for those (and any beyond these) itself.
+    */
+   fun prefetch() {
+      coroutineScope.launch {
+         if (watchMetadata.watchBufferSize <= 0 || !preferenceStore.data.first()[GlobalPreferenceKeys.watchRealAppIcons]) {
+            return@launch
+         }
+         val newestPerApp = notificationRepository.getAllActiveNotifications()
+            .filter { it.bucketId > 0 }
+            .sortedByDescending { it.systemData.timestamp }
+            .distinctBy { it.systemData.pkg }
+            .take(PREFETCH_APPS)
+         for (notification in newestPerApp) {
+            try {
+               val image = icon(notification.systemData.pkg, PREFETCH_SIZE, PREFETCH_SIZE) ?: continue
+               sendIcon(notification.bucketId, image)
+            } catch (e: CancellationException) {
+               throw e
+            } catch (e: Exception) {
+               logcat { "App icon prefetch for ${notification.bucketId} failed: ${e.message}" }
+            }
+         }
+      }
+   }
+
    private suspend fun send(bucketId: Int, width: Int, height: Int) {
       val pkg = notificationRepository.getNotification(bucketId)?.systemData?.pkg
       val image = if (
@@ -68,13 +98,7 @@ class AppIconServer(
          pkg != null &&
          preferenceStore.data.first()[GlobalPreferenceKeys.watchRealAppIcons]
       ) {
-         val key = CacheKey(pkg, width, height)
-         if (cache.containsKey(key)) {
-            cache[key]
-         } else {
-            withDefault { drawableExtractor.convertAppIcon(pkg, width, height, watchMetadata.colorWatch) }
-               .also { cache[key] = it }
-         }
+         icon(pkg, width, height)
       } else {
          null
       }
@@ -82,8 +106,22 @@ class AppIconServer(
       if (image == null) {
          packetQueue.sendNoWatchImage(PACKET_ID, bucketId, PRIORITY_APP_ICON)
       } else {
-         packetQueue.sendWatchImage(PACKET_ID, bucketId, image, watchMetadata.watchBufferSize, PRIORITY_APP_ICON)
+         sendIcon(bucketId, image)
       }
+   }
+
+   private suspend fun icon(pkg: String, width: Int, height: Int): WatchImage? {
+      val key = CacheKey(pkg, width, height)
+      if (cache.containsKey(key)) {
+         return cache[key]
+      }
+      return withDefault { drawableExtractor.convertAppIcon(pkg, width, height, watchMetadata.colorWatch) }
+         .also { cache[key] = it }
+   }
+
+   // The watch decodes one icon at a time, so a prefetched and a requested icon must not interleave their chunks.
+   private suspend fun sendIcon(bucketId: Int, image: WatchImage) = sending.withLock {
+      packetQueue.sendWatchImage(PACKET_ID, bucketId, image, watchMetadata.watchBufferSize, PRIORITY_APP_ICON)
    }
 
    private data class CacheKey(val pkg: String, val width: Int, val height: Int)
@@ -91,6 +129,11 @@ class AppIconServer(
 
 private const val PACKET_ID: UByte = 19u
 private const val MAX_DIMENSION = 64
+private const val PREFETCH_APPS = 8
+
+// shortcut: the watch's APP_ICON_SIZE (app_icon.h) and slot count, repeated here; send them in the hello if they
+// ever vary by watch.
+private const val PREFETCH_SIZE = 25
 
 /** Behind text and photos, and behind the buzz: an icon is only cosmetic. */
 private const val PRIORITY_APP_ICON = -2
