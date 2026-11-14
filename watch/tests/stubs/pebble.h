@@ -17,3 +17,15 @@ int persist_read_data(uint32_t, void*, size_t);
 int persist_write_data(uint32_t, const void*, size_t);
 int persist_delete(uint32_t);
 bool persist_exists(uint32_t);
+typedef struct { int16_t w; int16_t h; } GSize;
+typedef struct { int16_t x; int16_t y; } GPoint;
+typedef struct { GPoint origin; GSize size; } GRect;
+#define GSize(w, h) ((GSize){(w), (h)})
+typedef union { uint8_t argb; } GColor;
+typedef struct GBitmap GBitmap;
+typedef enum { GBitmapFormat4BitPalette = 4 } GBitmapFormat;
+GBitmap* gbitmap_create_blank_with_palette(GSize, GBitmapFormat, GColor*, bool);
+void gbitmap_destroy(GBitmap*);
+GRect gbitmap_get_bounds(const GBitmap*);
+uint16_t gbitmap_get_bytes_per_row(const GBitmap*);
+uint8_t* gbitmap_get_data(const GBitmap*);

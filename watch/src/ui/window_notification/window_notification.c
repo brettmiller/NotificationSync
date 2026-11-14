@@ -4,6 +4,7 @@
 #include <pebble.h>
 
 #include "action_list.h"
+#include "app_icon.h"
 #include "card.h"
 #include "detail_window.h"
 #include "idle_handler.h"
@@ -707,9 +708,19 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         draw_stack_line(ctx, cell_layer, bounds, row_index, inset);
     }
 
+    GBitmap* app_icon = app_icon_get(item);
     GDrawCommandImage* icon = card_icon_for_id(item->icon_id);
     GSize icon_size = GSize(0, 0);
-    if (icon != NULL)
+    if (app_icon != NULL)
+    {
+        icon_size = gbitmap_get_bounds(app_icon).size;
+        GRect box = bounds;
+        box.origin.x += inset;
+        GRect icon_rect = {.size = icon_size};
+        grect_align(&icon_rect, &box, GAlignLeft, false);
+        theme_draw_bitmap_icon(ctx, app_icon, icon_rect.origin, menu_cell_layer_is_highlighted(cell_layer));
+    }
+    else if (icon != NULL)
     {
         icon_size = gdraw_command_image_get_bounds_size(icon);
         GRect box = bounds;
@@ -1823,6 +1834,7 @@ static void window_unload(Window* window)
     touch_gesture_reset(&list_touch);
     detail_window_close(false);
     notification_image_clear();
+    app_icon_clear();
     window_notification_action_list_deinit();
 
     menu_layer_destroy(menu_layer);
@@ -1837,6 +1849,15 @@ static void window_unload(Window* window)
     card_unload_icons();
     window_destroy(window);
     list_window = NULL;
+}
+
+static void on_app_icon_changed(void)
+{
+    if (menu_layer != NULL)
+    {
+        layer_mark_dirty(menu_layer_get_layer(menu_layer));
+    }
+    detail_window_on_image_changed(0);
 }
 
 void window_notification_show()
@@ -1856,6 +1877,7 @@ void window_notification_show()
     detail_window_set_callbacks(&detail_callbacks);
     notification_store_set_listener(&store_listener);
     notification_image_set_listener(detail_window_on_image_changed);
+    app_icon_set_listener(on_app_icon_changed);
     load_text_size();
 
     window_set_background_color(list_window, theme_bg());

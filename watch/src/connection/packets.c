@@ -9,6 +9,7 @@
 #include "commons/bytes.h"
 #include "ui/window_image.h"
 #include "ui/window_notification/action_list.h"
+#include "ui/window_notification/app_icon.h"
 #include "ui/window_notification/notification_image.h"
 #include "ui/window_notification/window_notification.h"
 
@@ -254,6 +255,30 @@ bool send_image_request(const uint8_t bucket_id, const uint16_t width, const uin
     return true;
 }
 
+bool send_app_icon_request(const uint8_t bucket_id, const uint16_t width, const uint16_t height)
+{
+    DictionaryIterator* iterator;
+    if (app_message_outbox_begin(&iterator) != APP_MSG_OK)
+    {
+        return false;
+    }
+    dict_write_uint8(iterator, 0, 19);
+    dict_write_uint8(iterator, 1, bucket_id);
+    dict_write_uint16(iterator, 2, width);
+    dict_write_uint16(iterator, 3, height);
+    bluetooth_app_message_outbox_send();
+    return true;
+}
+
+static void receive_app_icon_packet(const DictionaryIterator* iterator)
+{
+    const Tuple* data = dict_find(iterator, 1);
+    if (data != NULL && data->type == TUPLE_BYTE_ARRAY)
+    {
+        app_icon_receive(data->value->data, data->length);
+    }
+}
+
 static void receive_notification_image_packet(const DictionaryIterator* iterator)
 {
     const Tuple* data = dict_find(iterator, 1);
@@ -312,6 +337,9 @@ static void receive_watch_packet(const DictionaryIterator* received)
         break;
     case 17:
         window_notification_ui_on_listener_unavailable();
+        break;
+    case 19:
+        receive_app_icon_packet(received);
         break;
     default:
         break;

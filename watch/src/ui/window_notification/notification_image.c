@@ -1,17 +1,9 @@
 #include "notification_image.h"
 
+#include "app_icon.h"
 #include "card.h"
-#include "commons/bytes.h"
 #include "connection/packets.h"
-
-// Transfer framing (packet 16, phone -> watch), big endian like the rest of the protocol:
-//   u8 bucket, u8 flags, u16 offset of this chunk's pixels in the pixel stream,
-//   first chunk only: u16 width, u16 height, u8 palette_count, u8 palette[palette_count] (GColor8),
-//   then pixel bytes: 4 bits per pixel, rows of (width + 1) / 2 bytes, even x in the high nibble.
-// Mirrors the PebbleOS imaging endpoint's ImagingResponseHeader.
-#define FLAG_FIRST 0x01
-#define FLAG_LAST 0x02
-#define FLAG_NO_IMAGE 0x04
+#include "image_chunk.h"
 
 #define REQUEST_RETRY_MS 250
 #define REQUEST_MAX_TRIES 20
@@ -227,6 +219,7 @@ void notification_image_request(const uint8_t bucket_id)
     slot_size = notification_image_size(item, PBL_DISPLAY_WIDTH - 2 * CARD_MARGIN);
     slot_state = SlotPending;
     request_tries = 0;
+    app_icon_cancel_request();
     try_send_request(NULL);
 #else
     (void)bucket_id;
@@ -253,88 +246,18 @@ void notification_image_receive(const uint8_t* data, const size_t length)
     {
         return;
     }
-    const uint8_t flags = data[1];
-    if ((flags & FLAG_NO_IMAGE) != 0)
+    switch (image_chunk_receive(&bitmap, data, length, slot_size))
     {
+    case IMAGE_CHUNK_NO_IMAGE:
         resolve(SlotNone);
-        return;
-    }
-
-    const uint16_t offset = read_uint16_from_byte_array(data, 2);
-    size_t position = 4;
-
-    if ((flags & FLAG_FIRST) != 0)
-    {
-        if (length < position + 5)
-        {
-            resolve(SlotNone);
-            return;
-        }
-        const uint16_t width = read_uint16_from_byte_array(data, position);
-        const uint16_t height = read_uint16_from_byte_array(data, position + 2);
-        const uint8_t palette_count = data[position + 4];
-        position += 5;
-        if (width == 0 || height == 0 || width > slot_size.w || height > slot_size.h || palette_count == 0 ||
-            palette_count > 16 || length < position + palette_count)
-        {
-            resolve(SlotNone);
-            return;
-        }
-
-        free_bitmap();
-        GColor* palette = malloc(sizeof(GColor) * 16);
-        if (palette == NULL)
-        {
-            resolve(SlotNone);
-            return;
-        }
-        memset(palette, 0, sizeof(GColor) * 16);
-        for (uint8_t i = 0; i < palette_count; i++)
-        {
-            palette[i].argb = data[position + i];
-        }
-        position += palette_count;
-        bitmap = gbitmap_create_blank_with_palette(GSize(width, height), GBitmapFormat4BitPalette, palette, true);
-        if (bitmap == NULL)
-        {
-            free(palette);
-            resolve(SlotNone);
-            return;
-        }
-    }
-
-    if (bitmap == NULL)
-    {
-        return;
-    }
-
-    // Copy this chunk into the bitmap, row by row (the bitmap's rows may be padded).
-    const GSize size = gbitmap_get_bounds(bitmap).size;
-    const uint16_t stream_row = (size.w + 1) / 2;
-    const uint16_t bitmap_row = gbitmap_get_bytes_per_row(bitmap);
-    uint8_t* pixels = gbitmap_get_data(bitmap);
-    uint32_t stream_offset = offset;
-    const uint32_t stream_total = (uint32_t)stream_row * size.h;
-    while (position < length && stream_offset < stream_total)
-    {
-        const uint16_t row = stream_offset / stream_row;
-        const uint16_t column = stream_offset % stream_row;
-        size_t run = stream_row - column;
-        if (run > length - position)
-        {
-            run = length - position;
-        }
-        memcpy(&pixels[(uint32_t)row * bitmap_row + column], &data[position], run);
-        position += run;
-        stream_offset += run;
-    }
-
-    if ((flags & FLAG_LAST) != 0)
-    {
+        break;
+    case IMAGE_CHUNK_DONE:
         resolve(SlotReady);
-    }
-    else
-    {
+        break;
+    case IMAGE_CHUNK_MORE:
         restart_timeout();
+        break;
+    case IMAGE_CHUNK_IGNORED:
+        break;
     }
 }

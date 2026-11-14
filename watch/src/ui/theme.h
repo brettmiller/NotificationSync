@@ -22,3 +22,6 @@ GColor theme_secondary(void);
  * the highlighted row is black, so there it is the other way around).
  */
 void theme_draw_icon(GContext* ctx, GDrawCommandImage* icon, GPoint origin, bool highlighted);
+
+/** theme_draw_icon for an app's real icon (palettized bitmap): its black and white swap by the same rules. */
+void theme_draw_bitmap_icon(GContext* ctx, GBitmap* icon, GPoint origin, bool highlighted);
