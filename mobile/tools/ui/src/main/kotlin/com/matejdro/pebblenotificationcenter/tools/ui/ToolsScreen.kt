@@ -123,7 +123,7 @@ private fun ToolsScreenContent(
       }
 
       item {
-         ToolsCard("Help", "Permissions and problem reports") {
+         ToolsCard("Help", "User guide, permissions and problem reports") {
             Row(
                horizontalArrangement = Arrangement.spacedBy(12.dp),
                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -156,6 +156,9 @@ private fun ToolsScreenContent(
                color = MaterialTheme.colorScheme.onSurfaceVariant,
                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
+            TextButton(onClick = { openUrl(context, GUIDE_URL) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+               Text("User guide")
+            }
          }
       }
 
@@ -333,6 +336,7 @@ private fun openNotificationSettings(context: Context) {
 private val DELAYS = listOf(0, 5, 10, 30)
 private const val PRIVACY_URL = "https://github.com/TomBolger/NotificationSync/blob/main/PRIVACY.md"
 private const val SOURCE_URL = "https://github.com/TomBolger/NotificationSync"
+private const val GUIDE_URL = "https://github.com/TomBolger/NotificationSync/blob/main/docs/guide.md"
 
 @FullScreenPreviews
 @Composable
