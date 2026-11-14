@@ -12,13 +12,12 @@ import com.matejdro.pebblenotificationcenter.notification.model.ProcessedNotific
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import com.matejdro.pebblenotificationcenter.rules.setAppRule
 import com.matejdro.pebblenotificationcenter.rules.keys.get
-import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import com.matejdro.pebblenotificationcenter.submenus.ReplySubmenuPayload
 import com.matejdro.pebblenotificationcenter.tasker.TaskerTaskStarter
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.flow.first
 import logcat.logcat
 import kotlin.time.Duration.Companion.minutes
 
@@ -135,23 +134,10 @@ class ActionHandlerImpl(
    }
 
    private suspend fun silenceApp(notification: ProcessedNotification): Boolean {
-      val appRuleId = rulesRepository.getAll()
-         .first()
-         .data
-         .orEmpty()
-         .firstOrNull { rule ->
-            val preferences = rulesRepository.getRulePreferences(rule.id).first()
-            preferences[RuleOption.conditionAppPackage] == notification.systemData.pkg &&
-               preferences[RuleOption.conditionNotificationChannels].isEmpty()
-         }
-         ?.id
-         ?: rulesRepository.insert(notification.systemData.title.ifBlank { notification.systemData.pkg })
-
-      rulesRepository.updateRulePreferences(
-         appRuleId,
-         RuleOption.conditionAppPackage setTo notification.systemData.pkg,
-         RuleOption.conditionNotificationChannels setTo emptySet(),
-         RuleOption.masterSwitch setTo MasterSwitch.MUTE,
+      rulesRepository.setAppRule(
+         notification.systemData.pkg,
+         notification.systemData.title.ifBlank { notification.systemData.pkg },
+         MasterSwitch.MUTE,
       )
       return true
    }

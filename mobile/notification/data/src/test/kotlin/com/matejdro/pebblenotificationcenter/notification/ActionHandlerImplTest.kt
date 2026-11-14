@@ -463,6 +463,31 @@ class ActionHandlerImplTest {
    }
 
    @Test
+   fun `Silence app puts the app rule before the app's channel rules, as the Rules tab does`() = runTest {
+      insertDefaultRules()
+      rulesRepository.insert("Example App: Chats")
+      rulesRepository.updateRulePreferences(
+         2,
+         RuleOption.conditionAppPackage setTo "com.example.app",
+         RuleOption.conditionNotificationChannels setTo setOf("chats"),
+         RuleOption.masterSwitch setTo MasterSwitch.SHOW,
+      )
+
+      repo.putNotification(
+         2,
+         ProcessedNotification(
+            ParsedNotification("keyNotification", "com.example.app", "Example App", "", "Hello", Instant.MIN),
+            actions = listOf(Action.SilenceApp("Silence app", 0u))
+         ),
+      )
+
+      handler.handleAction(2, 0) shouldBe true
+
+      rulesRepository.getAll().first().data.orEmpty().map { it.name }
+         .shouldContainExactly("Default Rule", "Example App", "Example App: Chats")
+   }
+
+   @Test
    fun `Lookup actions by ID, not by index`() = runTest {
       insertDefaultRules()
 
