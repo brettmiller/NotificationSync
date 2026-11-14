@@ -148,6 +148,11 @@ static void play_vibration(const uint32_t* durations, const uint32_t num_segment
     vibes_cancel();
     vibes_enqueue_custom_pattern(pattern);
     idle_handler_notify_received_new_vibration();
+    // Match stock PebbleOS: a buzz lights the screen, except during Quiet Time.
+    if (!quiet_time_is_active())
+    {
+        light_enable_interaction();
+    }
 }
 
 static void flush_deferred_vibration(void)
