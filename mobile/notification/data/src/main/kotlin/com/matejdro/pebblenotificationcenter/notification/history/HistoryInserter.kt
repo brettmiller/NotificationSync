@@ -68,6 +68,7 @@ class HistoryInserterImpl(
          HideReason.PHONE_UNLOCKED -> context.getString(R.string.reason_phone_unlocked)
          HideReason.APP_PAUSED -> context.getString(R.string.reason_app_paused)
          HideReason.CATEGORY_OFF -> context.getString(R.string.reason_category_off)
+         HideReason.PEBBLE_APP_INTERNAL -> context.getString(R.string.reason_pebble_app_internal)
       }
    }
 }

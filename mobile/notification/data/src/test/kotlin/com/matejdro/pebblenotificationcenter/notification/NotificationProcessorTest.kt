@@ -865,6 +865,68 @@ class NotificationProcessorTest {
    }
 
    @Test
+   fun `Pebble app's foreground service notification is hidden even with the ongoing filter disabled`() = runTest {
+      rulesRepository.updateRulePreferences(
+         RULE_ID_DEFAULT_SETTINGS,
+         RuleOption.hideOngoingNotifications setTo false
+      )
+
+      val notification = ParsedNotification(
+         "key",
+         "coredevices.coreapp",
+         "Pebble",
+         "Processing speech…",
+         "",
+         Instant.ofEpochSecond(1_767_554_305),
+         channel = "inference_fg",
+         isOngoing = true
+      )
+
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.shouldBeEmpty()
+      historyInserter.insertedEntries.shouldHaveSize(1).first().hideReason shouldBe HideReason.PEBBLE_APP_INTERNAL
+   }
+
+   @Test
+   fun `Pebble app's permission request notification is hidden`() = runTest {
+      val notification = ParsedNotification(
+         "key",
+         "coredevices.coreapp",
+         "Pebble",
+         "Permission request",
+         "Allow Weather to access your location?",
+         Instant.ofEpochSecond(1_767_554_305),
+         isSilent = false,
+         channel = "app_permission_requests"
+      )
+
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.shouldBeEmpty()
+      openController.watchappOpened shouldBe false
+      historyInserter.insertedEntries.shouldHaveSize(1).first().hideReason shouldBe HideReason.PEBBLE_APP_INTERNAL
+   }
+
+   @Test
+   fun `Pebble app's regular notifications are forwarded`() = runTest {
+      val notification = ParsedNotification(
+         "key",
+         "coredevices.coreapp",
+         "Pebble",
+         "Noted",
+         "Turn on the dining room light.",
+         Instant.ofEpochSecond(1_767_554_305),
+         channel = "index_action"
+      )
+
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.shouldHaveSize(1)
+      historyInserter.insertedEntries.shouldHaveSize(1).first().hideReason shouldBe null
+   }
+
+   @Test
    fun `It should not forward received notifications that are a group summary by default`() = runTest {
       val notification = ParsedNotification(
          "key",
