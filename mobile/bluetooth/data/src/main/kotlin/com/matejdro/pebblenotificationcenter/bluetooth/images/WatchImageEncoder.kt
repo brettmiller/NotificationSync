@@ -28,7 +28,7 @@ fun Bitmap.encodeForWatchBand(width: Int, height: Int): WatchImage {
    if (scaled !== this) {
       scaled.recycle()
    }
-   return WatchImageEncoder.encode(argb, width, height)
+   return WatchImageEncoder.encode(argb, width, height, colorWatch = true)
 }
 
 private fun Bitmap.centerCrop(width: Int, height: Int): Bitmap {
@@ -61,7 +61,7 @@ internal object WatchImageEncoder {
    private const val OPAQUE_ALPHA = 128
    private val MONOCHROME = intArrayOf(0x00, 0x3F)
 
-   fun encode(argb: IntArray, width: Int, height: Int, colorWatch: Boolean = true): WatchImage {
+   fun encode(argb: IntArray, width: Int, height: Int, colorWatch: Boolean): WatchImage {
       val transparent = argb.any { Color.alpha(it) < OPAQUE_ALPHA }
       val palette = if (colorWatch) choosePalette(argb, if (transparent) MAX_COLORS - 1 else MAX_COLORS) else MONOCHROME
       val clearIndex = palette.size

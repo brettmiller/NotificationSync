@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import logcat.logcat
+import java.util.Collections
 
 /**
  * Answers the watch's requests for an app's real launcher icon (packet 19): "the icon for the app of bucket N at
@@ -34,7 +35,8 @@ class AppIconServer(
    private val preferenceStore: DataStore<Preferences>,
    private val drawableExtractor: DrawableExtractor,
 ) {
-   private val cache = HashMap<CacheKey, WatchImage?>()
+   // A cancelled transfer can still be storing its result while the next one reads, possibly on another thread.
+   private val cache: MutableMap<CacheKey, WatchImage?> = Collections.synchronizedMap(HashMap())
    private var transfer: Job? = null
 
    fun onIconRequested(bucketId: Int, width: Int, height: Int) {
