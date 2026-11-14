@@ -291,14 +291,14 @@ class RuleListViewModelTest {
    }
 
    @Test
-   fun `Add filter creates a filter rule after the app's channel rules and opens it`() = scope.runTest {
+   fun `Add filter creates a filter rule with its pattern after the app's channel rules and opens it`() = scope.runTest {
       rulesRepository.insert("Default")
       putOpsgenieChannels()
       openSheet()
       viewModel.setChannelMasterSwitch(channel("high_now"), MasterSwitch.SHOW)
       runCurrent()
 
-      viewModel.addFilter()
+      viewModel.addFilter(name = "", pattern = "urgent", whitelist = true)
       runCurrent()
       viewModel.setChannelMasterSwitch(channel("low_now"), MasterSwitch.HIDE)
       runCurrent()
@@ -311,24 +311,81 @@ class RuleListViewModelTest {
          RuleMetadata(6, "Opsgenie: High priority"),
          RuleMetadata(2, "Opsgenie: Immediately"),
          RuleMetadata(5, "Opsgenie: Immediately"),
-         RuleMetadata(4, "Opsgenie: filter"),
+         RuleMetadata(4, "Opsgenie: filter 1"),
       )
       rulesRepository.getRulePreferences(4).first().apply {
          this[RuleOption.conditionAppPackage] shouldBe "com.opsgenie"
          this[RuleOption.conditionNotificationChannels] shouldBe emptySet()
          this[RuleOption.conditionNotificationChannelGroups] shouldBe emptySet()
-         this[RuleOption.conditionWhitelistRegexes] shouldBe emptySet()
+         this[RuleOption.conditionWhitelistRegexes] shouldBe setOf("urgent")
          this[RuleOption.conditionBlacklistRegexes] shouldBe emptySet()
       }
       navigator.backstack.last() shouldBe RuleDetailsScreenKey(4)
    }
 
    @Test
-   fun `A filter waiting for its first regex does not replace the app-wide rule`() = scope.runTest {
+   fun `Add filter without a pattern creates nothing`() = scope.runTest {
       rulesRepository.insert("Default")
       openSheet()
-      viewModel.addFilter()
+
+      viewModel.addFilter(name = "Promo", pattern = "  ", whitelist = false)
       runCurrent()
+
+      rulesRepository.getAll().first() shouldBeSuccessWithData listOf(RuleMetadata(1, "Default"))
+      navigator.backstack.last() shouldBe RuleListScreenKey()
+   }
+
+   @Test
+   fun `A named filter is listed as the app and its name`() = scope.runTest {
+      rulesRepository.insert("Default")
+      openSheet()
+
+      viewModel.addFilter(name = " Promo ", pattern = "promo", whitelist = false)
+      runCurrent()
+
+      rulesRepository.getAll().first() shouldBeSuccessWithData listOf(
+         RuleMetadata(1, "Default"),
+         RuleMetadata(2, "Opsgenie"),
+         RuleMetadata(3, "Opsgenie: Promo"),
+      )
+      rulesRepository.getRulePreferences(3).first()[RuleOption.conditionBlacklistRegexes] shouldBe setOf("promo")
+      viewModel.appDetailsState.value?.data.shouldNotBeNull().filters.shouldContainExactly(
+         AppFilterState(3, "Opsgenie: Promo")
+      )
+   }
+
+   @Test
+   fun `Filter names stay unique within the app`() = scope.runTest {
+      rulesRepository.insert("Default")
+      openSheet()
+
+      viewModel.addFilter(name = "", pattern = "a", whitelist = true)
+      runCurrent()
+      viewModel.addFilter(name = "", pattern = "b", whitelist = true)
+      runCurrent()
+      viewModel.addFilter(name = "Promo", pattern = "c", whitelist = true)
+      runCurrent()
+      viewModel.addFilter(name = "Promo", pattern = "d", whitelist = true)
+      runCurrent()
+      viewModel.deleteRule(3)
+      runCurrent()
+      viewModel.addFilter(name = "", pattern = "e", whitelist = true)
+      runCurrent()
+
+      viewModel.appDetailsState.value?.data.shouldNotBeNull().filters.map { it.name }.shouldContainExactly(
+         "Opsgenie: filter 2",
+         "Opsgenie: Promo",
+         "Opsgenie: Promo 2",
+         "Opsgenie: filter 1",
+      )
+   }
+
+   @Test
+   fun `An old filter still waiting for its first regex does not replace the app-wide rule`() = scope.runTest {
+      rulesRepository.insert("Default")
+      insertRule("Opsgenie", RuleOption.conditionAppPackage setTo "com.opsgenie")
+      insertRule("Opsgenie: filter", RuleOption.conditionAppPackage setTo "com.opsgenie")
+      openSheet()
 
       viewModel.setAppMasterSwitch(MasterSwitch.HIDE)
       runCurrent()

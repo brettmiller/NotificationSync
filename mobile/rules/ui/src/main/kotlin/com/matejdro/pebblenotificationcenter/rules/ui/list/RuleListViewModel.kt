@@ -195,12 +195,23 @@ class RuleListViewModel(
       openRuleEditor(ensureAppWideRule(details))
    }
 
-   fun addFilter() = resources.launchWithExceptionReporting {
-      actionLogger.logAction { "RuleListViewModel.addFilter()" }
+   fun addFilter(name: String, pattern: String, whitelist: Boolean) = resources.launchWithExceptionReporting {
+      actionLogger.logAction { "RuleListViewModel.addFilter(name = $name, pattern = $pattern, whitelist = $whitelist)" }
       val details = appDetailsState.value?.data ?: return@launchWithExceptionReporting
+      // A filter without a pattern would act on all of the app's notifications, so none is saved until it has one.
+      if (pattern.isBlank()) return@launchWithExceptionReporting
 
       ensureAppWideRule(details)
-      openRuleEditor(rulesRepository.addFilterRule(details.packageName, "${details.appName}: filter"))
+      // Read the filters afresh: the sheet may not have seen renames made in the editor.
+      val takenNames = buildAppDetails(details.packageName, details.appName).filters.map { it.name }.toSet()
+      val ruleId = rulesRepository.addFilterRule(
+         details.packageName,
+         uniqueFilterName(details.appName, name.trim(), takenNames),
+         pattern,
+         whitelist,
+      )
+      refreshAfterDetailsRuleChange(details.packageName, details.appName)
+      openRuleEditor(ruleId)
    }
 
    fun openRule(id: Int) {
@@ -535,6 +546,14 @@ private fun Map<RuleMetadata, Preferences>.appWideRuleId(packageName: String): I
 private fun Map<RuleMetadata, Preferences>.filtersOf(packageName: String): List<AppFilterState> {
    val names = keys.associate { it.id to it.name }
    return idsWithPreferences().appFilterIds(packageName).map { AppFilterState(it, names.getValue(it)) }
+}
+
+/** "<App>: <name>", or "<App>: filter <n>" when unnamed, numbered past any name the app's filters already use. */
+internal fun uniqueFilterName(appName: String, name: String, takenNames: Set<String>): String {
+   val base = "$appName: ${name.ifEmpty { "filter" }}"
+   val numbered = generateSequence(if (name.isEmpty()) 1 else 2) { it + 1 }.map { "$base $it" }
+   val candidates = if (name.isEmpty()) numbered else sequenceOf(base) + numbered
+   return candidates.first { it !in takenNames }
 }
 
 private fun Map<RuleMetadata, Preferences>.defaultMasterSwitch(): MasterSwitch {

@@ -178,6 +178,8 @@
     <string name="advanced_app_rule_description">Every option for this app, such as vibration and actions</string>
     <string name="add_filter">Add filter…</string>
     <string name="add_filter_description">Act on this app\'s notifications whose text matches a pattern</string>
+    <string name="filter_name_optional">Name (optional)</string>
+    <string name="filter_exclude_matches">Match notifications that do not contain it</string>
     <string name="filters">Filters</string>
     <string name="edit_rule_named">Edit %1$s</string>
     <string name="delete_rule_named">Delete %1$s</string>

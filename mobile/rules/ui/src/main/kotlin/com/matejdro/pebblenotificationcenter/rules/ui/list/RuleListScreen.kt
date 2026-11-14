@@ -64,9 +64,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.matejdro.pebblenotificationcenter.navigation.keys.RuleListScreenKey
+import com.matejdro.pebblenotificationcenter.navigation.util.rememberNavigationPopup
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.ui.R
+import com.matejdro.pebblenotificationcenter.rules.ui.dialogs.NewFilterScreenKey
 import com.matejdro.pebblenotificationcenter.ui.components.ProgressErrorSuccessScaffold
 import com.matejdro.pebblenotificationcenter.ui.debugging.FullScreenPreviews
 import com.matejdro.pebblenotificationcenter.ui.debugging.PreviewTheme
@@ -76,6 +78,7 @@ import si.inova.kotlinova.compose.flow.collectAsStateWithLifecycleAndBlinkingPre
 import si.inova.kotlinova.core.outcome.Outcome
 import si.inova.kotlinova.core.time.FakeAndroidTimeProvider
 import si.inova.kotlinova.core.time.TimeProvider
+import si.inova.kotlinova.navigation.navigator.Navigator
 import si.inova.kotlinova.navigation.screens.InjectNavigationScreen
 import si.inova.kotlinova.navigation.screens.Screen
 import java.time.Instant
@@ -86,9 +89,14 @@ import com.matejdro.pebblenotificationcenter.sharedresources.R as sharedR
 class RuleListScreen(
    private val viewModel: RuleListViewModel,
    private val timeProvider: TimeProvider,
+   private val navigator: Navigator,
 ) : Screen<RuleListScreenKey>() {
    @Composable
    override fun Content(key: RuleListScreenKey) {
+      val newFilterDialog = navigator.rememberNavigationPopup(
+         navigationKey = { _: Unit, resultKey -> NewFilterScreenKey(resultKey) },
+         onResult = { viewModel.addFilter(it.name, it.pattern, it.whitelist) },
+      )
       val stateOutcome = viewModel.uiState.collectAsStateWithLifecycleAndBlinkingPrevention()
       val appDetailsOutcome by viewModel.appDetailsState.collectAsStateWithLifecycle()
 
@@ -111,7 +119,7 @@ class RuleListScreen(
             setChannelMasterSwitch = viewModel::setChannelMasterSwitch,
             ruleActions = RuleActions(
                openAdvanced = viewModel::openAdvanced,
-               addFilter = viewModel::addFilter,
+               addFilter = { newFilterDialog.trigger(Unit) },
                openRule = viewModel::openRule,
                deleteRule = viewModel::deleteRule,
             ),

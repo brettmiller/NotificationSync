@@ -22,9 +22,11 @@ class FakeRulesRepository : RulesRepository {
    }
 
    override suspend fun insert(name: String): Int {
-      rules.update { it + RuleMetadata(it.size + 1, name) }
+      // Like SQLite's rowid: ids are never reused while a later rule exists.
+      val id = (rules.value.maxOfOrNull { it.id } ?: 0) + 1
+      rules.update { it + RuleMetadata(id, name) }
 
-      return rules.value.size
+      return id
    }
 
    override suspend fun edit(ruleMetadata: RuleMetadata) {

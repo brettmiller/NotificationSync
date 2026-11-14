@@ -107,13 +107,20 @@ private val targetAndMasterSwitchKeys = setOf(
 )
 
 /**
- * Adds an empty filter for the app, after all of its other rules. The app-wide rule must exist first, or the new
- * filter, having no regex yet, would itself be taken for the app-wide rule.
+ * Adds a filter for the app with its first pattern, after all of its other rules. The app-wide rule must exist first,
+ * so it stays the app's first rule.
  */
-suspend fun RulesRepository.addFilterRule(packageName: String, ruleName: String): Int {
+suspend fun RulesRepository.addFilterRule(
+   packageName: String,
+   ruleName: String,
+   pattern: String,
+   whitelist: Boolean,
+): Int {
+   require(pattern.isNotBlank()) { "A filter needs a pattern" }
    check(withPreferences().appWideRuleId(packageName) != null) { "App-wide rule for $packageName must exist" }
    val ruleId = insert(ruleName)
-   updateRulePreferences(ruleId, RuleOption.conditionAppPackage setTo packageName)
+   val regexes = if (whitelist) RuleOption.conditionWhitelistRegexes else RuleOption.conditionBlacklistRegexes
+   updateRulePreferences(ruleId, RuleOption.conditionAppPackage setTo packageName, regexes setTo setOf(pattern))
    return ruleId
 }
 
@@ -127,8 +134,8 @@ fun List<Pair<Int, Preferences>>.appWideRuleId(packageName: String): Int? {
 
 /**
  * The app's filters, in rule order: its rules with no channel or group condition other than the app-wide rule.
- * A filter normally has a regex, but one just added has none yet; it is told apart from the app-wide rule by coming
- * after it, which [setAppRule] and [addFilterRule] guarantee.
+ * A filter normally has a regex, but one saved by an older version may have none; it is told apart from the app-wide
+ * rule by coming after it, which [setAppRule] guarantees.
  */
 fun List<Pair<Int, Preferences>>.appFilterIds(packageName: String): List<Int> {
    val appWideRuleId = appWideRuleId(packageName)
