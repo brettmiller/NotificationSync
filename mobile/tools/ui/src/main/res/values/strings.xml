@@ -10,6 +10,7 @@
     <string name="setting_action_order_description">Choose which actions show on the watch and in what order, so the ones you use most are one press away.</string>
     <string name="action_pause_app_description">Until this app\'s notifications are cleared</string>
     <string name="action_pause_conversation_description">Until this chat\'s notifications are cleared</string>
+    <string name="action_other_description">Drag to the top to show them first</string>
     <string name="action_drag_handle">Hold and drag to move %1$s</string>
     <string name="setting_auto_close">Auto close</string>
     <string name="setting_auto_close_description">%1$d\n\nAuto close the notification popup after this many seconds. Pressing any

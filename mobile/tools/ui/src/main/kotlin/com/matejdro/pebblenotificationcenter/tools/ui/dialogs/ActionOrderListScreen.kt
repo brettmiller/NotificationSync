@@ -146,6 +146,7 @@ private fun ActionRow(
          val description = when (entry.id) {
             "pause_app" -> stringResource(R.string.action_pause_app_description)
             "pause_conversation" -> stringResource(R.string.action_pause_conversation_description)
+            "other" -> stringResource(R.string.action_other_description)
             else -> null
          }
          if (description != null) {
@@ -182,7 +183,7 @@ internal fun ActionOrderListScreenPreview() {
          ActionOrderListScreenContent(
             listOf(
                ActionOrderEntry("dismiss", "Dismiss", enabled = true, canDisable = false),
-               ActionOrderEntry("other", "App actions go here", enabled = true, canDisable = false),
+               ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
                ActionOrderEntry("pause_app", "Mute for now", enabled = true, canDisable = true),
                ActionOrderEntry("silence_app", "Mute app", enabled = false, canDisable = true),
             ),
