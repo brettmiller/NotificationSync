@@ -2,6 +2,7 @@
 
 package com.matejdro.pebblenotificationcenter.notification
 
+import android.app.Notification
 import android.content.Context
 import android.os.Build
 import androidx.datastore.core.DataStore
@@ -344,12 +345,17 @@ class NotificationProcessor(
          return HideReason.APP_PAUSED
       }
 
-      if (notification.isOngoing && preferences[RuleOption.hideOngoingNotifications]) {
+      // Some apps (Todoist) post reminders as ongoing. Keyed on category, never the free-form tag.
+      if (notification.isOngoing &&
+         notification.category != Notification.CATEGORY_REMINDER &&
+         preferences[RuleOption.hideOngoingNotifications]
+      ) {
          logcat { "Hiding: ongoing" }
          return HideReason.ONGOING_NOTIFICATION
       }
 
-      if (notification.groupSummary && preferences[RuleOption.hideGroupSummaryNotifications]) {
+      // The phone never shows a summary's text, only its children.
+      if (notification.groupSummary) {
          logcat { "Hiding: group summary" }
          return HideReason.GROUP_SUMMARY_NOTIFICATION
       }

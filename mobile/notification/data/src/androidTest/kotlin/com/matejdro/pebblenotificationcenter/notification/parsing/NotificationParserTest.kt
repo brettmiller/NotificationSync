@@ -652,6 +652,40 @@ class NotificationParserTest {
    }
 
    @Test
+   fun parseCategory() {
+      val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
+         .setContentTitle("Title")
+         .setContentText("Description")
+         .setSmallIcon(0)
+         .setShowWhen(false)
+         .setCategory(Notification.CATEGORY_REMINDER)
+         .build()
+
+      notificationParser.parse(notification.toSbn(), createDefaultSilentChannel()) shouldBe ParsedNotification(
+         "0|com.matejdro.pebblenotificationcenter.notification.parsing|0|null|0",
+         TEST_PACKAGE,
+         "SMS App",
+         "Title",
+         "Description",
+         Instant.ofEpochMilli(0L),
+         channel = testChannelOrNull(),
+         category = Notification.CATEGORY_REMINDER
+      )
+   }
+
+   @Test
+   fun parseMissingCategoryAsNull() {
+      val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
+         .setContentTitle("Title")
+         .setContentText("Description")
+         .setSmallIcon(0)
+         .setShowWhen(false)
+         .build()
+
+      notificationParser.parse(notification.toSbn(), createDefaultSilentChannel())?.category shouldBe null
+   }
+
+   @Test
    fun parseGroupSummaryNotification() {
       val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
          .setContentTitle("Title")
