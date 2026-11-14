@@ -96,5 +96,14 @@ int main(void)
     on_timer(NULL);
     read_callback(true);
     assert(mark_read_count==0);
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery.");
+    // Top bit of an action id marks a dismiss-type action; it is stored as a flag, the id without it.
+    const uint8_t flagged[]={3, 0x80,'D',0, 0x81,'W',0, 0x02,'R',0, 0,0};
+    Action parsed[MAX_NOTIFICATION_ACTIONS];
+    uint8_t parsed_count=0;
+    assert(parse_actions_and_icon(flagged,sizeof(flagged),0,parsed,&parsed_count)==sizeof(flagged));
+    assert(parsed_count==3);
+    assert(parsed[0].id==0 && parsed[0].dismisses);
+    assert(parsed[1].id==1 && parsed[1].dismisses);
+    assert(parsed[2].id==2 && !parsed[2].dismisses);
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, dismiss flags.");
 }
