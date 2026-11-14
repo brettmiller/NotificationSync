@@ -3,6 +3,7 @@
 package com.matejdro.pebblenotificationcenter.rules.ui.list
 
 import android.graphics.drawable.Drawable
+import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +41,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,13 +62,17 @@ import com.matejdro.pebblenotificationcenter.navigation.keys.RuleListScreenKey
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.ui.R
 import com.matejdro.pebblenotificationcenter.ui.components.ProgressErrorSuccessScaffold
+import com.matejdro.pebblenotificationcenter.ui.debugging.FullScreenPreviews
+import com.matejdro.pebblenotificationcenter.ui.debugging.PreviewTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import si.inova.kotlinova.compose.flow.collectAsStateWithLifecycleAndBlinkingPrevention
 import si.inova.kotlinova.core.outcome.Outcome
+import si.inova.kotlinova.core.time.FakeAndroidTimeProvider
 import si.inova.kotlinova.core.time.TimeProvider
 import si.inova.kotlinova.navigation.screens.InjectNavigationScreen
 import si.inova.kotlinova.navigation.screens.Screen
+import java.time.Instant
 import java.time.format.FormatStyle
 
 @InjectNavigationScreen
@@ -87,11 +93,14 @@ class RuleListScreen(
             state = state,
             appDetailsOutcome = appDetailsOutcome,
             timeProvider = timeProvider,
+            setSort = viewModel::setSort,
+            setFilter = viewModel::setFilter,
             setAllEnabled = viewModel::setAllEnabled,
             setAppEnabled = viewModel::setAppEnabled,
             openAppDetails = viewModel::openAppDetails,
             closeAppDetails = viewModel::closeAppDetails,
             setAppMasterSwitch = viewModel::setAppMasterSwitch,
+            setGroupMasterSwitch = viewModel::setGroupMasterSwitch,
             setChannelMasterSwitch = viewModel::setChannelMasterSwitch,
          )
       }
@@ -103,29 +112,34 @@ private fun RuleListScreenContent(
    state: RuleListState,
    appDetailsOutcome: Outcome<NotificationAppDetailsState>?,
    timeProvider: TimeProvider,
+   setSort: (NotificationSort) -> Unit,
+   setFilter: (NotificationFilter) -> Unit,
    setAllEnabled: (Boolean) -> Unit,
    setAppEnabled: (NotificationAppState, Boolean) -> Unit,
    openAppDetails: (NotificationAppState) -> Unit,
    closeAppDetails: () -> Unit,
    setAppMasterSwitch: (MasterSwitch) -> Unit,
+   setGroupMasterSwitch: (NotificationChannelGroupState, MasterSwitch) -> Unit,
    setChannelMasterSwitch: (NotificationChannelRuleState, MasterSwitch) -> Unit,
 ) {
    if (appDetailsOutcome != null) {
       NotificationTypeListScreen(
          outcome = appDetailsOutcome,
+         timeProvider = timeProvider,
          onBack = closeAppDetails,
          setAppMasterSwitch = setAppMasterSwitch,
+         setGroupMasterSwitch = setGroupMasterSwitch,
          setChannelMasterSwitch = setChannelMasterSwitch,
       )
       return
    }
 
    var notifiedOnly by remember { mutableStateOf(true) }
-   var filter by rememberSaveable { mutableStateOf(NotificationFilter.All) }
-   var sort by rememberSaveable { mutableStateOf(NotificationSort.Recent) }
+   val filter = state.filter
+   val sort = state.sort
    val visibleApps = remember(state.apps, notifiedOnly, filter, sort) {
       val notifiedApps = if (notifiedOnly) {
-         state.apps.filter { it.notificationCount > 0 || it.ruleId != null }
+         state.apps.filter { it.lastNotification != null || it.ruleId != null }
       } else {
          state.apps
       }
@@ -154,7 +168,7 @@ private fun RuleListScreenContent(
       item {
          Column(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp)) {
             Text(
-               text = stringResource(R.string.notifications),
+               text = stringResource(R.string.rules),
                style = MaterialTheme.typography.headlineLarge,
                modifier = Modifier.semantics { heading() },
             )
@@ -182,47 +196,47 @@ private fun RuleListScreenContent(
             SortChip(
                selected = sort == NotificationSort.Recent,
                label = stringResource(R.string.sort_recent),
-               onClick = { sort = NotificationSort.Recent },
+               onClick = { setSort(NotificationSort.Recent) },
             )
             SortChip(
                selected = sort == NotificationSort.NameAscending,
                label = stringResource(R.string.sort_name_ascending),
-               onClick = { sort = NotificationSort.NameAscending },
+               onClick = { setSort(NotificationSort.NameAscending) },
             )
             SortChip(
                selected = sort == NotificationSort.NameDescending,
                label = stringResource(R.string.sort_name_descending),
-               onClick = { sort = NotificationSort.NameDescending },
+               onClick = { setSort(NotificationSort.NameDescending) },
             )
             SortChip(
                selected = filter == NotificationFilter.All,
                label = stringResource(R.string.sort_all),
-               onClick = { filter = NotificationFilter.All },
+               onClick = { setFilter(NotificationFilter.All) },
             )
             SortChip(
                selected = filter == NotificationFilter.Enabled,
                label = stringResource(R.string.sort_enabled_first),
-               onClick = { filter = NotificationFilter.Enabled },
+               onClick = { setFilter(NotificationFilter.Enabled) },
             )
             SortChip(
                selected = filter == NotificationFilter.Disabled,
                label = stringResource(R.string.sort_disabled_first),
-               onClick = { filter = NotificationFilter.Disabled },
+               onClick = { setFilter(NotificationFilter.Disabled) },
             )
             SortChip(
                selected = filter == NotificationFilter.Shown,
                label = stringResource(R.string.sort_shown_first),
-               onClick = { filter = NotificationFilter.Shown },
+               onClick = { setFilter(NotificationFilter.Shown) },
             )
             SortChip(
                selected = filter == NotificationFilter.Silenced,
                label = stringResource(R.string.sort_silenced_first),
-               onClick = { filter = NotificationFilter.Silenced },
+               onClick = { setFilter(NotificationFilter.Silenced) },
             )
             SortChip(
                selected = filter == NotificationFilter.Hidden,
                label = stringResource(R.string.sort_hidden_first),
-               onClick = { filter = NotificationFilter.Hidden },
+               onClick = { setFilter(NotificationFilter.Hidden) },
             )
          }
       }
@@ -259,7 +273,7 @@ private fun RuleListScreenContent(
 
       items(
          items = visibleApps,
-         key = { it.packageName ?: "history-${it.name}" },
+         key = { it.packageName },
       ) { app ->
          NotificationAppRow(
             app = app,
@@ -274,8 +288,10 @@ private fun RuleListScreenContent(
 @Composable
 private fun NotificationTypeListScreen(
    outcome: Outcome<NotificationAppDetailsState>,
+   timeProvider: TimeProvider,
    onBack: () -> Unit,
    setAppMasterSwitch: (MasterSwitch) -> Unit,
+   setGroupMasterSwitch: (NotificationChannelGroupState, MasterSwitch) -> Unit,
    setChannelMasterSwitch: (NotificationChannelRuleState, MasterSwitch) -> Unit,
 ) {
    BackHandler(onBack = onBack)
@@ -315,76 +331,146 @@ private fun NotificationTypeListScreen(
             )
          }
 
-         is Outcome.Success -> {
-            val details = outcome.data
-            item {
-               ListItem(
-                  leadingContent = {
-                     AppIcon(
-                        packageName = details.packageName,
-                        modifier = Modifier
-                           .size(46.dp)
-                           .clip(RoundedCornerShape(10.dp))
-                           .background(MaterialTheme.colorScheme.surfaceVariant),
-                     )
-                  },
-                  headlineContent = {
-                     Text(
-                        text = details.appName,
-                        style = MaterialTheme.typography.headlineSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                     )
-                  },
-                  supportingContent = {
-                     Text(stringResource(R.string.notification_types))
-                  },
-                  shadowElevation = 0.dp,
-               )
-               HorizontalDivider()
-            }
-
-            item {
-               RuleControlRow(
-                  title = stringResource(R.string.all_notifications),
-                  subtitle = if (details.appWide.explicit) {
-                     stringResource(R.string.direct_setting)
-                  } else {
-                     stringResource(R.string.using_default_setting)
-                  },
-                  masterSwitch = details.appWide.masterSwitch,
-                  onMasterSwitch = setAppMasterSwitch,
-               )
-            }
-
-            if (details.channels.isEmpty()) {
-               item {
-                  Text(
-                     text = stringResource(R.string.no_notification_types),
-                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                     modifier = Modifier.padding(16.dp),
-                  )
-               }
-            } else {
-               items(
-                  items = details.channels,
-                  key = { it.id },
-               ) { channel ->
-                  RuleControlRow(
-                     title = channel.title,
-                     subtitle = if (channel.explicit) {
-                        stringResource(R.string.direct_setting)
-                     } else {
-                        stringResource(R.string.using_app_setting)
-                     },
-                     masterSwitch = channel.masterSwitch,
-                     onMasterSwitch = { setChannelMasterSwitch(channel, it) },
-                  )
-               }
-            }
-         }
+         is Outcome.Success -> appDetails(
+            details = outcome.data,
+            timeProvider = timeProvider,
+            setAppMasterSwitch = setAppMasterSwitch,
+            setGroupMasterSwitch = setGroupMasterSwitch,
+            setChannelMasterSwitch = setChannelMasterSwitch,
+         )
       }
    }
+}
+
+private fun LazyListScope.appDetails(
+   details: NotificationAppDetailsState,
+   timeProvider: TimeProvider,
+   setAppMasterSwitch: (MasterSwitch) -> Unit,
+   setGroupMasterSwitch: (NotificationChannelGroupState, MasterSwitch) -> Unit,
+   setChannelMasterSwitch: (NotificationChannelRuleState, MasterSwitch) -> Unit,
+) {
+   item {
+      ListItem(
+         leadingContent = {
+            AppIcon(
+               packageName = details.packageName,
+               modifier = Modifier
+                  .size(46.dp)
+                  .clip(RoundedCornerShape(10.dp))
+                  .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+         },
+         headlineContent = {
+            Text(
+               text = details.appName,
+               style = MaterialTheme.typography.headlineSmall,
+               maxLines = 1,
+               overflow = TextOverflow.Ellipsis,
+            )
+         },
+         supportingContent = {
+            Text(stringResource(R.string.notification_types))
+         },
+         shadowElevation = 0.dp,
+      )
+      HorizontalDivider()
+   }
+
+   item {
+      RuleControlRow(
+         title = stringResource(R.string.all_notifications),
+         subtitle = if (details.appWide.explicit) {
+            stringResource(R.string.direct_setting)
+         } else {
+            stringResource(R.string.using_default_setting)
+         },
+         masterSwitch = details.appWide.masterSwitch,
+         onMasterSwitch = setAppMasterSwitch,
+      )
+   }
+
+   if (details.groups.isEmpty()) {
+      item {
+         Text(
+            text = stringResource(R.string.no_notification_types),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp),
+         )
+      }
+   }
+
+   for (group in details.groups) {
+      item(key = "group-${group.id}") {
+         ChannelGroupHeader(group, onMasterSwitch = { setGroupMasterSwitch(group, it) })
+      }
+
+      items(
+         items = group.channels,
+         key = { "channel-${it.id}" },
+      ) { channel ->
+         RuleControlRow(
+            title = channel.title,
+            subtitle = channelSubtitle(channel, group, timeProvider),
+            masterSwitch = channel.masterSwitch,
+            onMasterSwitch = { setChannelMasterSwitch(channel, it) },
+         )
+      }
+   }
+}
+
+@Composable
+private fun ChannelGroupHeader(
+   group: NotificationChannelGroupState,
+   onMasterSwitch: (MasterSwitch) -> Unit,
+) {
+   val title = group.title ?: stringResource(R.string.other_channels)
+   Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 8.dp)) {
+      Text(
+         text = title,
+         style = MaterialTheme.typography.titleMedium,
+         color = MaterialTheme.colorScheme.primary,
+         modifier = Modifier.semantics { heading() },
+      )
+      if (group.id != null) {
+         Text(
+            text = when {
+               group.mixed -> stringResource(R.string.group_setting_mixed)
+               group.explicit -> stringResource(R.string.direct_setting)
+               else -> stringResource(R.string.using_app_setting)
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+         )
+         MasterSwitchChips(title, group.masterSwitch, onMasterSwitch)
+      }
+   }
+   HorizontalDivider()
+}
+
+@Composable
+private fun channelSubtitle(
+   channel: NotificationChannelRuleState,
+   group: NotificationChannelGroupState,
+   timeProvider: TimeProvider,
+): String {
+   val setting = when {
+      channel.explicit -> stringResource(R.string.direct_setting)
+      group.explicit -> stringResource(R.string.using_group_setting)
+      else -> stringResource(R.string.using_app_setting)
+   }
+   val lastNotification = channel.lastNotificationTime?.let { time ->
+      val age = DateUtils.getRelativeTimeSpanString(
+         time.toEpochMilli(),
+         timeProvider.currentTimeMillis(),
+         DateUtils.MINUTE_IN_MILLIS,
+      )
+      listOfNotNull(channel.lastNotificationTitle, age).joinToString(" · ")
+   }
+   return listOfNotNull(
+      setting,
+      stringResource(R.string.channel_removed).takeIf { channel.removed },
+      channel.description,
+      lastNotification,
+   ).joinToString("\n")
 }
 
 @Composable
@@ -407,29 +493,10 @@ private fun RuleControlRow(
             Text(
                text = subtitle,
                color = MaterialTheme.colorScheme.onSurfaceVariant,
-               maxLines = 1,
+               maxLines = 4,
                overflow = TextOverflow.Ellipsis,
             )
-            Row(
-               modifier = Modifier.horizontalScroll(rememberScrollState()),
-               horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-               MasterSwitchChip(
-                  selected = masterSwitch == MasterSwitch.SHOW,
-                  label = stringResource(R.string.shown),
-                  onClick = { onMasterSwitch(MasterSwitch.SHOW) },
-               )
-               MasterSwitchChip(
-                  selected = masterSwitch == MasterSwitch.MUTE,
-                  label = stringResource(R.string.silenced),
-                  onClick = { onMasterSwitch(MasterSwitch.MUTE) },
-               )
-               MasterSwitchChip(
-                  selected = masterSwitch == MasterSwitch.HIDE,
-                  label = stringResource(R.string.hidden),
-                  onClick = { onMasterSwitch(MasterSwitch.HIDE) },
-               )
-            }
+            MasterSwitchChips(title, masterSwitch, onMasterSwitch)
          }
       },
       shadowElevation = 0.dp,
@@ -438,15 +505,49 @@ private fun RuleControlRow(
 }
 
 @Composable
+private fun MasterSwitchChips(
+   name: String,
+   masterSwitch: MasterSwitch,
+   onMasterSwitch: (MasterSwitch) -> Unit,
+) {
+   Row(
+      modifier = Modifier.horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+   ) {
+      MasterSwitchChip(
+         selected = masterSwitch == MasterSwitch.SHOW,
+         label = stringResource(R.string.shown),
+         name = name,
+         onClick = { onMasterSwitch(MasterSwitch.SHOW) },
+      )
+      MasterSwitchChip(
+         selected = masterSwitch == MasterSwitch.MUTE,
+         label = stringResource(R.string.silenced),
+         name = name,
+         onClick = { onMasterSwitch(MasterSwitch.MUTE) },
+      )
+      MasterSwitchChip(
+         selected = masterSwitch == MasterSwitch.HIDE,
+         label = stringResource(R.string.hidden),
+         name = name,
+         onClick = { onMasterSwitch(MasterSwitch.HIDE) },
+      )
+   }
+}
+
+@Composable
 private fun MasterSwitchChip(
    selected: Boolean,
    label: String,
+   name: String,
    onClick: () -> Unit,
 ) {
+   // Many rows share the same three chips; naming the row lets a screen reader tell them apart.
    FilterChip(
       selected = selected,
       onClick = onClick,
       label = { Text(label) },
+      modifier = Modifier.semantics { contentDescription = "$label: $name" },
    )
 }
 
@@ -513,12 +614,11 @@ private fun NotificationAppRow(
       trailingContent = {
          Switch(
             checked = app.enabled,
-            enabled = app.packageName != null,
             onCheckedChange = onEnabledChanged,
          )
       },
       shadowElevation = 0.dp,
-      modifier = Modifier.clickable(enabled = app.packageName != null, onClick = onClick),
+      modifier = Modifier.clickable(onClick = onClick),
    )
    HorizontalDivider()
 }
@@ -565,17 +665,115 @@ private fun ruleStatusText(masterSwitch: MasterSwitch): String {
    }
 }
 
-private enum class NotificationSort {
-   Recent,
-   NameAscending,
-   NameDescending,
+// Not registered with Showkase, so the screenshot tests need no new reference images.
+@FullScreenPreviews
+@Composable
+internal fun RuleListScreenPreview() {
+   PreviewTheme {
+      RuleListScreenContent(
+         state = RuleListState(
+            apps = listOf(
+               previewApp("com.opsgenie", "Opsgenie", MasterSwitch.SHOW, lastNotification = 2_000L),
+               previewApp("com.chat", "Chat", MasterSwitch.MUTE, lastNotification = 1_000L),
+               previewApp("com.bank", "Bank", MasterSwitch.HIDE, lastNotification = null),
+            ),
+            defaultEnabled = true,
+            defaultMasterSwitch = MasterSwitch.SHOW,
+         ),
+         appDetailsOutcome = null,
+         timeProvider = FakeAndroidTimeProvider(),
+         setSort = {},
+         setFilter = {},
+         setAllEnabled = {},
+         setAppEnabled = { _, _ -> },
+         openAppDetails = {},
+         closeAppDetails = {},
+         setAppMasterSwitch = {},
+         setGroupMasterSwitch = { _, _ -> },
+         setChannelMasterSwitch = { _, _ -> },
+      )
+   }
 }
 
-private enum class NotificationFilter {
-   All,
-   Enabled,
-   Disabled,
-   Shown,
-   Silenced,
-   Hidden,
+@FullScreenPreviews
+@Composable
+internal fun RuleListAppSheetPreview() {
+   val high = listOf(
+      previewChannel("high_now", "Immediately", MasterSwitch.SHOW, explicit = true, lastNotification = "P1 - DB down"),
+      previewChannel("high_later", "2 minutes later", MasterSwitch.MUTE),
+   )
+   PreviewTheme {
+      RuleListScreenContent(
+         state = RuleListState(emptyList(), defaultEnabled = true, defaultMasterSwitch = MasterSwitch.SHOW),
+         appDetailsOutcome = Outcome.Success(
+            NotificationAppDetailsState(
+               packageName = "com.opsgenie",
+               appName = "Opsgenie",
+               appWide = NotificationAppWideRuleState(MasterSwitch.SHOW, explicit = false),
+               groups = listOf(
+                  NotificationChannelGroupState("high", "High priority", MasterSwitch.MUTE, true, true, high),
+                  NotificationChannelGroupState(
+                     id = "low",
+                     title = "Low priority",
+                     masterSwitch = MasterSwitch.SHOW,
+                     explicit = false,
+                     mixed = false,
+                     channels = listOf(previewChannel("low_now", "Immediately", MasterSwitch.SHOW)),
+                  ),
+                  NotificationChannelGroupState(
+                     id = null,
+                     title = null,
+                     masterSwitch = MasterSwitch.SHOW,
+                     explicit = false,
+                     mixed = false,
+                     channels = listOf(
+                        previewChannel("old", "old", MasterSwitch.HIDE, explicit = true, removed = true),
+                     ),
+                  ),
+               ),
+            )
+         ),
+         timeProvider = FakeAndroidTimeProvider(),
+         setSort = {},
+         setFilter = {},
+         setAllEnabled = {},
+         setAppEnabled = { _, _ -> },
+         openAppDetails = {},
+         closeAppDetails = {},
+         setAppMasterSwitch = {},
+         setGroupMasterSwitch = { _, _ -> },
+         setChannelMasterSwitch = { _, _ -> },
+      )
+   }
 }
+
+private const val PREVIEW_AGE_SECONDS = 7_200L
+
+private fun previewApp(packageName: String, name: String, masterSwitch: MasterSwitch, lastNotification: Long?) =
+   NotificationAppState(
+      packageName = packageName,
+      name = name,
+      notificationCount = 3,
+      lastNotification = lastNotification?.let { Instant.ofEpochMilli(it) },
+      enabled = masterSwitch == MasterSwitch.SHOW,
+      masterSwitch = masterSwitch,
+      ruleId = null,
+   )
+
+private fun previewChannel(
+   id: String,
+   title: String,
+   masterSwitch: MasterSwitch,
+   explicit: Boolean = false,
+   removed: Boolean = false,
+   lastNotification: String? = null,
+) = NotificationChannelRuleState(
+   id = id,
+   title = title,
+   description = "What this channel is for".takeIf { !removed },
+   masterSwitch = masterSwitch,
+   explicit = explicit,
+   removed = removed,
+   lastNotificationTitle = lastNotification,
+   lastNotificationTime = lastNotification?.let { Instant.now().minusSeconds(PREVIEW_AGE_SECONDS) },
+)

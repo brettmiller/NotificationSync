@@ -6,6 +6,7 @@ import com.matejdro.pebblenotificationcenter.FakeNotificationServiceController
 import com.matejdro.pebblenotificationcenter.navigation.keys.RuleDetailsScreenKey
 import com.matejdro.pebblenotificationcenter.notification.api.AppNameProvider
 import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannel
+import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannelGroup
 import com.matejdro.pebblenotificationcenter.rules.FakeRulesRepository
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
@@ -204,6 +205,47 @@ class RuleDetailsViewModelTest {
          targetAppName shouldBe "Name of pkg2"
          targetChannelNames shouldBe listOf("Channelu 3")
       }
+   }
+
+   @Test
+   fun `Provide target channel groups by name`() = scope.runTest {
+      insertDefaultRules()
+      rulesRepository.updateRulePreferences(
+         2,
+         RuleOption.conditionAppPackage setTo "pkg",
+         RuleOption.conditionNotificationChannelGroups setTo setOf("high", "gone"),
+      )
+      notificationServiceController.putNotificationChannelGroups(
+         "pkg",
+         listOf(LightNotificationChannelGroup("high", "High priority"))
+      )
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.uiState.value.shouldBeInstanceOf<Outcome.Success<RuleDetailsScreenState>>().data
+         .targetChannelGroupNames shouldBe listOf("High priority", "gone")
+   }
+
+   @Test
+   fun `Changing the target app drops the old app's channel groups`() = scope.runTest {
+      insertDefaultRules()
+      rulesRepository.updateRulePreferences(
+         2,
+         RuleOption.conditionAppPackage setTo "pkg",
+         RuleOption.conditionNotificationChannelGroups setTo setOf("high"),
+      )
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.changeTargetApp("pkg", emptyList())
+      runCurrent()
+      rulesRepository.getRulePreferences(2).first()[RuleOption.conditionNotificationChannelGroups] shouldBe setOf("high")
+
+      viewModel.changeTargetApp("pkg2", emptyList())
+      runCurrent()
+      rulesRepository.getRulePreferences(2).first()[RuleOption.conditionNotificationChannelGroups] shouldBe emptySet()
    }
 
    @Test

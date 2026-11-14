@@ -1,13 +1,22 @@
 package com.matejdro.pebblenotificationcenter.rules.ui.list
 
-import android.content.ContextWrapper
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import com.matejdro.pebblenotificationcenter.FakeNotificationServiceController
+import com.matejdro.pebblenotificationcenter.common.test.InMemoryDataStore
 import com.matejdro.pebblenotificationcenter.history.FakeHistoryRepository
+import com.matejdro.pebblenotificationcenter.history.HistoryEntry
+import com.matejdro.pebblenotificationcenter.navigation.keys.RuleListScreenKey
+import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannel
+import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannelGroup
 import com.matejdro.pebblenotificationcenter.rules.FakeRulesRepository
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.keys.get
+import com.matejdro.pebblenotificationcenter.rules.keys.setTo
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
@@ -16,21 +25,27 @@ import org.junit.jupiter.api.Test
 import si.inova.kotlinova.core.test.TestScopeWithDispatcherProvider
 import si.inova.kotlinova.core.test.outcomes.shouldBeSuccessWithData
 import si.inova.kotlinova.core.test.outcomes.testCoroutineResourceManager
+import java.time.Instant
 
-// Building the list needs the installed apps from PackageManager, which plain JVM tests can't provide,
-// so these cover the rule writes only.
 class RuleListViewModelTest {
    private val scope = TestScopeWithDispatcherProvider()
    private val rulesRepository = FakeRulesRepository()
+   private val historyRepository = FakeHistoryRepository()
+   private val serviceController = FakeNotificationServiceController()
+   private val preferenceStore = InMemoryDataStore<Preferences>(emptyPreferences())
+   private val installedAppNames = mutableMapOf<String, String>()
 
-   private val viewModel = RuleListViewModel(
+   private val viewModel = createViewModel()
+
+   private fun createViewModel(key: RuleListScreenKey = RuleListScreenKey()) = RuleListViewModel(
       scope.testCoroutineResourceManager(),
       {},
       rulesRepository,
-      FakeHistoryRepository(),
-      FakeNotificationServiceController(),
-      ContextWrapper(null),
-   )
+      historyRepository,
+      serviceController,
+      { pkg -> installedAppNames[pkg] ?: pkg },
+      preferenceStore,
+   ).also { it.key = key }
 
    @Test
    fun `Turning an app off writes a muting rule for it`() = scope.runTest {
@@ -62,6 +77,230 @@ class RuleListViewModelTest {
       )
       rulesRepository.getRulePreferences(2).first()[RuleOption.masterSwitch] shouldBe MasterSwitch.SHOW
    }
+
+   @Test
+   fun `Rows come from seen apps plus apps with a rule, matched by package`() = scope.runTest {
+      rulesRepository.insert("Default")
+      installedAppNames["com.a"] = "Twin"
+      installedAppNames["com.b"] = "Twin"
+      historyRepository.addHistoryEntry(entry("com.a", time = 10))
+      historyRepository.addHistoryEntry(entry("com.b", time = 20))
+      historyRepository.addHistoryEntry(entry("com.gone", time = 30, appName = "Uninstalled app"))
+      historyRepository.addHistoryEntry(HistoryEntry("Fake test app", "Test", Instant.ofEpochMilli(40)))
+      rulesRepository.insert("Rule only")
+      rulesRepository.updateRulePreferences(2, RuleOption.conditionAppPackage setTo "com.rule")
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.uiState.value.data.shouldNotBeNull().apps.map { it.packageName to it.name }.shouldContainExactly(
+         "com.gone" to "Uninstalled app",
+         "com.b" to "Twin",
+         "com.a" to "Twin",
+         "com.rule" to "com.rule",
+      )
+   }
+
+   @Test
+   fun `Recent puts the app with the newest notification first, regardless of count`() = scope.runTest {
+      rulesRepository.insert("Default")
+      repeat(5) { historyRepository.addHistoryEntry(entry("com.busy", time = it.toLong())) }
+      historyRepository.addHistoryEntry(entry("com.quiet", time = 100))
+
+      viewModel.onServiceRegistered()
+      runCurrent()
+
+      viewModel.uiState.value.data.shouldNotBeNull().apps.map { it.packageName }
+         .shouldContainExactly("com.quiet", "com.busy")
+   }
+
+   @Test
+   fun `Chosen sort and filter are stored and restored`() = scope.runTest {
+      rulesRepository.insert("Default")
+      viewModel.onServiceRegistered()
+      viewModel.setSort(NotificationSort.NameDescending)
+      viewModel.setFilter(NotificationFilter.Hidden)
+      runCurrent()
+
+      val restored = createViewModel()
+      restored.onServiceRegistered()
+      runCurrent()
+
+      restored.uiState.value.data.shouldNotBeNull().apply {
+         sort shouldBe NotificationSort.NameDescending
+         filter shouldBe NotificationFilter.Hidden
+      }
+   }
+
+   @Test
+   fun `Sheet lists channels under their groups in Android's order, Other last`() = scope.runTest {
+      rulesRepository.insert("Default")
+      putOpsgenieChannels()
+
+      val details = openSheet()
+
+      details.groups.map { it.title to it.channels.map { channel -> channel.id } }.shouldContainExactly(
+         "Low priority" to listOf("low_now", "low_later"),
+         "High priority" to listOf("high_now", "high_later"),
+         null to listOf("misc"),
+      )
+      details.groups.first().channels.first().description shouldBe "Low alerts right away"
+   }
+
+   @Test
+   fun `Setting a group writes a group rule between the app-wide and channel rules`() = scope.runTest {
+      rulesRepository.insert("Default")
+      rulesRepository.insert("Other app")
+      putOpsgenieChannels()
+      openSheet()
+
+      viewModel.setChannelMasterSwitch(channel("high_now"), MasterSwitch.SHOW)
+      runCurrent()
+      viewModel.setAppMasterSwitch(MasterSwitch.MUTE)
+      runCurrent()
+      viewModel.setGroupMasterSwitch(group("high", "High priority"), MasterSwitch.HIDE)
+      runCurrent()
+
+      rulesRepository.getAll().first() shouldBeSuccessWithData listOf(
+         RuleMetadata(1, "Default"),
+         RuleMetadata(4, "Opsgenie"),
+         RuleMetadata(2, "Other app"),
+         RuleMetadata(5, "Opsgenie: High priority"),
+         RuleMetadata(3, "Opsgenie: Immediately"),
+      )
+      rulesRepository.getRulePreferences(5).first().apply {
+         this[RuleOption.conditionAppPackage] shouldBe "com.opsgenie"
+         this[RuleOption.conditionNotificationChannelGroups] shouldBe setOf("high")
+         this[RuleOption.conditionNotificationChannels] shouldBe emptySet()
+         this[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
+      }
+   }
+
+   @Test
+   fun `A channel that differs from its group's setting marks the group mixed`() = scope.runTest {
+      rulesRepository.insert("Default")
+      putOpsgenieChannels()
+      openSheet()
+
+      viewModel.setGroupMasterSwitch(group("high", "High priority"), MasterSwitch.MUTE)
+      runCurrent()
+      viewModel.setChannelMasterSwitch(channel("high_now"), MasterSwitch.SHOW)
+      runCurrent()
+
+      val high = viewModel.appDetailsState.value?.data.shouldNotBeNull().groups.first { it.id == "high" }
+      high.masterSwitch shouldBe MasterSwitch.MUTE
+      high.mixed shouldBe true
+      high.channels.map { it.id to it.masterSwitch }.shouldContainExactly(
+         "high_now" to MasterSwitch.SHOW,
+         "high_later" to MasterSwitch.MUTE,
+      )
+   }
+
+   @Test
+   fun `A channel a rule still points at but the app removed is listed by id under Other`() = scope.runTest {
+      rulesRepository.insert("Default")
+      rulesRepository.insert("Old channel")
+      rulesRepository.updateRulePreferences(
+         2,
+         RuleOption.conditionAppPackage setTo "com.opsgenie",
+         RuleOption.conditionNotificationChannels setTo setOf("deleted_channel"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE,
+      )
+      putOpsgenieChannels()
+
+      val other = openSheet().groups.last()
+
+      other.id shouldBe null
+      other.channels.last().apply {
+         id shouldBe "deleted_channel"
+         title shouldBe "deleted_channel"
+         removed shouldBe true
+         masterSwitch shouldBe MasterSwitch.HIDE
+      }
+   }
+
+   @Test
+   fun `Channel rows show the newest notification seen on them`() = scope.runTest {
+      rulesRepository.insert("Default")
+      putOpsgenieChannels()
+      historyRepository.addHistoryEntry(entry("com.opsgenie", time = 10, title = "P3 old", channel = "high_now"))
+      historyRepository.addHistoryEntry(entry("com.opsgenie", time = 20, title = "P1 DB down", channel = "high_now"))
+
+      val channels = openSheet().groups.flatMap { it.channels }
+
+      channels.first { it.id == "high_now" }.apply {
+         lastNotificationTitle shouldBe "P1 DB down"
+         lastNotificationTime shouldBe Instant.ofEpochMilli(20)
+      }
+      channels.first { it.id == "low_now" }.lastNotificationTime shouldBe null
+   }
+
+   @Test
+   fun `Opening with an app package in the key shows that app's sheet`() = scope.runTest {
+      rulesRepository.insert("Default")
+      putOpsgenieChannels()
+      installedAppNames["com.opsgenie"] = "Opsgenie"
+
+      val opened = createViewModel(RuleListScreenKey(openAppPackage = "com.opsgenie"))
+      opened.onServiceRegistered()
+      runCurrent()
+
+      opened.appDetailsState.value?.data.shouldNotBeNull().appName shouldBe "Opsgenie"
+   }
+
+   private suspend fun kotlinx.coroutines.test.TestScope.openSheet(): NotificationAppDetailsState {
+      viewModel.openAppDetails(app(ruleId = null).copy(packageName = "com.opsgenie", name = "Opsgenie"))
+      runCurrent()
+      return viewModel.appDetailsState.value?.data.shouldNotBeNull()
+   }
+
+   private fun putOpsgenieChannels() {
+      serviceController.putNotificationChannelGroups(
+         "com.opsgenie",
+         listOf(
+            LightNotificationChannelGroup("low", "Low priority"),
+            LightNotificationChannelGroup("high", "High priority"),
+         )
+      )
+      serviceController.putNotificationChannels(
+         "com.opsgenie",
+         listOf(
+            LightNotificationChannel("high_now", "Immediately", groupId = "high"),
+            LightNotificationChannel("misc", "Misc"),
+            LightNotificationChannel("low_now", "Immediately", groupId = "low", description = "Low alerts right away"),
+            LightNotificationChannel("high_later", "2 minutes later", groupId = "high"),
+            LightNotificationChannel("low_later", "2 minutes later", groupId = "low"),
+         )
+      )
+   }
+
+   private fun group(id: String, title: String) = NotificationChannelGroupState(
+      id = id,
+      title = title,
+      masterSwitch = MasterSwitch.SHOW,
+      explicit = false,
+      mixed = false,
+      channels = emptyList(),
+   )
+
+   private fun channel(id: String) = NotificationChannelRuleState(
+      id = id,
+      title = "Immediately",
+      description = null,
+      masterSwitch = MasterSwitch.SHOW,
+      explicit = false,
+      removed = false,
+      lastNotificationTitle = null,
+      lastNotificationTime = null,
+   )
+
+   private fun entry(
+      pkg: String,
+      time: Long,
+      appName: String = pkg,
+      title: String = "Title",
+      channel: String? = null,
+   ) = HistoryEntry(appName, title, Instant.ofEpochMilli(time), packageName = pkg, channelId = channel)
 
    private fun app(ruleId: Int?) = NotificationAppState(
       packageName = "my.pkg",

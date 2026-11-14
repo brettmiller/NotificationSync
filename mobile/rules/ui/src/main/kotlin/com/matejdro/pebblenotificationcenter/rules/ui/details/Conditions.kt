@@ -65,6 +65,22 @@ internal fun ColumnScope.Conditions(
                .padding(4.dp)
          )
 
+         val groups = state.targetChannelGroupNames
+         if (groups.isNotEmpty()) {
+            // Read-only: groups are set from the app's notification types on the Rules tab.
+            Text(
+               buildAnnotatedString {
+                  append(stringResource(R.string.channel_group_condition_prefix))
+                  withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                     append(groups.joinToString(", "))
+                  }
+               },
+               modifier = Modifier
+                  .padding(horizontal = 12.dp)
+                  .padding(4.dp)
+            )
+         }
+
          val channels = state.targetChannelNames
          if (channels.isNotEmpty()) {
             val channelsText = buildAnnotatedString {

@@ -18,6 +18,7 @@
     <string name="app_condition_prefix">"• Originating app is "</string>
     <string name="single_channel_condition_prefix">"• Originating channel is "</string>
     <string name="multi_channel_condition_prefix">"• Originating channel is one of "</string>
+    <string name="channel_group_condition_prefix">"• Channel group is one of "</string>
     <string name="setting_master_switch_description_suffix">\n\nMaster switch for all notifications matched by this rule\n\n •
         Show = Show
         notifications normally\n • Mute = Show notifications in the app, but do not popup or vibrate the watch\n • Hide = Hide
@@ -107,7 +108,7 @@
         received.
     </string>
     <string name="actions">Actions</string>
-    <string name="notifications">Notifications</string>
+    <string name="rules">Rules</string>
     <string name="quick_replies">Quick replies</string>
     <string name="quick_replies_description">Preset messages for notification replies on the watch.</string>
     <string name="always_send_notifications">Default for new apps</string>
@@ -144,6 +145,10 @@
     <string name="direct_setting">Direct setting</string>
     <string name="using_default_setting">Using default setting</string>
     <string name="using_app_setting">Using app setting</string>
+    <string name="using_group_setting">Using group setting</string>
+    <string name="group_setting_mixed">Mixed: some notification types differ</string>
+    <string name="other_channels">Other</string>
+    <string name="channel_removed">No longer offered by the app</string>
     <string name="no_notification_types">No notification types found yet.</string>
     <string name="notification_settings_title">Settings</string>
     <string name="phone_filters">Phone filters</string>

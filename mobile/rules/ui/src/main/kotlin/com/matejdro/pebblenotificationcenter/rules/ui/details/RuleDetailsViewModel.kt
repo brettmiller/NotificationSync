@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -86,11 +87,23 @@ class RuleDetailsViewModel(
                      }
                   }.orEmpty()
 
+                  val targetChannelGroupNames = targetAppPackage?.let { pkg ->
+                     val groupIds = preferences[RuleOption.conditionNotificationChannelGroups]
+                     if (groupIds.isNotEmpty()) {
+                        val allGroups = withDefault { notificationServiceController.getNotificationChannelGroups(pkg) }
+
+                        groupIds.map { id -> allGroups.firstOrNull { it.id == id }?.title ?: id }
+                     } else {
+                        emptyList()
+                     }
+                  }.orEmpty()
+
                   RuleDetailsScreenState(
                      ruleMetadata = requireNotNull(rule) { "Rule should not be null here, it was checked above" },
                      preferences = preferences,
                      targetAppName = targetAppName,
                      targetChannelNames = targetChannelNames,
+                     targetChannelGroupNames = targetChannelGroupNames,
                      whitelistRegexes = preferences[RuleOption.conditionWhitelistRegexes].toList(),
                      blacklistRegexes = preferences[RuleOption.conditionBlacklistRegexes].toList()
                   )
@@ -125,11 +138,18 @@ class RuleDetailsViewModel(
       actionLogger.logAction { "RuleDetailsViewModel.changeTargetApp(appPkg = $appPkg, channelIds = $channelIds)" }
 
       val nullableAppPkg = appPkg.takeIf(String::isNotBlank)
+      val ruleId = this@RuleDetailsViewModel.key.id
+      val previousPreferences = rulesRepository.getRulePreferences(ruleId).first()
+      // Groups can't be edited here; they belong to the old app, so keeping them would make the rule match nothing.
+      val groups = previousPreferences[RuleOption.conditionNotificationChannelGroups]
+         .takeIf { previousPreferences[RuleOption.conditionAppPackage] == nullableAppPkg }
+         .orEmpty()
 
       rulesRepository.updateRulePreferences(
-         this@RuleDetailsViewModel.key.id,
+         ruleId,
          RuleOption.conditionAppPackage setTo nullableAppPkg,
-         RuleOption.conditionNotificationChannels setTo channelIds.toSet()
+         RuleOption.conditionNotificationChannels setTo channelIds.toSet(),
+         RuleOption.conditionNotificationChannelGroups setTo groups,
       )
    }
 
@@ -178,6 +198,7 @@ data class RuleDetailsScreenState(
    val preferences: Preferences,
    val targetAppName: String? = null,
    val targetChannelNames: List<String> = emptyList(),
+   val targetChannelGroupNames: List<String> = emptyList(),
    val whitelistRegexes: List<String> = emptyList(),
    val blacklistRegexes: List<String> = emptyList(),
 )
