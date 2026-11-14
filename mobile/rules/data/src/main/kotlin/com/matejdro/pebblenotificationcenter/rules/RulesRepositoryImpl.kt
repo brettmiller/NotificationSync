@@ -63,7 +63,9 @@ class RulesRepositoryImpl(
    override suspend fun insert(name: String) = withDefault<Int> {
       queries.transactionWithResult {
          queries.insert(name)
-         queries.lastInsertRowId().executeAsOne().toInt()
+         val id = queries.lastInsertRowId().executeAsOne().toInt()
+         renumber(queries.selectAll().executeAsList().map { it.id })
+         id
       }
    }
 

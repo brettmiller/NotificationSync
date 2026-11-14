@@ -216,6 +216,20 @@ class RulesRepositoryImplTest {
    }
 
    @Test
+   fun `Inserting repairs positions that were already duplicated`() = scope.runTest {
+      driver.execute(
+         null,
+         "INSERT INTO dbRule (id, name, sortOrder) VALUES (1, 'Default Settings', 0), (2, 'A', 1), (3, 'B', 1)",
+         0
+      )
+
+      repo.insert("C") shouldBe 4
+
+      sortOrders() shouldBe listOf(0L, 1L, 2L, 3L)
+      queries.selectAll().executeAsList().map { it.id } shouldBe listOf(1L, 2L, 3L, 4L)
+   }
+
+   @Test
    fun `Deleting repairs positions that were already duplicated`() = scope.runTest {
       driver.execute(
          null,

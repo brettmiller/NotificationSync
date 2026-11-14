@@ -51,7 +51,7 @@ class FakeRulesRepository : RulesRepository {
          val existing = list.first { it.id == id }
          list.toMutableList().apply {
             remove(existing)
-            add(toIndex, existing)
+            add(toIndex.coerceAtMost(size), existing)
          }
       }
    }
