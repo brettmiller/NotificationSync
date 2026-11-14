@@ -4,5 +4,5 @@
     <string name="tests">Tests</string>
     <string name="channel_background_work">Background work</string>
 
-    <string name="github_link" translatable="false">https://github.com/matejdro/PebbleNotificationCenter2/issues/new</string>
+    <string name="github_link" translatable="false">https://github.com/TomBolger/NotificationSync/issues/new</string>
 </resources>
