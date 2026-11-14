@@ -9,6 +9,7 @@
 #include "idle_handler.h"
 #include "notification_image.h"
 #include "notification_store.h"
+#include "row_text.h"
 #include "touch_gesture.h"
 #include "connection/packets.h"
 #include "commons/connection/bucket_sync.h"
@@ -719,22 +720,14 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         theme_draw_icon(ctx, icon, icon_rect.origin, menu_cell_layer_is_highlighted(cell_layer));
     }
 
-    // PebbleOS: notifications with the generic icon are titled with the app name.
-    const char* title = item->title;
-    if (item->icon_id == 0 && item->app_name[0] != '\0')
-    {
-        title = item->app_name;
-    }
+    const char* body = card_body_text(item, item->summary);
+    RowText text = row_text(row->kind, row->in_stack, item->icon_id, item->app_name, item->title, body);
     if (!item->loaded)
     {
-        title = "Loading";
+        text = (RowText){.title = "Loading", .subtitle = body};
     }
-    const char* subtitle = card_body_text(item, item->summary);
-    if (title[0] == '\0')
-    {
-        title = subtitle[0] != '\0' ? subtitle : "[Empty]";
-        subtitle = NULL;
-    }
+    const char* title = text.title;
+    const char* subtitle = text.subtitle;
 
     // A little breathing room between the icon and the text.
     const int16_t icon_gap = 5;
