@@ -61,6 +61,7 @@ class ActionOrderRepositoryImpl(
    private suspend fun migrateAndAddDefaults() {
       if (checkedForMigration) return
 
+      // Rules are read outside the edit so the order store isn't held while other stores are queried
       val needsAppCleanup = preferenceStore.data.first()[GlobalPreferenceKeys.actionOrderVersion] < ACTION_ORDER_VERSION_NO_APP
       val taskNames = if (needsAppCleanup) configuredTaskerTasks() else emptySet()
 
@@ -106,7 +107,8 @@ class ActionOrderRepositoryImpl(
       preferenceStore.edit { prefs ->
          prefs[GlobalPreferenceKeys.actionOrder] = prefs[GlobalPreferenceKeys.actionOrder].toMutableList().apply {
             remove(id)
-            add(toIndex, id)
+            // The screen's list can be stale if sort() learned a task meanwhile
+            add(toIndex.coerceAtMost(size), id)
          }
       }
    }

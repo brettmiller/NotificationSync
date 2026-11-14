@@ -264,7 +264,7 @@ class ActionOrderRepositoryImplTest {
    }
 
    @Test
-   fun `Moving uses the listed positions, not the stored ones`() = runTest {
+   fun `Moving after the migration uses the listed positions`() = runTest {
       preferenceStore.edit { prefs ->
          prefs[GlobalPreferenceKeys.actionOrder] = listOf("Dismiss", "Archive", "Other actions", "Snooze")
       }
@@ -272,6 +272,13 @@ class ActionOrderRepositoryImplTest {
       repo.moveOrder("snooze", 1)
 
       repo.getList().first().map { it.id }.take(3) shouldBe listOf("dismiss", "snooze", "other")
+   }
+
+   @Test
+   fun `Moving past the end puts the action last`() = runTest {
+      repo.moveOrder("dismiss", 99)
+
+      repo.getList().first().last().id shouldBe "dismiss"
    }
 
    @Test
