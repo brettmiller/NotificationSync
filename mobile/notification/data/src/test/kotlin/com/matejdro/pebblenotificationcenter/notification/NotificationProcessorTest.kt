@@ -1,5 +1,6 @@
 package com.matejdro.pebblenotificationcenter.notification
 
+import android.app.Notification
 import android.app.createPendingIntent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -875,7 +876,7 @@ class NotificationProcessorTest {
          // 19:18:25 GMT | Sunday, January 4, 2026
          Instant.ofEpochSecond(1_767_554_305),
          isOngoing = true,
-         category = "reminder"
+         category = Notification.CATEGORY_REMINDER
       )
 
       processor.onNotificationPosted(notification)
@@ -899,7 +900,7 @@ class NotificationProcessorTest {
          // 19:18:25 GMT | Sunday, January 4, 2026
          Instant.ofEpochSecond(1_767_554_305),
          isOngoing = true,
-         category = "reminder"
+         category = Notification.CATEGORY_REMINDER
       )
 
       processor.onNotificationPosted(notification)
