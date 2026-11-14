@@ -7,7 +7,7 @@
     <string name="unpause_app">Unmute app</string>
     <string name="pause_conversation">Mute chat for now</string>
     <string name="unpause_conversation">Unmute chat</string>
-    <string name="other_actions">App actions go here</string>
+    <string name="other_actions">Apps\' own actions (Reply, Archive…) go here</string>
     <string name="app_suffix">%1$s (App)</string>
     <string name="snooze">Snooze</string>
     <string name="minutes_suffix_short">%1$d min</string>

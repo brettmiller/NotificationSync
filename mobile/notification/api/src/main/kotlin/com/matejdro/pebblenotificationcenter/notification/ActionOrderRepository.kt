@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.Flow
 interface ActionOrderRepository {
 
    /**
-    * Get a list of all known actions, sorted
+    * Get the built-in actions and seen Tasker tasks, sorted. Apps' own actions are not listed; the "other" entry
+    * marks where they go.
     */
    fun getList(): Flow<List<ActionOrderEntry>>
 
@@ -19,7 +20,8 @@ interface ActionOrderRepository {
 
    /**
     * Sort the provided list with the order of the actions in this repository, dropping disabled actions
-    * (Dismiss is never dropped)
+    * (Dismiss and apps' own actions are never dropped). Apps' own actions stay one block at the "other" entry,
+    * in the app's order.
     */
    suspend fun sort(list: List<Action>): List<Action>
 }

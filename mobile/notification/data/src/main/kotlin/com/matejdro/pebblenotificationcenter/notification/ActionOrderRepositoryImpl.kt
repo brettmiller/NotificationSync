@@ -41,7 +41,7 @@ class ActionOrderRepositoryImpl(
          .onStart { migrateAndAddDefaults() }
          .map { prefs ->
             val disabled = prefs[GlobalPreferenceKeys.disabledActions]
-            prefs[GlobalPreferenceKeys.actionOrder].map { id ->
+            prefs[GlobalPreferenceKeys.actionOrder].filterNot { it.startsWith(APP_PREFIX) }.map { id ->
                val canDisable = canDisable(id)
                ActionOrderEntry(
                   id = id,
@@ -65,6 +65,9 @@ class ActionOrderRepositoryImpl(
             prefs[GlobalPreferenceKeys.actionOrderVersion] = ACTION_ORDER_VERSION_IDS
          }
          prefs[GlobalPreferenceKeys.actionOrder] = list + (builtInTitles.keys - list.toSet())
+         // App actions can no longer be switched off
+         prefs[GlobalPreferenceKeys.disabledActions] =
+            prefs[GlobalPreferenceKeys.disabledActions].filterNot { it.startsWith(APP_PREFIX) }.toSet()
       }
       checkedForMigration = true
    }
@@ -80,10 +83,11 @@ class ActionOrderRepositoryImpl(
    override suspend fun moveOrder(id: String, toIndex: Int) {
       migrateAndAddDefaults()
       preferenceStore.edit { prefs ->
-         prefs[GlobalPreferenceKeys.actionOrder] = prefs[GlobalPreferenceKeys.actionOrder].toMutableList().apply {
-            remove(id)
-            add(toIndex, id)
-         }
+         val order = prefs[GlobalPreferenceKeys.actionOrder] - id
+         // toIndex counts listed rows only; hidden app: placeholders sit between them
+         val target = order.filterNot { it.startsWith(APP_PREFIX) }.getOrNull(toIndex)
+         val insertAt = if (target == null) order.size else order.indexOf(target)
+         prefs[GlobalPreferenceKeys.actionOrder] = order.toMutableList().apply { add(insertAt, id) }
       }
    }
 
@@ -133,7 +137,8 @@ class ActionOrderRepositoryImpl(
       is Action.PauseConversation -> ID_PAUSE_CONVERSATION
       is Action.SilenceApp -> ID_SILENCE_APP
       is Action.TaskerTask -> "$TASKER_PREFIX$title"
-      is Action.Native, is Action.Reply -> "$APP_PREFIX$title"
+      // One block at the marker, never disabled; the stable sort keeps the app's own order
+      is Action.Native, is Action.Reply -> ID_OTHER
    }
 }
 
@@ -145,6 +150,10 @@ private const val ID_PAUSE_APP = "pause_app"
 private const val ID_SILENCE_APP = "silence_app"
 private const val ID_PAUSE_CONVERSATION = "pause_conversation"
 private const val TASKER_PREFIX = "tasker:"
+
+// The title migration couldn't tell Tasker tasks from app actions. These entries are never listed or sorted on;
+// they only keep a task's old position until the task is seen and claims it.
+// shortcut: entries that were app actions stay forever, harmless; drop them if Tasker tasks become enumerable here.
 private const val APP_PREFIX = "app:"
 
 private const val ACTION_ORDER_VERSION_IDS = 1

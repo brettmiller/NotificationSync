@@ -11,7 +11,7 @@ class FakeActionOrderRepository : ActionOrderRepository {
    private val disabled = HashSet<String>()
 
    override suspend fun sort(list: List<Action>): List<Action> {
-      return list.filter { it is Action.Dismiss || it.title !in disabled }.sortedWith { first, second ->
+      return list.filter { it is Action.Dismiss || it is Action.Native || it is Action.Reply || it.title !in disabled }.sortedWith { first, second ->
          (orderOverrides[first.title] ?: 0).compareTo((orderOverrides[second.title] ?: 0))
       }
    }
