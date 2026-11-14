@@ -51,4 +51,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
 /** Notification text size and weights, as chosen in the phone app's settings. */
 void card_set_text_style(uint8_t size, bool bold_sender, bool bold_message);
 
+/** Height of the card's top bar (clock and counter); taller than the status bar at Large text size. */
+int16_t card_top_bar_height(void);
+
 void card_format_since(char* buffer, size_t size, time_t timestamp);
