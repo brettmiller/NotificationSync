@@ -205,7 +205,35 @@ int main(void)
     assert(app_icon_get(&ynab) == NULL);
     assert(requests == 2);
 
+    // A ready icon is asked again after a while (setting switched off, app updated); the old one stays on screen
+    // until the answer is complete, and "no image" drops it for the stock icon.
+    reset();
+    app_icon_get(&ynab);
+    reply(2);
+    GBitmap* old = app_icon_get(&ynab);
+    assert(old != NULL && requests == 1);
+    now += APP_ICON_REFRESH_AFTER_S;
+    assert(app_icon_get(&ynab) == old);
+    assert(requests == 2);
+    app_icon_receive(first, sizeof(first));
+    assert(app_icon_get(&ynab) == old);
+    assert(live_bitmaps == 2);
+    app_icon_receive(last, sizeof(last));
+    assert(app_icon_get(&ynab) != NULL && app_icon_get(&ynab)->size.w == 3);
+    assert(live_bitmaps == 1);
+    now += APP_ICON_REFRESH_AFTER_S;
+    app_icon_get(&ynab);
+    app_icon_cancel_request(); // a photo taking over keeps the old icon
+    assert(app_icon_get(&ynab) != NULL);
+    reply_no_image(2);
+    assert(app_icon_get(&ynab) == NULL);
+    reply_no_image(2);
+    assert(app_icon_get(&ynab) == NULL);
+    assert(live_bitmaps == 0);
+
     // Clear frees everything.
+    reset();
+    app_icon_get(&ynab);
     reply(2);
     assert(live_bitmaps == 1);
     app_icon_get(&mail);
@@ -214,5 +242,5 @@ int main(void)
     assert(live_bitmaps == 0);
     for (int i = 0; i < 4; i++) assert(timers[i].callback == NULL);
 
-    puts("Watch app icon cache passed: miss/request, fill, eviction, failure window, timeout, cancel, clear.");
+    puts("Watch app icon cache passed: miss/request, fill, eviction, failure window, timeout, cancel, refresh, clear.");
 }

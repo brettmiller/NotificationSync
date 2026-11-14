@@ -6,7 +6,8 @@
 /**
  * Real launcher icons of the apps in the list (packet 19), drawn instead of the stock icon once they are here.
  * A few slots keyed by a hash of the app name, least recently used evicted, one request to the phone at a time.
- * Lives only in RAM, so an icon that changed with an app update is picked up on the next launch.
+ * Lives only in RAM. A shown icon is asked for again after a minute, so switching Real app icons off (or an app
+ * update) reaches the watch without a relaunch.
  */
 #define APP_ICON_SLOTS 8
 /** One square size for the list row and the card banner (30x25 box), so each app needs one transfer. */

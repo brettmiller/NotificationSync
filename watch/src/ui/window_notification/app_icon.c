@@ -9,6 +9,8 @@
 #define TRANSFER_TIMEOUT_MS 20000
 // Also covers "no image" (setting off, app gone), so turning the setting on shows icons without a relaunch.
 #define APP_ICON_RETRY_AFTER_S 30
+// A shown icon is asked again after this, so turning the setting off (or an app update) reaches the watch.
+#define APP_ICON_REFRESH_AFTER_S 60
 
 typedef enum
 {
@@ -24,13 +26,16 @@ typedef struct
     IconState state;
     GBitmap* bitmap;
     uint32_t last_used;
-    time_t failed_at;
+    /** When it last became ready or failed. */
+    time_t resolved_at;
 } IconSlot;
 
 static IconSlot slots[APP_ICON_SLOTS];
 static uint32_t use_clock;
 static IconSlot* pending;
 static uint8_t pending_bucket;
+// Decoded apart from the slot, so a refreshed icon keeps showing the old one until the new one is complete.
+static GBitmap* incoming;
 static uint8_t request_tries;
 static AppTimer* retry_timer;
 static AppTimer* timeout_timer;
@@ -69,34 +74,53 @@ static void end_request(void)
 {
     cancel_timer(&retry_timer);
     cancel_timer(&timeout_timer);
+    if (incoming != NULL)
+    {
+        gbitmap_destroy(incoming);
+        incoming = NULL;
+    }
     pending = NULL;
 }
 
 static void resolve(const IconState state)
 {
     IconSlot* slot = pending;
+    if (slot->bitmap != NULL)
+    {
+        gbitmap_destroy(slot->bitmap);
+    }
+    slot->bitmap = NULL;
+    if (state == IconReady)
+    {
+        slot->bitmap = incoming;
+        incoming = NULL;
+    }
     end_request();
     slot->state = state;
-    if (state == IconFailed)
-    {
-        slot->failed_at = time(NULL);
-        if (slot->bitmap != NULL)
-        {
-            gbitmap_destroy(slot->bitmap);
-            slot->bitmap = NULL;
-        }
-    }
-    else if (listener != NULL)
+    slot->resolved_at = time(NULL);
+    if (listener != NULL)
     {
         listener();
     }
+}
+
+/** The phone never answered: a refreshed icon is kept and asked again later, a new one counts as failed. */
+static void give_up(void)
+{
+    if (pending->state != IconReady)
+    {
+        resolve(IconFailed);
+        return;
+    }
+    pending->resolved_at = time(NULL);
+    end_request();
 }
 
 static void on_transfer_timeout(void* context)
 {
     (void)context;
     timeout_timer = NULL;
-    resolve(IconFailed);
+    give_up();
 }
 
 static void restart_timeout(void)
@@ -124,7 +148,7 @@ static void try_send_request(void* context)
     }
     else
     {
-        resolve(IconFailed);
+        give_up();
     }
 }
 
@@ -158,6 +182,14 @@ static IconSlot* victim(void)
     return oldest;
 }
 
+static void start_request(IconSlot* slot, const uint8_t bucket_id)
+{
+    pending = slot;
+    pending_bucket = bucket_id;
+    request_tries = 0;
+    try_send_request(NULL);
+}
+
 GBitmap* app_icon_get(const NotificationItem* item)
 {
     if (item == NULL || item->app_name[0] == '\0')
@@ -169,13 +201,17 @@ GBitmap* app_icon_get(const NotificationItem* item)
     if (slot != NULL)
     {
         slot->last_used = ++use_clock;
-        if (slot->state == IconReady)
+        const time_t age = time(NULL) - slot->resolved_at;
+        const bool ready = slot->state == IconReady;
+        if (slot->state == IconPending || pending != NULL ||
+            age < (ready ? APP_ICON_REFRESH_AFTER_S : APP_ICON_RETRY_AFTER_S))
         {
             return slot->bitmap;
         }
-        if (slot->state == IconPending || time(NULL) - slot->failed_at < APP_ICON_RETRY_AFTER_S)
+        if (ready)
         {
-            return NULL;
+            start_request(slot, item->bucket_id);
+            return slot->bitmap;
         }
     }
     if (pending != NULL)
@@ -191,10 +227,7 @@ GBitmap* app_icon_get(const NotificationItem* item)
         slot->last_used = ++use_clock;
     }
     slot->state = IconPending;
-    pending = slot;
-    pending_bucket = item->bucket_id;
-    request_tries = 0;
-    try_send_request(NULL);
+    start_request(slot, item->bucket_id);
     return NULL;
 }
 
@@ -204,7 +237,7 @@ void app_icon_receive(const uint8_t* data, const size_t length)
     {
         return;
     }
-    switch (image_chunk_receive(&pending->bitmap, data, length, GSize(APP_ICON_SIZE, APP_ICON_SIZE)))
+    switch (image_chunk_receive(&incoming, data, length, GSize(APP_ICON_SIZE, APP_ICON_SIZE)))
     {
     case IMAGE_CHUNK_NO_IMAGE:
         resolve(IconFailed);
@@ -228,7 +261,10 @@ void app_icon_cancel_request(void)
     }
     IconSlot* slot = pending;
     end_request();
-    empty_slot(slot);
+    if (slot->state == IconPending)
+    {
+        empty_slot(slot);
+    }
 }
 
 void app_icon_set_listener(void (*on_changed)(void))
