@@ -40,6 +40,11 @@ class HistoryInserterImpl(
             affectedRules = affectedRules,
             muteReason = muteReason?.getDescription(),
             hideReason = hideReason?.getDescription(),
+            // Our own notifications that get this far are test notifications, which carry made-up app names:
+            // without a package they never become a Rules row or a target for a rule.
+            packageName = notification.pkg.takeIf { it != context.packageName },
+            channelId = notification.channel,
+            channelGroupId = notification.channelGroup,
          )
       )
    }

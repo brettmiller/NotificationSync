@@ -9,4 +9,8 @@ data class HistoryEntry(
    val affectedRules: List<String> = emptyList(),
    val muteReason: String? = null,
    val hideReason: String? = null,
+   /** Null for test notifications and for entries stored before the package was recorded. */
+   val packageName: String? = null,
+   val channelId: String? = null,
+   val channelGroupId: String? = null,
 )

@@ -22,8 +22,21 @@ class HistoryRepositoryImpl(
       }.flowOnDefault()
    }
 
+   override fun getSeenApps(): Flow<Outcome<List<SeenApp>>> {
+      return db.selectSeenApps().asFlow().map { query ->
+         Outcome.Success(query.executeAsList().map { item -> item.toSeenApp() })
+      }.flowOnDefault()
+   }
+
    override suspend fun addHistoryEntry(entry: HistoryEntry) = withDefault<Unit> {
-      db.insert(entry.toDb())
-      db.deleteOldItems()
+      db.transaction {
+         db.insert(entry.toDb())
+         db.deleteOldItems()
+         val packageName = entry.packageName ?: return@transaction
+         val time = entry.time.toEpochMilli()
+         // Two statements instead of an upsert: ON CONFLICT DO UPDATE needs SQLite 3.24 (Android 11).
+         db.insertSeenAppIfMissing(packageName, entry.notificationTitle, time)
+         db.updateSeenApp(entry.notificationTitle, time, packageName)
+      }
    }
 }

@@ -5,14 +5,34 @@ CREATE TABLE dbHistory (
     time INTEGER NOT NULL,
     affectedRules TEXT DEFAULT NULL,
     muteReason TEXT DEFAULT NULL,
-    hideReason TEXT DEFAULT NULL
+    hideReason TEXT DEFAULT NULL,
+    packageName TEXT DEFAULT NULL,
+    channelId TEXT DEFAULT NULL,
+    channelGroupId TEXT DEFAULT NULL
+);
+
+CREATE TABLE dbSeenApp (
+    packageName TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    firstSeen INTEGER NOT NULL,
+    lastSeen INTEGER NOT NULL
 );
 
 selectAll:
     SELECT * FROM dbHistory ORDER BY time DESC;
 
 insert:
-    INSERT INTO dbHistory (title, subtitle, time, affectedRules, muteReason, hideReason) VALUES ?;
+    INSERT INTO dbHistory (title, subtitle, time, affectedRules, muteReason, hideReason, packageName, channelId, channelGroupId)
+    VALUES ?;
 
 deleteOldItems:
     DELETE FROM dbHistory WHERE id NOT IN (SELECT id FROM dbHistory ORDER BY time DESC LIMIT 100);
+
+selectSeenApps:
+    SELECT * FROM dbSeenApp ORDER BY packageName;
+
+insertSeenAppIfMissing:
+    INSERT OR IGNORE INTO dbSeenApp (packageName, name, firstSeen, lastSeen) VALUES (:packageName, :name, :time, :time);
+
+updateSeenApp:
+    UPDATE dbSeenApp SET name = :name, lastSeen = max(lastSeen, :time) WHERE packageName = :packageName;
