@@ -12,6 +12,8 @@ import com.matejdro.pebblenotificationcenter.rules.keys.StringSetPreferenceKeyWi
 object RuleOption {
    val conditionAppPackage = NullableStringPreferenceKeyWithDefault("condition_app_package", null)
    val conditionNotificationChannels = StringSetPreferenceKeyWithDefault("condition_notification_channels", emptySet())
+   val conditionNotificationChannelGroups =
+      StringSetPreferenceKeyWithDefault("condition_notification_channel_groups", emptySet())
    val conditionWhitelistRegexes = StringSetPreferenceKeyWithDefault("condition_whitelist_regexes", emptySet())
    val conditionBlacklistRegexes = StringSetPreferenceKeyWithDefault("condition_blacklist_regexes", emptySet())
 

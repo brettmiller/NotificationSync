@@ -113,6 +113,7 @@ class NotificationParser(
          isSuspended = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && ranking?.isSuspended == true,
          nativeActions = notification.parseActions(),
          channel = channelId,
+         channelGroup = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) (channel as? NotificationChannel)?.group else null,
          isOngoing = sbn.isOngoing,
          groupSummary = NotificationCompat.isGroupSummary(notification),
          localOnly = NotificationCompat.getLocalOnly(notification),

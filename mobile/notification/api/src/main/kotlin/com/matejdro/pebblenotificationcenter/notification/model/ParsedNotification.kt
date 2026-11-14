@@ -39,6 +39,8 @@ data class ParsedNotification(
    val isSuspended: Boolean = false,
    val nativeActions: List<NativeAction> = emptyList(),
    val channel: String? = null,
+   /** Id of the Android channel group [channel] belongs to, when the app groups its channels. */
+   val channelGroup: String? = null,
    val isOngoing: Boolean = false,
    val groupSummary: Boolean = false,
    val localOnly: Boolean = false,

@@ -54,6 +54,11 @@ class RuleResolver(private val rulesRepository: RulesRepository) {
          return false
       }
 
+      val conditionGroups = this[RuleOption.conditionNotificationChannelGroups]
+      if (conditionGroups.isNotEmpty() && !conditionGroups.contains(notification.channelGroup)) {
+         return false
+      }
+
       val conditionChannels = this[RuleOption.conditionNotificationChannels]
       if (DIAGNOSTIC_DISABLE_NOTIFICATION_GRANULARITY && conditionChannels.isNotEmpty()) {
          return false
