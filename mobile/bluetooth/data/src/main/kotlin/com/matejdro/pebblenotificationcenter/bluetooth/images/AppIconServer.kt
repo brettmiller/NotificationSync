@@ -52,7 +52,7 @@ class AppIconServer(
             throw e
          } catch (e: Exception) {
             logcat { "App icon for $bucketId failed: ${e.message}" }
-            packetQueue.sendNoWatchImage(PACKET_ID, bucketId, PRIORITY_APP_ICON)
+            sendNoIcon(bucketId)
          }
       }
    }
@@ -104,7 +104,7 @@ class AppIconServer(
       }
 
       if (image == null) {
-         packetQueue.sendNoWatchImage(PACKET_ID, bucketId, PRIORITY_APP_ICON)
+         sendNoIcon(bucketId)
       } else {
          sendIcon(bucketId, image)
       }
@@ -124,15 +124,18 @@ class AppIconServer(
       packetQueue.sendWatchImage(PACKET_ID, bucketId, image, watchMetadata.watchBufferSize, PRIORITY_APP_ICON)
    }
 
+   private suspend fun sendNoIcon(bucketId: Int) = sending.withLock {
+      packetQueue.sendNoWatchImage(PACKET_ID, bucketId, PRIORITY_APP_ICON)
+   }
+
    private data class CacheKey(val pkg: String, val width: Int, val height: Int)
 }
 
 private const val PACKET_ID: UByte = 19u
 private const val MAX_DIMENSION = 64
-private const val PREFETCH_APPS = 8
-
-// shortcut: the watch's APP_ICON_SIZE (app_icon.h) and slot count, repeated here; send them in the hello if they
+// shortcut: the watch's APP_ICON_SLOTS and APP_ICON_SIZE (app_icon.h), repeated here; send them in the hello if they
 // ever vary by watch.
+private const val PREFETCH_APPS = 8
 private const val PREFETCH_SIZE = 25
 
 /** Behind text and photos, and behind the buzz: an icon is only cosmetic. */

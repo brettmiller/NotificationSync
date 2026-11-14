@@ -195,17 +195,19 @@ class AppIconServerTest {
       server.prefetch()
       server.onIconRequested(bucketId = 5, width = 25, height = 25)
       runCurrent()
+      server.prefetch()
+      server.onIconRequested(bucketId = 9, width = 25, height = 25) // "no image" waits its turn too
+      runCurrent()
 
       // Each transfer runs from its first chunk to its last without another bucket's chunk in between.
       val chunks = sender.sentData.map { (it.getValue(1u) as PebbleDictionaryItem.Bytes).value }
       val transfers = mutableListOf<MutableList<ByteArray>>()
       for (chunk in chunks) {
-         if (chunk[1].toInt() and 0x01 != 0) transfers += mutableListOf<ByteArray>()
+         if (chunk[1].toInt() and 0x05 != 0) transfers += mutableListOf<ByteArray>()
          transfers.last() += chunk
       }
-      transfers.map { transfer -> transfer.map { it[0].toInt() }.distinct().size } shouldBe listOf(1, 1, 1)
-      transfers.map { transfer -> transfer.size > 1 && transfer.last()[1].toInt() and 0x02 != 0 } shouldBe
-         listOf(true, true, true)
+      transfers.map { transfer -> transfer.map { it[0].toInt() }.distinct().size } shouldBe List(6) { 1 }
+      transfers.map { transfer -> transfer.last()[1].toInt() and 0x06 != 0 } shouldBe List(6) { true }
    }
 
    private fun notification(pkg: String, bucketId: Int = 0, second: Long = 0) = ProcessedNotification(
