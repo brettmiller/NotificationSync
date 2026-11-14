@@ -22,9 +22,11 @@ import si.inova.kotlinova.core.test.outcomes.shouldBeSuccessWithData
 
 class RulesRepositoryImplTest {
    private val scope = TestScopeWithDispatcherProvider()
+   private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).apply { Database.Schema.create(this) }
+   private val queries = createTestRuleQueries(driver)
    private val repo = RulesRepositoryImpl(
       IOCoroutineScope(scope.backgroundScope.coroutineContext),
-      createTestRuleQueries(),
+      queries,
       FakeDatastoreFactory()
    )
 
@@ -140,7 +142,7 @@ class RulesRepositoryImplTest {
          repo.insert("Rule D")
          runCurrent()
 
-         repo.reorder(3, 5)
+         repo.reorder(3, 4)
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
@@ -150,7 +152,81 @@ class RulesRepositoryImplTest {
             RuleMetadata(5, "Rule D"),
             RuleMetadata(3, "Rule B"),
          )
+         sortOrders() shouldBe listOf(0L, 1L, 2L, 3L, 4L)
       }
+   }
+
+   @Test
+   fun `Move rule into the middle keeps every position unique`() = scope.runTest {
+      repo.getAll().test {
+         runCurrent()
+
+         repo.insert("Rule A")
+         repo.insert("Rule B")
+         repo.insert("Rule C")
+         runCurrent()
+
+         repo.reorder(4, 2)
+         runCurrent()
+         repo.reorder(2, 3)
+         runCurrent()
+
+         expectMostRecentItem() shouldBeSuccessWithData listOf(
+            RuleMetadata(1, "Default rule"),
+            RuleMetadata(4, "Rule C"),
+            RuleMetadata(3, "Rule B"),
+            RuleMetadata(2, "Rule A"),
+         )
+         sortOrders() shouldBe listOf(0L, 1L, 2L, 3L)
+      }
+   }
+
+   @Test
+   fun `Reordering repairs positions that were already duplicated`() = scope.runTest {
+      // The rows a real device ended up with after the old reorder queries.
+      driver.execute(
+         null,
+         "INSERT INTO dbRule (id, name, sortOrder) VALUES " +
+            "(1, 'Default rule', 0), (2, 'Calendar', 1), (3, 'YNAB', 1), (4, 'YNAB: filter', 2), (5, 'YNAB: filter', 3)",
+         0
+      )
+
+      repo.getAll().test {
+         runCurrent()
+         expectMostRecentItem() shouldBeSuccessWithData listOf(
+            RuleMetadata(1, "Default rule"),
+            RuleMetadata(2, "Calendar"),
+            RuleMetadata(3, "YNAB"),
+            RuleMetadata(4, "YNAB: filter"),
+            RuleMetadata(5, "YNAB: filter"),
+         )
+
+         repo.reorder(3, 1)
+         runCurrent()
+
+         expectMostRecentItem() shouldBeSuccessWithData listOf(
+            RuleMetadata(1, "Default rule"),
+            RuleMetadata(3, "YNAB"),
+            RuleMetadata(2, "Calendar"),
+            RuleMetadata(4, "YNAB: filter"),
+            RuleMetadata(5, "YNAB: filter"),
+         )
+         sortOrders() shouldBe listOf(0L, 1L, 2L, 3L, 4L)
+      }
+   }
+
+   @Test
+   fun `Deleting repairs positions that were already duplicated`() = scope.runTest {
+      driver.execute(
+         null,
+         "INSERT INTO dbRule (id, name, sortOrder) VALUES (1, 'Default rule', 0), (2, 'A', 1), (3, 'B', 1), (4, 'C', 2)",
+         0
+      )
+
+      repo.delete(4)
+
+      sortOrders() shouldBe listOf(0L, 1L, 2L)
+      queries.selectAll().executeAsList().map { it.id } shouldBe listOf(1L, 2L, 3L)
    }
 
    @Test
@@ -169,11 +245,12 @@ class RulesRepositoryImplTest {
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
             RuleMetadata(1, "Default rule"),
-            RuleMetadata(2, "Rule A"),
             RuleMetadata(5, "Rule D"),
+            RuleMetadata(2, "Rule A"),
             RuleMetadata(3, "Rule B"),
             RuleMetadata(4, "Rule C"),
          )
+         sortOrders() shouldBe listOf(0L, 1L, 2L, 3L, 4L)
       }
    }
 
@@ -217,9 +294,10 @@ class RulesRepositoryImplTest {
          expectMostRecentItem() shouldBeSuccessWithData listOf(
             RuleMetadata(1, "Default rule"),
             RuleMetadata(4, "Rule C"),
-            RuleMetadata(2, "Rule A"),
             RuleMetadata(5, "Rule D"),
+            RuleMetadata(2, "Rule A"),
          )
+         sortOrders() shouldBe listOf(0L, 1L, 2L, 3L)
       }
    }
 
@@ -384,6 +462,8 @@ class RulesRepositoryImplTest {
          cancelAndIgnoreRemainingEvents()
       }
    }
+
+   private fun sortOrders() = queries.selectAll().executeAsList().map { it.sortOrder }
 }
 
 internal fun createTestRuleQueries(

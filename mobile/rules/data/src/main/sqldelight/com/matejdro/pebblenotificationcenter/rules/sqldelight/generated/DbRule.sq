@@ -5,7 +5,7 @@ CREATE TABLE dbRule (
 );
 
 selectAll:
-    SELECT * FROM dbRule ORDER BY sortOrder ASC;
+    SELECT * FROM dbRule ORDER BY sortOrder ASC, id ASC;
 
 selectSingle:
     SELECT * FROM dbRule WHERE id = ? LIMIT 1;
@@ -19,33 +19,11 @@ insert:
 lastInsertRowId:
     SELECT last_insert_rowid();
 
-delete {
-    UPDATE dbRule
-    SET sortOrder = sortOrder - 1
-    WHERE sortOrder > (SELECT sortOrder FROM dbRule WHERE id = :id);
-
-    DELETE FROM dbRule WHERE id = :id;
-}
+delete:
+    DELETE FROM dbRule WHERE id = ?;
 
 update:
     UPDATE dbRule SET name = ? WHERE id = :id;
 
-reorderUpwards {
-    UPDATE dbRule
-    SET sortOrder = sortOrder - 1
-    WHERE (sortOrder BETWEEN :fromIndex AND :toIndex);
-
-    UPDATE dbRule
-    SET sortOrder = :toIndex
-    WHERE id = :id;
-}
-
-reorderDownwards {
-    UPDATE dbRule
-    SET sortOrder = sortOrder + 1
-    WHERE (sortOrder BETWEEN :toIndex AND :fromIndex);
-
-    UPDATE dbRule
-    SET sortOrder = :toIndex
-    WHERE id = :id;
-}
+setSortOrder:
+    UPDATE dbRule SET sortOrder = ? WHERE id = ?;

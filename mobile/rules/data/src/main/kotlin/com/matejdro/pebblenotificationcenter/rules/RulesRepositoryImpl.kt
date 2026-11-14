@@ -73,19 +73,26 @@ class RulesRepositoryImpl(
 
    override suspend fun delete(id: Int) = withDefault<Unit> {
       require(id > RULE_ID_DEFAULT_SETTINGS) { "Default rule cannot be deleted" }
-      queries.delete(id.toLong())
+      queries.transaction {
+         queries.delete(id.toLong())
+         renumber(queries.selectAll().executeAsList().map { it.id })
+      }
       getDataStore(id).updateData { emptyPreferences() }
    }
 
    override suspend fun reorder(id: Int, toIndex: Int) = withDefault<Unit> {
       require(id > RULE_ID_DEFAULT_SETTINGS && toIndex > 0) { "Default rule cannot be reordered" }
-      val rule = queries.selectSingle(id.toLong()).executeAsOne()
-
-      if (rule.sortOrder > toIndex) {
-         queries.reorderUpwards(fromIndex = rule.sortOrder, toIndex = toIndex.toLong(), id = id.toLong())
-      } else {
-         queries.reorderDownwards(toIndex = toIndex.toLong(), fromIndex = rule.sortOrder, id = id.toLong())
+      queries.transaction {
+         val ids = queries.selectAll().executeAsList().map { it.id }.toMutableList()
+         require(ids.remove(id.toLong())) { "Rule $id does not exist" }
+         ids.add(toIndex.coerceAtMost(ids.size), id.toLong())
+         renumber(ids)
       }
+   }
+
+   // Rewriting every position (rather than shifting a range) also repairs duplicates left by older versions.
+   private fun renumber(orderedIds: List<Long>) {
+      orderedIds.forEachIndexed { index, ruleId -> queries.setSortOrder(index.toLong(), ruleId) }
    }
 
    override fun getRulePreferences(id: Int): Flow<Preferences> {
