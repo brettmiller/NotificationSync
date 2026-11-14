@@ -11,6 +11,7 @@ import com.matejdro.pebble.bluetooth.common.di.WatchappConnectionGraph
 import com.matejdro.pebble.bluetooth.common.di.WatchappConnectionScope
 import com.matejdro.pebble.bluetooth.common.util.requireUint
 import com.matejdro.pebble.bluetooth.common.util.writeUShort
+import com.matejdro.pebblenotificationcenter.bluetooth.images.AppIconServer
 import com.matejdro.pebblenotificationcenter.bluetooth.images.NotificationImageServer
 import com.matejdro.pebblenotificationcenter.notification.ActionHandler
 import com.matejdro.pebblenotificationcenter.notification.NotificationRepository
@@ -54,6 +55,7 @@ class WatchappConnectionImpl(
    private val preferenceStore: DataStore<Preferences>,
    private val watchMetadata: WatchMetadata,
    private val notificationImageServer: NotificationImageServer,
+   private val appIconServer: AppIconServer,
 ) : WatchAppConnection {
 
    private var welcomeJob: Job? = null
@@ -122,7 +124,17 @@ class WatchappConnectionImpl(
 
          16u -> {
             // The watch brought a card with a photo on screen and wants its pixels at the size of the band.
+            appIconServer.cancel()
             notificationImageServer.onImageRequested(
+               bucketId = data.requireUint(1u).toInt(),
+               width = data.requireUint(2u).toInt(),
+               height = data.requireUint(3u).toInt(),
+            )
+            ReceiveResult.Ack
+         }
+
+         19u -> {
+            appIconServer.onIconRequested(
                bucketId = data.requireUint(1u).toInt(),
                width = data.requireUint(2u).toInt(),
                height = data.requireUint(3u).toInt(),

@@ -305,6 +305,12 @@ private fun DefaultSettingsContent(
                checked = globalPreferences[GlobalPreferenceKeys.watchDarkMode],
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchDarkMode, it) },
             )
+            SwitchRow(
+               title = "Real app icons",
+               description = "Show each app's own icon in the list and on the card, instead of a stock watch icon.",
+               checked = globalPreferences[GlobalPreferenceKeys.watchRealAppIcons],
+               onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchRealAppIcons, it) },
+            )
             NumberRow(
                title = "Auto-close",
                description = "Close a popped-up notification after this long, so the watch goes back to your watchface.",

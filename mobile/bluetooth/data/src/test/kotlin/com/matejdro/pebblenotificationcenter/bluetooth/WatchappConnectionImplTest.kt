@@ -4,6 +4,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.matejdro.bucketsync.BucketSyncWatchLoopImpl
 import com.matejdro.bucketsync.FakeBucketSyncRepository
 import com.matejdro.bucketsync.background.FakeBackgroundSyncNotifier
+import com.matejdro.pebblenotificationcenter.bluetooth.images.AppIconServer
+import com.matejdro.pebblenotificationcenter.bluetooth.images.FakeDrawableExtractor
 import com.matejdro.pebblenotificationcenter.bluetooth.images.NoNotificationImages
 import com.matejdro.pebblenotificationcenter.bluetooth.images.NotificationImageServer
 import com.matejdro.pebble.bluetooth.WatchMetadata
@@ -93,6 +95,14 @@ class WatchappConnectionImplTest {
          watchMetadata,
          notificationsRepository,
          NoNotificationImages,
+      ),
+      AppIconServer(
+         scope.backgroundScope,
+         packetQueue,
+         watchMetadata,
+         notificationsRepository,
+         globalPreferences,
+         FakeDrawableExtractor(),
       ),
    )
 

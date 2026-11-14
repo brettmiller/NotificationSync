@@ -52,14 +52,19 @@ private fun Bitmap.centerCrop(width: Int, height: Int): Bitmap {
 
 /**
  * Picks the 16 Pebble colours that best cover the image (median cut over the 64 colours the screen can show, weighted
- * by how many pixels land on each) and Floyd–Steinberg dithers the image to them.
+ * by how many pixels land on each) and Floyd–Steinberg dithers the image to them. Black and white watches get just
+ * those two. Transparent pixels (app icons) get a clear palette entry of their own.
  */
 internal object WatchImageEncoder {
    private const val MAX_COLORS = 16
    private const val CHANNEL_STEP = 85
+   private const val OPAQUE_ALPHA = 128
+   private val MONOCHROME = intArrayOf(0x00, 0x3F)
 
-   fun encode(argb: IntArray, width: Int, height: Int): WatchImage {
-      val palette = choosePalette(argb)
+   fun encode(argb: IntArray, width: Int, height: Int, colorWatch: Boolean = true): WatchImage {
+      val transparent = argb.any { Color.alpha(it) < OPAQUE_ALPHA }
+      val palette = if (colorWatch) choosePalette(argb, if (transparent) MAX_COLORS - 1 else MAX_COLORS) else MONOCHROME
+      val clearIndex = palette.size
       val paletteRed = IntArray(palette.size) { component(palette[it], 4) }
       val paletteGreen = IntArray(palette.size) { component(palette[it], 2) }
       val paletteBlue = IntArray(palette.size) { component(palette[it], 0) }
@@ -72,6 +77,10 @@ internal object WatchImageEncoder {
       for (y in 0 until height) {
          for (x in 0 until width) {
             val pixel = argb[y * width + x]
+            if (Color.alpha(pixel) < OPAQUE_ALPHA) {
+               setIndex(pixels, y * stride + x / 2, x, clearIndex)
+               continue
+            }
             // Errors are stored x16 so the 7/3/5/1 sixteenths stay exact.
             val e = (x + 1) * 3
             val red = (Color.red(pixel) + errors[e] / 16).coerceIn(0, 255)
@@ -79,12 +88,7 @@ internal object WatchImageEncoder {
             val blue = (Color.blue(pixel) + errors[e + 2] / 16).coerceIn(0, 255)
 
             val index = nearest(red, green, blue, paletteRed, paletteGreen, paletteBlue)
-            val byteIndex = y * stride + x / 2
-            pixels[byteIndex] = if (x % 2 == 0) {
-               (pixels[byteIndex].toInt() or (index shl 4)).toByte()
-            } else {
-               (pixels[byteIndex].toInt() or index).toByte()
-            }
+            setIndex(pixels, y * stride + x / 2, x, index)
 
             val errorRed = red - paletteRed[index]
             val errorGreen = green - paletteGreen[index]
@@ -100,8 +104,18 @@ internal object WatchImageEncoder {
          nextErrors.fill(0)
       }
 
-      val paletteBytes = ByteArray(palette.size) { (0xC0 or palette[it]).toByte() }
+      val opaqueBytes = ByteArray(palette.size) { (0xC0 or palette[it]).toByte() }
+      // GColorClear: fully transparent, drawn with GCompOpSet.
+      val paletteBytes = if (transparent) opaqueBytes + 0x00 else opaqueBytes
       return WatchImage(width, height, paletteBytes, pixels)
+   }
+
+   private fun setIndex(pixels: ByteArray, byteIndex: Int, x: Int, index: Int) {
+      pixels[byteIndex] = if (x % 2 == 0) {
+         (pixels[byteIndex].toInt() or (index shl 4)).toByte()
+      } else {
+         (pixels[byteIndex].toInt() or index).toByte()
+      }
    }
 
    private fun spread(errors: IntArray, slot: Int, red: Int, green: Int, blue: Int, weight: Int) {
@@ -149,18 +163,19 @@ internal object WatchImageEncoder {
       fun widestShift(): Int = listOf(4, 2, 0).maxBy { range(it) }
    }
 
-   private fun choosePalette(argb: IntArray): IntArray {
+   private fun choosePalette(argb: IntArray, maxColors: Int): IntArray {
       val counts = IntArray(64)
       for (pixel in argb) {
+         if (Color.alpha(pixel) < OPAQUE_ALPHA) continue
          counts[code(Color.red(pixel), Color.green(pixel), Color.blue(pixel))]++
       }
       val used = (0 until 64).filter { counts[it] > 0 }.toMutableList()
-      if (used.size <= MAX_COLORS) {
+      if (used.size <= maxColors) {
          return used.toIntArray()
       }
 
       val boxes = mutableListOf(Box(used, counts))
-      while (boxes.size < MAX_COLORS) {
+      while (boxes.size < maxColors) {
          val splittable = boxes.filter { it.codes.size > 1 }
          if (splittable.isEmpty()) break
          val box = splittable.maxBy { it.population * (it.range(it.widestShift()) + 1) }
