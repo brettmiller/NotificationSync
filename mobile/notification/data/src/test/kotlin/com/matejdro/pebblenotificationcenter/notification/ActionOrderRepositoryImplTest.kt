@@ -5,9 +5,13 @@ import androidx.datastore.preferences.core.emptyPreferences
 import app.cash.turbine.test
 import com.matejdro.pebblenotificationcenter.common.test.InMemoryDataStore
 import com.matejdro.pebblenotificationcenter.notification.model.Action
+import com.matejdro.pebblenotificationcenter.rules.FakeRulesRepository
 import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
+import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
+import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.set
+import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
@@ -19,6 +23,7 @@ import si.inova.kotlinova.core.test.fakes.FakeActivity
 class ActionOrderRepositoryImplTest {
    private val context = FakeActivity()
    private val preferenceStore = InMemoryDataStore(emptyPreferences())
+   private val rulesRepository = FakeRulesRepository()
    private lateinit var repo: ActionOrderRepositoryImpl
 
    @BeforeEach
@@ -33,7 +38,7 @@ class ActionOrderRepositoryImplTest {
       context.resources.putString(R.string.show_image, "Show image")
       context.resources.putString(R.string.silence_app, "Mute app")
 
-      repo = ActionOrderRepositoryImpl(context, preferenceStore)
+      repo = ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository)
    }
 
    @Test
@@ -80,7 +85,7 @@ class ActionOrderRepositoryImplTest {
       )
 
       repo.getList().first().map { it.id } shouldBe expected
-      ActionOrderRepositoryImpl(context, preferenceStore).getList().first().map { it.id } shouldBe expected
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first().map { it.id } shouldBe expected
    }
 
    @Test
@@ -88,7 +93,7 @@ class ActionOrderRepositoryImplTest {
       repo.sort(listOf(Action.TaskerTask("Dismiss", 0u)))
 
       val stored = preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder]
-      ActionOrderRepositoryImpl(context, preferenceStore).getList().first().map { it.id } shouldBe stored
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first().map { it.id } shouldBe stored
       stored.contains("tasker:Dismiss") shouldBe true
    }
 
@@ -115,7 +120,7 @@ class ActionOrderRepositoryImplTest {
    fun `Switch an action off and on again`() = runTest {
       repo.setEnabled("silence_app", false)
       repo.getList().first().first { it.id == "silence_app" }.enabled shouldBe false
-      ActionOrderRepositoryImpl(context, preferenceStore).getList().first()
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first()
          .first { it.id == "silence_app" }.enabled shouldBe false
 
       repo.setEnabled("silence_app", true)
@@ -253,7 +258,8 @@ class ActionOrderRepositoryImplTest {
       repo.getList().first().none { it.id.startsWith("app:") } shouldBe true
       preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
 
-      ActionOrderRepositoryImpl(context, preferenceStore).getList().first().none { it.id.startsWith("app:") } shouldBe true
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first()
+         .none { it.id.startsWith("app:") } shouldBe true
       preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
    }
 
@@ -269,19 +275,57 @@ class ActionOrderRepositoryImplTest {
    }
 
    @Test
-   fun `Tasker task migrated as an app entry keeps its position once seen`() = runTest {
+   fun `Without Tasker tasks, every stored app entry is deleted and built-ins keep their order`() = runTest {
       preferenceStore.edit { prefs ->
-         prefs[GlobalPreferenceKeys.actionOrder] = listOf("Lights", "Dismiss")
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("snooze", "app:Archive", "dismiss", "app:Lights", "other")
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("app:Archive", "app:Lights", "snooze")
       }
 
-      // Not seen yet: an unrelated move must not lose the task's old place
-      repo.moveOrder("snooze", 1)
+      val expected = listOf(
+         "snooze",
+         "dismiss",
+         "other",
+         "show_image",
+         "pause_app",
+         "silence_app",
+         "pause_conversation",
+      )
+      repo.getList().first().map { it.id } shouldBe expected
+      preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder] shouldBe expected
+      preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
+
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository).getList().first()
+      preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder] shouldBe expected
+   }
+
+   @Test
+   fun `Tasker task migrated as an app entry becomes a tasker entry in place`() = runTest {
+      val appRule = rulesRepository.insert("Some app")
+      rulesRepository.updateRulePreferences(appRule, RuleOption.taskerTaskActions setTo setOf("Lights"))
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("Lights", "Dismiss", "Archive")
+      }
+
+      repo.getList().first().map { it.id }.take(2) shouldBe listOf("tasker:Lights", "dismiss")
+      preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder].none { it.startsWith("app:") } shouldBe true
 
       repo.sort(listOf(Action.Dismiss("Dismiss", 0u), Action.TaskerTask("Lights", 1u))) shouldBe listOf(
          Action.TaskerTask("Lights", 1u),
          Action.Dismiss("Dismiss", 0u),
       )
+   }
 
-      repo.getList().first().map { it.id }.take(3) shouldBe listOf("tasker:Lights", "dismiss", "snooze")
+   @Test
+   fun `Migrated Tasker task from the default rule keeps being switched off and is not duplicated`() = runTest {
+      rulesRepository.updateRulePreferences(RULE_ID_DEFAULT_SETTINGS, RuleOption.taskerTaskActions setTo setOf("Lights"))
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("app:Lights", "dismiss", "tasker:Lights", "other")
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("app:Lights")
+      }
+
+      repo.getList().first().map { it.id }.take(3) shouldBe listOf("tasker:Lights", "dismiss", "other")
+      preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("tasker:Lights")
    }
 }

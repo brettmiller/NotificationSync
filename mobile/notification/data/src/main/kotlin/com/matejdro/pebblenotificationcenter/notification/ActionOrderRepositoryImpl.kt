@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.matejdro.pebblenotificationcenter.notification.model.Action
 import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
+import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
+import com.matejdro.pebblenotificationcenter.rules.RuleOption
+import com.matejdro.pebblenotificationcenter.rules.RulesRepository
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import dev.zacsweers.metro.AppScope
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.onStart
 class ActionOrderRepositoryImpl(
    private val context: Context,
    private val preferenceStore: DataStore<Preferences>,
+   private val rulesRepository: RulesRepository,
 ) : ActionOrderRepository {
    // Insertion order is the default order
    private val builtInTitles = linkedMapOf(
@@ -41,7 +45,7 @@ class ActionOrderRepositoryImpl(
          .onStart { migrateAndAddDefaults() }
          .map { prefs ->
             val disabled = prefs[GlobalPreferenceKeys.disabledActions]
-            prefs[GlobalPreferenceKeys.actionOrder].filterNot { it.startsWith(APP_PREFIX) }.map { id ->
+            prefs[GlobalPreferenceKeys.actionOrder].map { id ->
                val canDisable = canDisable(id)
                ActionOrderEntry(
                   id = id,
@@ -57,19 +61,36 @@ class ActionOrderRepositoryImpl(
    private suspend fun migrateAndAddDefaults() {
       if (checkedForMigration) return
 
+      val needsAppCleanup = preferenceStore.data.first()[GlobalPreferenceKeys.actionOrderVersion] < ACTION_ORDER_VERSION_NO_APP
+      val taskNames = if (needsAppCleanup) configuredTaskerTasks() else emptySet()
+
       preferenceStore.edit { prefs ->
          var list = prefs[GlobalPreferenceKeys.actionOrder]
-         if (prefs[GlobalPreferenceKeys.actionOrderVersion] < ACTION_ORDER_VERSION_IDS) {
+         val version = prefs[GlobalPreferenceKeys.actionOrderVersion]
+         if (version < ACTION_ORDER_VERSION_IDS) {
             val titleToId = OLD_ENGLISH_TITLES + currentTitles()
             list = list.map { titleToId[it] ?: "$APP_PREFIX$it" }.distinct()
-            prefs[GlobalPreferenceKeys.actionOrderVersion] = ACTION_ORDER_VERSION_IDS
+         }
+         if (version < ACTION_ORDER_VERSION_NO_APP) {
+            // The title migration couldn't tell Tasker tasks from app actions; only configured tasks are kept
+            fun resolve(id: String): String? {
+               if (!id.startsWith(APP_PREFIX)) return id
+               val name = id.removePrefix(APP_PREFIX)
+               return if (name in taskNames) "$TASKER_PREFIX$name" else null
+            }
+            list = list.mapNotNull(::resolve).distinct()
+            prefs[GlobalPreferenceKeys.disabledActions] =
+               prefs[GlobalPreferenceKeys.disabledActions].mapNotNull(::resolve).toSet()
+            prefs[GlobalPreferenceKeys.actionOrderVersion] = ACTION_ORDER_VERSION_NO_APP
          }
          prefs[GlobalPreferenceKeys.actionOrder] = list + (builtInTitles.keys - list.toSet())
-         // App actions can no longer be switched off
-         prefs[GlobalPreferenceKeys.disabledActions] =
-            prefs[GlobalPreferenceKeys.disabledActions].filterNot { it.startsWith(APP_PREFIX) }.toSet()
       }
       checkedForMigration = true
+   }
+
+   private suspend fun configuredTaskerTasks(): Set<String> {
+      val ruleIds = rulesRepository.getAll().first().data.orEmpty().map { it.id } + RULE_ID_DEFAULT_SETTINGS
+      return ruleIds.distinct().flatMap { rulesRepository.getRulePreferences(it).first()[RuleOption.taskerTaskActions] }.toSet()
    }
 
    private fun currentTitles(): Map<String, String> {
@@ -83,11 +104,10 @@ class ActionOrderRepositoryImpl(
    override suspend fun moveOrder(id: String, toIndex: Int) {
       migrateAndAddDefaults()
       preferenceStore.edit { prefs ->
-         val order = prefs[GlobalPreferenceKeys.actionOrder] - id
-         // toIndex counts listed rows only; hidden app: placeholders sit between them
-         val target = order.filterNot { it.startsWith(APP_PREFIX) }.getOrNull(toIndex)
-         val insertAt = if (target == null) order.size else order.indexOf(target)
-         prefs[GlobalPreferenceKeys.actionOrder] = order.toMutableList().apply { add(insertAt, id) }
+         prefs[GlobalPreferenceKeys.actionOrder] = prefs[GlobalPreferenceKeys.actionOrder].toMutableList().apply {
+            remove(id)
+            add(toIndex, id)
+         }
       }
    }
 
@@ -105,15 +125,7 @@ class ActionOrderRepositoryImpl(
       var prefs = preferenceStore.data.first()
       if (ids.any { it !in prefs[GlobalPreferenceKeys.actionOrder] }) {
          prefs = preferenceStore.edit { mutablePrefs ->
-            // The title migration can't tell Tasker tasks from app actions, so a task first comes back as app:<name>
-            val existing = mutablePrefs[GlobalPreferenceKeys.actionOrder].map { id ->
-               val asTask = TASKER_PREFIX + id.removePrefix(APP_PREFIX)
-               if (id.startsWith(APP_PREFIX) && asTask in ids && asTask !in mutablePrefs[GlobalPreferenceKeys.actionOrder]) {
-                  asTask
-               } else {
-                  id
-               }
-            }
+            val existing = mutablePrefs[GlobalPreferenceKeys.actionOrder]
             mutablePrefs[GlobalPreferenceKeys.actionOrder] = existing.toMutableList().apply {
                addAll(existing.indexOf(ID_OTHER) + 1, ids.distinct() - existing.toSet())
             }
@@ -151,12 +163,11 @@ private const val ID_SILENCE_APP = "silence_app"
 private const val ID_PAUSE_CONVERSATION = "pause_conversation"
 private const val TASKER_PREFIX = "tasker:"
 
-// The title migration couldn't tell Tasker tasks from app actions. These entries are never listed or sorted on;
-// they only keep a task's old position until the task is seen and claims it.
-// shortcut: entries that were app actions stay forever, harmless; drop them if Tasker tasks become enumerable here.
+// Only an intermediate step of the migrations; nothing is stored with it afterwards
 private const val APP_PREFIX = "app:"
 
 private const val ACTION_ORDER_VERSION_IDS = 1
+private const val ACTION_ORDER_VERSION_NO_APP = 2
 
 // Titles stored before the switch to ids; the strings have since been renamed, so the current ones don't match.
 private val OLD_ENGLISH_TITLES = mapOf(
