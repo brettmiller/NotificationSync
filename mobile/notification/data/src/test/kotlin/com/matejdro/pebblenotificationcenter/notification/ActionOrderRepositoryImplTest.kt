@@ -39,10 +39,10 @@ class ActionOrderRepositoryImplTest {
    @BeforeEach
    fun setUp() {
       context.resources.putString(R.string.dismiss, "Dismiss")
-      context.resources.putString(R.string.pause_app, "Mute for now")
+      context.resources.putString(R.string.pause_app, "Mute app for now")
       context.resources.putString(R.string.unpause_app, "Unmute app")
-      context.resources.putString(R.string.pause_conversation, "Mute chat for now")
-      context.resources.putString(R.string.unpause_conversation, "Unmute chat")
+      context.resources.putString(R.string.pause_conversation, "Mute updates/thread")
+      context.resources.putString(R.string.unpause_conversation, "Unmute thread")
       context.resources.putString(R.string.other_actions, "Apps' own actions (Reply, Archive…) go here")
       context.resources.putString(R.string.snooze, "Snooze")
       context.resources.putString(R.string.show_image, "Show image")
@@ -61,9 +61,9 @@ class ActionOrderRepositoryImplTest {
             ActionOrderEntry("show_image", "Show image", enabled = true, canDisable = true),
             ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
             ActionOrderEntry("snooze", "Snooze", enabled = true, canDisable = true),
-            ActionOrderEntry("pause_app", "Mute for now", enabled = true, canDisable = true),
+            ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
             ActionOrderEntry("silence_app", "Mute app", enabled = true, canDisable = true),
-            ActionOrderEntry("pause_conversation", "Mute chat for now", enabled = true, canDisable = true),
+            ActionOrderEntry("pause_conversation", "Mute updates/thread", enabled = true, canDisable = true),
          )
       }
    }
@@ -140,7 +140,7 @@ class ActionOrderRepositoryImplTest {
    @Test
    fun `Sort provided list according to the default order`() = runTest {
       val inputList = listOf(
-         Action.PauseApp("Mute for now", 0u),
+         Action.PauseApp("Mute app for now", 0u),
          Action.Dismiss("Dismiss", 1u),
          Action.Snooze("Snooze", 2u),
       )
@@ -148,7 +148,7 @@ class ActionOrderRepositoryImplTest {
       repo.sort(inputList) shouldBe listOf(
          Action.Dismiss("Dismiss", 1u),
          Action.Snooze("Snooze", 2u),
-         Action.PauseApp("Mute for now", 0u),
+         Action.PauseApp("Mute app for now", 0u),
       )
    }
 
@@ -158,14 +158,14 @@ class ActionOrderRepositoryImplTest {
       repo.moveOrder("dismiss", 5)
 
       val inputList = listOf(
-         Action.PauseApp("Mute for now", 0u),
+         Action.PauseApp("Mute app for now", 0u),
          Action.Dismiss("Dismiss", 1u),
          Action.Snooze("Snooze", 2u),
       )
 
       repo.sort(inputList) shouldBe listOf(
          Action.Snooze("Snooze", 2u),
-         Action.PauseApp("Mute for now", 0u),
+         Action.PauseApp("Mute app for now", 0u),
          Action.Dismiss("Dismiss", 1u),
       )
    }
@@ -187,7 +187,7 @@ class ActionOrderRepositoryImplTest {
          Action.SilenceApp("Mute app", 3u),
       )
 
-      repo.sort(listOf(Action.PauseApp("Mute for now", 2u))) shouldBe emptyList()
+      repo.sort(listOf(Action.PauseApp("Mute app for now", 2u))) shouldBe emptyList()
    }
 
    @Test

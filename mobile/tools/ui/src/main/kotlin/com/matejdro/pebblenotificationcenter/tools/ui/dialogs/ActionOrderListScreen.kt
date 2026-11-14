@@ -184,7 +184,7 @@ internal fun ActionOrderListScreenPreview() {
             listOf(
                ActionOrderEntry("dismiss", "Dismiss", enabled = true, canDisable = false),
                ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
-               ActionOrderEntry("pause_app", "Mute for now", enabled = true, canDisable = true),
+               ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
                ActionOrderEntry("silence_app", "Mute app", enabled = false, canDisable = true),
             ),
             { },
