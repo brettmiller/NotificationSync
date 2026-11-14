@@ -10,5 +10,7 @@ interface BucketSyncWatchLoop {
       currentlyActiveBuckets: List<UByte>,
       maxActiveBuckets: Int = 15,
       onBucketsChanged: suspend () -> Unit = {},
+      /** Called once the answer to the hello (the watch's whole list) has been delivered. */
+      onInitialSyncDone: suspend () -> Unit = {},
    )
 }
