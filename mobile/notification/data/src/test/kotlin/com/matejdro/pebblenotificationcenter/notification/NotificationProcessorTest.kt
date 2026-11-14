@@ -1880,6 +1880,27 @@ class NotificationProcessorTest {
    }
 
    @Test
+   fun `A compact resync of a richer notification dismissed from watch does not bring it back`() = runTest {
+      val richNotification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "Conversation",
+         "Alice: first message\nBob: second message",
+         Instant.ofEpochSecond(1_767_554_305),
+         nativeActions = listOf(NativeAction("Reply", createPendingIntent())),
+      )
+      val compactNotification = richNotification.copy(body = "Alice: first message", nativeActions = emptyList())
+      processor.onNotificationPosted(richNotification)
+      processor.dismissFromWatch(1)
+      watchSyncer.syncedNotifications.clear()
+
+      processor.onActiveNotificationsResynced(listOf(compactNotification))
+
+      watchSyncer.syncedNotifications.shouldBeEmpty()
+   }
+
+   @Test
    fun `A changed notification dismissed from watch comes back and is no longer dismissed`() = runTest {
       val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
       processor.onNotificationPosted(notification)

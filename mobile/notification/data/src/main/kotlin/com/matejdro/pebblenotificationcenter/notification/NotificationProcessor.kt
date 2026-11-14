@@ -74,6 +74,10 @@ class NotificationProcessor(
    // Notifications left off the watch (with the rules they were judged by), so reconciles can skip them cheaply.
    private val hiddenNotifications = ConcurrentHashMap<String, Pair<ParsedNotification, Preferences>>()
 
+   // Copies of notifications dismissed from the watch, so a compact re-post merges the same richer fields before it
+   // is compared. Only since the app started; the saved hashes alone carry dismissals across restarts.
+   private val dismissedFromWatchCopies = ConcurrentHashMap<String, ParsedNotification>()
+
    // Resyncs re-post every active notification (with suppressVibration). Those are not new notifications and
    // must not be written to history again, otherwise history fills with duplicates and the per-app counts on the
    // Notifications tab keep changing, which makes the app list jump around.
@@ -142,7 +146,9 @@ class NotificationProcessor(
       rules: RuleSnapshot? = null,
    ) {
       val previousNotification = notificationIdsByKeys[parsedNotification.key]?.let { notifications[it] }
-      val notification = parsedNotification.withRicherFieldsFrom(previousNotification?.systemData)
+      val notification = parsedNotification.withRicherFieldsFrom(
+         previousNotification?.systemData ?: dismissedFromWatchCopies[parsedNotification.key]
+      )
       val resolvedRules = if (rules != null) {
          ruleResolver.resolveRules(notification, rules)
       } else {
@@ -570,9 +576,9 @@ class NotificationProcessor(
       // The stored copy already has the regex replacements applied, like a re-post is compared after them.
       val entry = "${notification.contentHash()}:${notification.key}"
       globalPreferenceStore.edit { prefs ->
-         prefs[GlobalPreferenceKeys.dismissedFromWatch] =
-            prefs[GlobalPreferenceKeys.dismissedFromWatch].filterTo(HashSet()) { it.dismissedKey() != notification.key } + entry
+         prefs[GlobalPreferenceKeys.dismissedFromWatch] += entry
       }
+      dismissedFromWatchCopies[notification.key] = notification
       historyInserter.insertHistoryEntry(notification, affectedRules, HideReason.DISMISSED_FROM_WATCH, null)
       return true
    }
@@ -585,6 +591,7 @@ class NotificationProcessor(
    }
 
    private suspend fun forgetDismissedFromWatch(keep: (key: String) -> Boolean) {
+      dismissedFromWatchCopies.keys.removeIf { !keep(it) }
       if (globalPreferenceStore.data.first()[GlobalPreferenceKeys.dismissedFromWatch].all { keep(it.dismissedKey()) }) {
          return
       }

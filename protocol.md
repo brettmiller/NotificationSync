@@ -60,7 +60,7 @@ Sent from the phone after the packet 4
   * Notification (Bucket) ID to apply that to (uint8)
   * Number of actions (uint8)
   * For every action:
-    * Action ID (uint8) 
+    * Action ID (uint8). The top bit (`0x80`) is set when the action removes the notification from the watch (Dismiss, Dismiss from watch); it is not part of the ID the watch sends back. A watch that sees no flagged action falls back to treating action 0 as Dismiss.
     * Action text (cstring, up to 20 bytes + null terminator)
   * Number of bytes of the notification icon (uint16) - 0 means no icon
   * Icon data (bytes, encoded indexed png for color watches or grayscale png for black-and-white watches)
