@@ -1134,7 +1134,7 @@ static const TouchGestureHandlers list_touch_handlers = {
 static void on_touch(const TouchEvent* event, void* context)
 {
     (void)context;
-    if (detail_window_handle_touch(event))
+    if (window_notification_action_list_handle_touch(event) || detail_window_handle_touch(event))
     {
         return;
     }

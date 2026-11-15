@@ -1,4 +1,4 @@
-// Exercise the wrap-around rule shared by the notification list and the Basalt action menu.
+// Exercise the wrap-around rule and row scrolling shared by the notification list and the action menu.
 #include <assert.h>
 #include <stdio.h>
 #include "../src/ui/window_notification/wrap_navigation.c"
@@ -37,6 +37,15 @@ int main(void)
     // With no notification to land on, the plain end row is still used.
     assert(wrap_navigation_target(4, 5, false, never) == 0);
 
-    puts("Wrap regressions passed: list and action menu ends, headers skipped.");
+    // Action menu scrolling: rows have different heights (long titles wrap onto more lines).
+    assert(wrap_navigation_scroll_to_show(0, 28, 28, 140) == 0);     // already fully visible: stay put
+    assert(wrap_navigation_scroll_to_show(0, 120, 56, 140) == 36);   // cut off at the bottom: just enough down
+    assert(wrap_navigation_scroll_to_show(100, 56, 84, 140) == 56);  // cut off at the top: its top to the top
+    assert(wrap_navigation_scroll_to_show(100, 100, 40, 140) == 100); // exactly at the top edge
+    assert(wrap_navigation_scroll_to_show(60, 160, 40, 140) == 60);  // exactly at the bottom edge
+    assert(wrap_navigation_scroll_to_show(0, 50, 200, 140) == 50);   // taller than the screen: start at its top
+    assert(wrap_navigation_scroll_to_show(300, 0, 28, 140) == 0);    // wrapping from the last row to the first
+
+    puts("Wrap regressions passed: list and action menu ends, headers skipped, selected row kept in view.");
     return 0;
 }

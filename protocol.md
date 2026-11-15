@@ -61,7 +61,7 @@ Sent from the phone after the packet 4
   * Number of actions (uint8)
   * For every action:
     * Action ID (uint8) 
-    * Action text (cstring, up to 20 bytes + null terminator)
+    * Action text (cstring, up to 40 bytes + null terminator; Basalt and Diorite keep 30 and end a longer one in "...")
   * Number of bytes of the notification icon (uint16) - 0 means no icon
   * Icon data (bytes, encoded indexed png for color watches or grayscale png for black-and-white watches)
   * Text (cstring, up to the max size of the packet)
@@ -88,7 +88,7 @@ Sent from the phone after the packet 4
   * Menu ID (uint8)
   * Number of actions (uint8)
   * For every action:
-    * Action text (cstring, up to 20 bytes + null terminator)
+    * Action text (cstring, up to 40 bytes + null terminator; Basalt and Diorite keep 30 and end a longer one in "...")
     * Should send result with voice - 1 or 0 (uint8)
       * When `1`, upon selecting the item, watchapp will prompt the user for voice text entry and reply with it included in key `4` on packet 6.
 

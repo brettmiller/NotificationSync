@@ -455,7 +455,7 @@ class FakePhone:
         notification.unread = False
         header = bytearray([bucket_id, 1, len(notification.actions)])
         for i, action in enumerate(notification.actions):
-            header += bytes([i]) + action.encode()[:20] + b"\0"
+            header += bytes([i]) + action.encode()[:40] + b"\0"
         header += struct.pack(">H", 0)
         body = notification.body.encode()[:3500]
         chunk = self.detail_chunk_size or max(200, (self.watch_buffer or 2000) - 80 - len(header))

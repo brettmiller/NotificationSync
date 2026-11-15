@@ -96,5 +96,26 @@ int main(void)
     on_timer(NULL);
     read_callback(true);
     assert(mark_read_count==0);
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery.");
+
+    // Action titles: 40 bytes arrive whole; a longer one is cut at a character boundary and ends in "...".
+    reset_fixture();
+    uint8_t titled[64] = {2, 1, 7};
+    memset(titled + 3, 'a', 40);
+    titled[46] = 'x'; // body, after the title's terminator and the two icon length bytes
+    notification_details_fetcher_on_text_received(titled, 47);
+    assert(notification_store_details(2)->num_actions == 1);
+    assert(notification_store_details(2)->actions[0].id == 7);
+    assert(strlen(notification_store_details(2)->actions[0].text) == 40);
+
+    Action cut;
+    char too_long[MAX_NOTIFICATION_ACTION_TEXT + 8];
+    memset(too_long, 'b', sizeof(too_long));
+    // A two-byte character straddling the cut is dropped whole.
+    too_long[MAX_NOTIFICATION_ACTION_TEXT - 5] = (char)0xC3;
+    too_long[MAX_NOTIFICATION_ACTION_TEXT - 4] = (char)0xA9;
+    action_set_text(&cut, (const uint8_t*)too_long, sizeof(too_long));
+    assert(strlen(cut.text) == MAX_NOTIFICATION_ACTION_TEXT - 2);
+    assert(strcmp(cut.text + MAX_NOTIFICATION_ACTION_TEXT - 5, "...") == 0);
+    assert(cut.text[MAX_NOTIFICATION_ACTION_TEXT - 6] == 'b');
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, action titles.");
 }

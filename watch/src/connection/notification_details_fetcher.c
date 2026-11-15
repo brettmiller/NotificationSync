@@ -347,9 +347,7 @@ static size_t parse_actions_and_icon(const uint8_t* data, const size_t data_size
         }
         if (stored < MAX_NOTIFICATION_ACTIONS)
         {
-            const size_t copy = length < MAX_NOTIFICATION_ACTION_TEXT - 1 ? length : MAX_NOTIFICATION_ACTION_TEXT - 1;
-            memcpy(actions[stored].text, &data[position], copy);
-            actions[stored].text[copy] = '\0';
+            action_set_text(&actions[stored], &data[position], length);
             actions[stored].id = action_id;
             actions[stored].voice = false;
             stored++;
@@ -405,17 +403,19 @@ void notification_details_fetcher_on_text_received(const uint8_t* data, const si
         return;
     }
 
-    static Action actions[MAX_NOTIFICATION_ACTIONS];
-    uint8_t num_actions = 0;
+    // Shares the multi-packet scratch space to save memory, so like a new multi-packet message it abandons one
+    // that is still being assembled (the watch asks for that one again).
+    reset_staging();
     const uint8_t bucket_id = data[0];
-    const size_t body_position = parse_actions_and_icon(data, data_size, 1, actions, &num_actions);
+    const size_t body_position = parse_actions_and_icon(data, data_size, 1, staging_actions, &staging_num_actions);
     if (body_position == 0)
     {
         return;
     }
 
-    on_details_complete(bucket_id, (const char*)&data[body_position], data_size - body_position, actions,
-                        num_actions);
+    on_details_complete(bucket_id, (const char*)&data[body_position], data_size - body_position, staging_actions,
+                        staging_num_actions);
+    staging_num_actions = 0;
 }
 
 void notification_details_fetcher_on_text_received_v2(const uint8_t* data, const size_t data_size)

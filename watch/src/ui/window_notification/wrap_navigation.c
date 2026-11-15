@@ -45,3 +45,17 @@ int16_t wrap_navigation_target(const int16_t selected, const int16_t count, cons
     }
     return end;
 }
+
+int16_t wrap_navigation_scroll_to_show(const int16_t offset, const int16_t row_top, const int16_t row_height,
+                                       const int16_t viewport)
+{
+    if (row_top < offset || row_height >= viewport)
+    {
+        return row_top;
+    }
+    if (row_top + row_height > offset + viewport)
+    {
+        return row_top + row_height - viewport;
+    }
+    return offset;
+}

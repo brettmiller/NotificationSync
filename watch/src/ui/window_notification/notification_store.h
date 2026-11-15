@@ -8,7 +8,13 @@
 #define MAX_BODY_TEXT_SIZE PBL_PLATFORM_SWITCH(PBL_PLATFORM_TYPE_CURRENT, 1200, 1800, 3470, 1800, 3470, 3470, 3470)
 #endif
 #define MAX_NOTIFICATION_ACTIONS 20
-#define MAX_NOTIFICATION_ACTION_TEXT 21
+// The phone sends titles of up to 40 bytes. Basalt and Diorite keep 30: every byte here comes out of the small
+// heap that also holds the message bodies.
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)
+#define MAX_NOTIFICATION_ACTION_TEXT 41
+#else
+#define MAX_NOTIFICATION_ACTION_TEXT 31
+#endif
 
 #define STORE_MAX_ITEMS MAX_BUCKETS
 #define STORE_APP_NAME_SIZE 32
@@ -21,6 +27,23 @@ typedef struct
     char text[MAX_NOTIFICATION_ACTION_TEXT];
     bool voice;
 } Action;
+
+/** Stores a title; one that does not fit is cut at a character boundary and ends in "...". */
+static inline void action_set_text(Action* action, const uint8_t* text, const size_t length)
+{
+    size_t keep = length;
+    const bool cut = length > MAX_NOTIFICATION_ACTION_TEXT - 1;
+    if (cut)
+    {
+        keep = MAX_NOTIFICATION_ACTION_TEXT - 4;
+        while (keep > 0 && (text[keep] & 0xC0) == 0x80)
+        {
+            keep--;
+        }
+    }
+    memcpy(action->text, text, keep);
+    strcpy(&action->text[keep], cut ? "..." : "");
+}
 
 typedef struct
 {
