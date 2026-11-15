@@ -1042,6 +1042,9 @@ static void select_handler(ClickRecognizerRef recognizer, void* context)
     detail_window_open_actions();
 }
 
+// A single Back waits this long to see if a second press follows.
+#define BACK_DOUBLE_CLICK_MS 150
+
 static void back_handler(ClickRecognizerRef recognizer, void* context)
 {
     (void)recognizer;
@@ -1060,6 +1063,14 @@ static void back_handler(ClickRecognizerRef recognizer, void* context)
     }
 }
 
+static void back_double_click_handler(ClickRecognizerRef recognizer, void* context)
+{
+    (void)recognizer;
+    (void)context;
+    // PebbleOS keeps long-press Back for itself, so two quick presses are the way straight out to the watchface.
+    window_stack_pop_all(true);
+}
+
 static void click_config_provider(void* context)
 {
     window_raw_click_subscribe(BUTTON_ID_UP, raw_scroll_handler, raw_scroll_up_handler, context);
@@ -1070,6 +1081,7 @@ static void click_config_provider(void* context)
 
     window_single_click_subscribe(BUTTON_ID_SELECT, select_handler);
     window_single_click_subscribe(BUTTON_ID_BACK, back_handler);
+    window_multi_click_subscribe(BUTTON_ID_BACK, 2, 2, BACK_DOUBLE_CLICK_MS, true, back_double_click_handler);
 }
 
 // ------------------------------------------------------------------------------------------------ touch
