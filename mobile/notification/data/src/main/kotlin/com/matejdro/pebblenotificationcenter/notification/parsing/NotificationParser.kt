@@ -113,7 +113,8 @@ class NotificationParser(
          isSuspended = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && ranking?.isSuspended == true,
          nativeActions = notification.parseActions(),
          channel = channelId,
-         isOngoing = sbn.isOngoing,
+         // Newer Android lets foreground-service notifications drop FLAG_ONGOING_EVENT; they're still ongoing
+         isOngoing = sbn.isOngoing || (notification.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0,
          groupSummary = NotificationCompat.isGroupSummary(notification),
          localOnly = NotificationCompat.getLocalOnly(notification),
          media = notification.extras.containsKey(NotificationCompat.EXTRA_MEDIA_SESSION),
