@@ -333,7 +333,7 @@ private fun DefaultSettingsContent(
             SwitchRow(
                title = "Wrap around",
                description = "Down on the last notification goes back to the first, and up on the first goes to the " +
-                  "last. On Pebble Time and Time Steel the action menu wraps too.",
+                  "last. The action menu wraps too.",
                checked = globalPreferences[GlobalPreferenceKeys.watchWrapNavigation],
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchWrapNavigation, it) },
             )
