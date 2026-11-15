@@ -12,7 +12,7 @@ Notification Sync 2.0 is the first release of this fork's PebbleOS-style notific
 - Keeps the live Android notification shade as the source of truth, including dismiss sync, replies, voice replies, snooze, mute, silence, open on phone, and image viewing actions where supported.
 - Adds Android companion settings for interruption behavior, notification sorting/filtering, app and notification-channel control, unsupported emoji naming, and watchface-aware launch behavior.
 - Uses platform-specific watch payload behavior so Emery-class watches can receive fuller detail/action payloads without forcing Basalt through the same memory budget.
-- Preserves Basalt/Diorite support with a lighter inline action overlay and smaller detail cache.
+- Preserves Basalt/Diorite support with a smaller detail cache and shorter action titles; every watch uses the same app-drawn action menu.
 - Tightens detail loading so Emery notification details wait for complete body/action data instead of showing truncated preview text.
 
 ## Credits

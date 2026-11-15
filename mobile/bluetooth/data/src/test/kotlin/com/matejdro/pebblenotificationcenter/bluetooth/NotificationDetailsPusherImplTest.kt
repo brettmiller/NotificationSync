@@ -328,8 +328,8 @@ class NotificationDetailsPusherImplTest {
                   1, // 1 action
                   0, // Action ID
                ) +
-                  // 17 'a' characters, followed by the ...
-                  ByteArray(17) { 'a'.code.toByte() } +
+                  // 37 'a' characters, followed by the ...
+                  ByteArray(37) { 'a'.code.toByte() } +
 
                   byteArrayOf(
                      // ...
