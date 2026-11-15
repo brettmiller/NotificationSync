@@ -496,7 +496,7 @@ class NotificationProcessor(
       }
 
       val appActions = parsedNotification.nativeActions.mapIndexed { index, action ->
-         val text = appActionTitle(action.text, ncActions)
+         val text = appActionTitle(action.text, parsedNotification.title, ncActions)
 
          val id = (ncActions.size + index).toUByte()
 
@@ -670,15 +670,21 @@ class NotificationProcessor(
       val ncActions = renamed.filter { it !is Action.Native && it !is Action.Reply }
       return renamed.map { action ->
          when (action) {
-            is Action.Native -> action.copy(title = appActionTitle(action.title, ncActions))
-            is Action.Reply -> action.copy(title = appActionTitle(action.title, ncActions))
+            is Action.Native -> action.copy(title = appActionTitle(action.title, appName, ncActions))
+            is Action.Reply -> action.copy(title = appActionTitle(action.title, appName, ncActions))
             else -> action
          }
       }
    }
 
-   private fun appActionTitle(title: String, ncActions: List<Action>): String =
-      if (ncActions.any { it.title == title }) context.getString(R.string.app_suffix, title) else title
+   private fun appActionTitle(title: String, appName: String, ncActions: List<Action>): String {
+      if (ncActions.none { it.title == title }) return title
+      return if (appName.isBlank()) {
+         context.getString(R.string.app_suffix, title)
+      } else {
+         context.getString(R.string.app_suffix_named, title, appName)
+      }
+   }
 
    private fun pauseAppTitle(appName: String, paused: Boolean): String = if (paused) {
       titleNamingApp(appName, R.string.unpause_app_named, R.string.unpause_app)

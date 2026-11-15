@@ -86,6 +86,7 @@ class NotificationProcessorTest {
       context.resources.putString(R.string.pause_conversation, "Mute updates/thread")
       context.resources.putString(R.string.unpause_conversation, "Unmute updates/thread")
       context.resources.putString(R.string.app_suffix) { "${it.elementAt(0)} (App)" }
+      context.resources.putString(R.string.app_suffix_named) { "${it.elementAt(0)} (${it.elementAt(1)})" }
       context.resources.putString(R.string.snooze, "Snooze")
       context.resources.putString(R.string.show_image, "Show image")
       context.resources.putString(R.string.silence_app, "Always mute app")
@@ -1573,7 +1574,7 @@ class NotificationProcessorTest {
          .shouldContainAll(
             Action.Dismiss("Dismiss", 0u),
             Action.Native("Action 1", intent1, 0u),
-            Action.Native("Dismiss (App)", intent2, 0u),
+            Action.Native("Dismiss (Title)", intent2, 0u),
          )
          .shouldNotContain(
             Action.Native("Dismiss", intent2, 0u)
@@ -1615,7 +1616,7 @@ class NotificationProcessorTest {
       processor.onNotificationPosted(notification)
 
       processor.getNotification(1)?.actions.orEmpty()
-         .shouldContain(Action.Native("Always mute Title (App)", "intent", 5u))
+         .shouldContain(Action.Native("Always mute Title (Title)", "intent", 5u))
    }
 
    @Test
@@ -1637,7 +1638,7 @@ class NotificationProcessorTest {
 
       processor.getNotification(1)?.actions.orEmpty().shouldContainAll(
          Action.PauseApp("Unmute Title", 2u),
-         Action.Native("Unmute Title (App)", "intent", 5u),
+         Action.Native("Unmute Title (Title)", "intent", 5u),
       )
    }
 
