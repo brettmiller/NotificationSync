@@ -179,7 +179,7 @@ private const val APP_PREFIX = "app:"
 private const val ACTION_ORDER_VERSION_IDS = 1
 private const val ACTION_ORDER_VERSION_NO_APP = 2
 
-// Titles stored before the switch to ids; the strings have since been renamed, so the current ones don't match.
+// Every English title an action had while titles were stored; the strings have been renamed since.
 private val OLD_ENGLISH_TITLES = mapOf(
    "Dismiss" to ID_DISMISS,
    "Show image" to ID_SHOW_IMAGE,
@@ -187,7 +187,15 @@ private val OLD_ENGLISH_TITLES = mapOf(
    "Snooze" to ID_SNOOZE,
    "Pause app" to ID_PAUSE_APP,
    "Unpause app" to ID_PAUSE_APP,
+   "Mute for now" to ID_PAUSE_APP,
+   "Mute app for now" to ID_PAUSE_APP,
+   "Unmute app" to ID_PAUSE_APP,
    "Silence app" to ID_SILENCE_APP,
+   "Mute app" to ID_SILENCE_APP,
    "Pause convo" to ID_PAUSE_CONVERSATION,
    "Unpause convo" to ID_PAUSE_CONVERSATION,
+   "Mute chat for now" to ID_PAUSE_CONVERSATION,
+   "Unmute chat" to ID_PAUSE_CONVERSATION,
+   "Mute updates/thread" to ID_PAUSE_CONVERSATION,
+   "Unmute thread" to ID_PAUSE_CONVERSATION,
 )

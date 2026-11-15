@@ -4,6 +4,7 @@ package com.matejdro.pebblenotificationcenter.notification
 
 import android.content.Context
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.matejdro.pebblenotificationcenter.bluetooth.WatchSyncer
@@ -189,9 +190,10 @@ class NotificationProcessor(
       }
       val pauseStatus = pauseController.computePauseStatus(notification)
 
-      val actions = processActions(notification, pauseStatus, settings)
-
       val regexReplacedParsedNotification = notification.withRegexesReplaced(settings)
+
+      // The stored copy: its title is the app name the watch shows, which the mute titles repeat
+      val actions = processActions(regexReplacedParsedNotification, pauseStatus, settings)
 
       val (muteReason, vibrationPattern) = getVibrationPattern(
          previousNotification,
@@ -477,27 +479,18 @@ class NotificationProcessor(
             }
 
             add(
-               Action.PauseApp(
-                  title = if (pauseStatus.app) {
-                     context.getString(R.string.unpause_app)
-                  } else {
-                     context.getString(R.string.pause_app)
-                  },
-                  id = size.toUByte()
-               )
+               Action.PauseApp(title = pauseAppTitle(parsedNotification.title, pauseStatus.app), id = size.toUByte())
             )
             add(
-               Action.PauseConversation(
-                  title = if (pauseStatus.conversation) {
-                     context.getString(R.string.unpause_conversation)
-                  } else {
-                     context.getString(R.string.pause_conversation)
-                  },
-                  id = size.toUByte()
-               )
+               Action.PauseConversation(title = pauseConversationTitle(pauseStatus.conversation), id = size.toUByte())
             )
             if (settings[RuleOption.masterSwitch] != MasterSwitch.MUTE) {
-               add(Action.SilenceApp(title = context.getString(R.string.silence_app), id = size.toUByte()))
+               add(
+                  Action.SilenceApp(
+                     title = appTitle(parsedNotification.title, R.string.silence_app_named, R.string.silence_app),
+                     id = size.toUByte()
+                  )
+               )
             }
          }
       }
@@ -541,7 +534,7 @@ class NotificationProcessor(
             if (newPaused != oldNotification.paused) {
                oldNotification.copy(
                   paused = newPaused,
-                  actions = oldNotification.actions.renamePauseActions(newPaused)
+                  actions = oldNotification.actions.renamePauseActions(oldNotification.systemData.title, newPaused)
                )
             } else {
                oldNotification
@@ -668,33 +661,26 @@ class NotificationProcessor(
       watchSyncer.prepareNotificationReadStatus(notification, preferences)
    }
 
-   private fun List<Action>.renamePauseActions(newPausedStatus: PauseStatus): List<Action> = map { action ->
-      when (action) {
-         is Action.PauseApp -> {
-            action.copy(
-               title = if (newPausedStatus.app) {
-                  context.getString(R.string.unpause_app)
-               } else {
-                  context.getString(R.string.pause_app)
-               },
-            )
-         }
-
-         is Action.PauseConversation -> {
-            action.copy(
-               title = if (newPausedStatus.conversation) {
-                  context.getString(R.string.unpause_conversation)
-               } else {
-                  context.getString(R.string.pause_conversation)
-               },
-            )
-         }
-
-         else -> {
-            action
+   private fun List<Action>.renamePauseActions(appName: String, newPausedStatus: PauseStatus): List<Action> =
+      map { action ->
+         when (action) {
+            is Action.PauseApp -> action.copy(title = pauseAppTitle(appName, newPausedStatus.app))
+            is Action.PauseConversation -> action.copy(title = pauseConversationTitle(newPausedStatus.conversation))
+            else -> action
          }
       }
+
+   private fun pauseAppTitle(appName: String, paused: Boolean): String = if (paused) {
+      appTitle(appName, R.string.unpause_app_named, R.string.unpause_app)
+   } else {
+      appTitle(appName, R.string.pause_app_named, R.string.pause_app)
    }
+
+   private fun pauseConversationTitle(paused: Boolean): String =
+      context.getString(if (paused) R.string.unpause_conversation else R.string.pause_conversation)
+
+   private fun appTitle(appName: String, @StringRes named: Int, @StringRes generic: Int): String =
+      if (appName.isBlank()) context.getString(generic) else context.getString(named, appName)
 }
 
 private const val DIAGNOSTIC_COARSE_NOTIFICATION_ACTIONS_ONLY = false

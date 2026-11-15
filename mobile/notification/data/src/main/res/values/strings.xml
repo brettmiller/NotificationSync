@@ -3,10 +3,13 @@
     <string name="dismiss">Dismiss</string>
     <string name="voice">- Voice -</string>
     <string name="pause_app">Mute app for now</string>
-    <string name="silence_app">Mute app</string>
+    <string name="pause_app_named">Mute %1$s for now</string>
+    <string name="silence_app">Always mute app</string>
+    <string name="silence_app_named">Always mute %1$s</string>
     <string name="unpause_app">Unmute app</string>
+    <string name="unpause_app_named">Unmute %1$s</string>
     <string name="pause_conversation">Mute updates/thread</string>
-    <string name="unpause_conversation">Unmute thread</string>
+    <string name="unpause_conversation">Unmute updates/thread</string>
     <string name="other_actions">Apps\' own actions (Reply, Archive…) go here</string>
     <string name="app_suffix">%1$s (App)</string>
     <string name="snooze">Snooze</string>

@@ -79,14 +79,17 @@ class NotificationProcessorTest {
    @BeforeEach
    fun setUp() {
       context.resources.putString(R.string.dismiss, "Dismiss")
-      context.resources.putString(R.string.pause_app, "Pause app")
-      context.resources.putString(R.string.unpause_app, "Unpause app")
-      context.resources.putString(R.string.pause_conversation, "Pause conversation")
-      context.resources.putString(R.string.unpause_conversation, "Unpause conversation")
+      context.resources.putString(R.string.pause_app, "Mute app for now")
+      context.resources.putString(R.string.pause_app_named) { "Mute ${it.elementAt(0)} for now" }
+      context.resources.putString(R.string.unpause_app, "Unmute app")
+      context.resources.putString(R.string.unpause_app_named) { "Unmute ${it.elementAt(0)}" }
+      context.resources.putString(R.string.pause_conversation, "Mute updates/thread")
+      context.resources.putString(R.string.unpause_conversation, "Unmute updates/thread")
       context.resources.putString(R.string.app_suffix) { "${it.elementAt(0)} (App)" }
       context.resources.putString(R.string.snooze, "Snooze")
       context.resources.putString(R.string.show_image, "Show image")
-      context.resources.putString(R.string.silence_app, "Silence app")
+      context.resources.putString(R.string.silence_app, "Always mute app")
+      context.resources.putString(R.string.silence_app_named) { "Always mute ${it.elementAt(0)}" }
 
       runBlocking {
          rulesRepository.insert("Default Rule")
@@ -366,9 +369,9 @@ class NotificationProcessorTest {
       processor.getNotification(1)?.actions shouldBe listOf(
          Action.Dismiss("Dismiss", 0u),
          Action.Snooze("Snooze", 1u),
-         Action.PauseApp("Pause app", 2u),
-         Action.PauseConversation("Pause conversation", 3u),
-         Action.SilenceApp("Silence app", 4u),
+         Action.PauseApp("Mute Title for now", 2u),
+         Action.PauseConversation("Mute updates/thread", 3u),
+         Action.SilenceApp("Always mute Title", 4u),
       )
    }
 
@@ -1237,8 +1240,8 @@ class NotificationProcessorTest {
 
          actions
             .zeroIds()
-            .shouldContain(Action.PauseApp("Unpause app", 0u))
-            .shouldNotContain(Action.PauseApp("Pause app", 0u))
+            .shouldContain(Action.PauseApp("Unmute Title", 0u))
+            .shouldNotContain(Action.PauseApp("Mute Title for now", 0u))
       }
    }
 
@@ -1292,22 +1295,22 @@ class NotificationProcessorTest {
          .shouldNotBeNull()
          .actions
          .zeroIds()
-         .shouldContain(Action.PauseApp("Unpause app", 0u))
-         .shouldNotContain(Action.PauseApp("Pause app", 0u))
+         .shouldContain(Action.PauseApp("Unmute Title", 0u))
+         .shouldNotContain(Action.PauseApp("Mute Title for now", 0u))
 
       processor.getNotification(2)
          .shouldNotBeNull()
          .actions
          .zeroIds()
-         .shouldContain(Action.PauseApp("Unpause app", 0u))
-         .shouldNotContain(Action.PauseApp("Pause app", 0u))
+         .shouldContain(Action.PauseApp("Unmute Title", 0u))
+         .shouldNotContain(Action.PauseApp("Mute Title for now", 0u))
 
       processor.getNotification(3)
          .shouldNotBeNull()
          .actions
          .zeroIds()
-         .shouldContain(Action.PauseApp("Pause app", 0u))
-         .shouldNotContain(Action.PauseApp("Unpause app", 0u))
+         .shouldContain(Action.PauseApp("Mute Title for now", 0u))
+         .shouldNotContain(Action.PauseApp("Unmute Title", 0u))
    }
 
    @Test
@@ -1423,8 +1426,8 @@ class NotificationProcessorTest {
 
          actions
             .zeroIds()
-            .shouldContain(Action.PauseConversation("Unpause conversation", 0u))
-            .shouldNotContain(Action.PauseConversation("Pause conversation", 0u))
+            .shouldContain(Action.PauseConversation("Unmute updates/thread", 0u))
+            .shouldNotContain(Action.PauseConversation("Mute updates/thread", 0u))
       }
    }
 
@@ -1478,22 +1481,22 @@ class NotificationProcessorTest {
          .shouldNotBeNull()
          .actions
          .zeroIds()
-         .shouldContain(Action.PauseConversation("Unpause conversation", 0u))
-         .shouldNotContain(Action.PauseConversation("Pause conversation", 0u))
+         .shouldContain(Action.PauseConversation("Unmute updates/thread", 0u))
+         .shouldNotContain(Action.PauseConversation("Mute updates/thread", 0u))
 
       processor.getNotification(2)
          .shouldNotBeNull()
          .actions
          .zeroIds()
-         .shouldContain(Action.PauseConversation("Unpause conversation", 0u))
-         .shouldNotContain(Action.PauseConversation("Pause conversation", 0u))
+         .shouldContain(Action.PauseConversation("Unmute updates/thread", 0u))
+         .shouldNotContain(Action.PauseConversation("Mute updates/thread", 0u))
 
       processor.getNotification(3)
          .shouldNotBeNull()
          .actions
          .zeroIds()
-         .shouldContain(Action.PauseConversation("Pause conversation", 0u))
-         .shouldNotContain(Action.PauseConversation("Unpause conversation", 0u))
+         .shouldContain(Action.PauseConversation("Mute updates/thread", 0u))
+         .shouldNotContain(Action.PauseConversation("Unmute updates/thread", 0u))
    }
 
    @Test
@@ -1578,6 +1581,44 @@ class NotificationProcessorTest {
    }
 
    @Test
+   fun `Mute actions fall back to generic titles when the app name is blank`() = runTest {
+      val notification = ParsedNotification("key", "com.app", " ", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+
+      processor.onNotificationPosted(notification)
+
+      processor.getNotification(1)?.actions shouldBe listOf(
+         Action.Dismiss("Dismiss", 0u),
+         Action.Snooze("Snooze", 1u),
+         Action.PauseApp("Mute app for now", 2u),
+         Action.PauseConversation("Mute updates/thread", 3u),
+         Action.SilenceApp("Always mute app", 4u),
+      )
+
+      pauseController.pauseStatuses[notification] = PauseStatus(app = true)
+      processor.notifyPackagePauseStatusChanged("com.app")
+
+      processor.getNotification(1)?.actions.orEmpty().shouldContain(Action.PauseApp("Unmute app", 2u))
+   }
+
+   @Test
+   fun `It should add App prefix to a native action that clashes with a mute title naming the app`() = runTest {
+      val notification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "sTitle",
+         "Body",
+         Instant.ofEpochSecond(1_767_554_305),
+         nativeActions = listOf(NativeAction("Always mute Title", "intent")),
+      )
+
+      processor.onNotificationPosted(notification)
+
+      processor.getNotification(1)?.actions.orEmpty()
+         .shouldContain(Action.Native("Always mute Title (App)", "intent", 5u))
+   }
+
+   @Test
    fun `Returned actions should have all unique ids`() = runTest {
       val intent1 = createPendingIntent()
       val intent2 = createPendingIntent()
@@ -1634,9 +1675,9 @@ class NotificationProcessorTest {
 
       processorWithOldVersion.getNotification(1)?.actions shouldBe listOf(
          Action.Dismiss("Dismiss", 0u),
-         Action.PauseApp("Pause app", 1u),
-         Action.PauseConversation("Pause conversation", 2u),
-         Action.SilenceApp("Silence app", 3u),
+         Action.PauseApp("Mute Title for now", 1u),
+         Action.PauseConversation("Mute updates/thread", 2u),
+         Action.SilenceApp("Always mute Title", 3u),
       )
    }
 

@@ -12,6 +12,7 @@ import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
@@ -42,11 +43,11 @@ class ActionOrderRepositoryImplTest {
       context.resources.putString(R.string.pause_app, "Mute app for now")
       context.resources.putString(R.string.unpause_app, "Unmute app")
       context.resources.putString(R.string.pause_conversation, "Mute updates/thread")
-      context.resources.putString(R.string.unpause_conversation, "Unmute thread")
+      context.resources.putString(R.string.unpause_conversation, "Unmute updates/thread")
       context.resources.putString(R.string.other_actions, "Apps' own actions (Reply, Archive…) go here")
       context.resources.putString(R.string.snooze, "Snooze")
       context.resources.putString(R.string.show_image, "Show image")
-      context.resources.putString(R.string.silence_app, "Mute app")
+      context.resources.putString(R.string.silence_app, "Always mute app")
 
       repo = ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope)
    }
@@ -62,7 +63,7 @@ class ActionOrderRepositoryImplTest {
             ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
             ActionOrderEntry("snooze", "Snooze", enabled = true, canDisable = true),
             ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
-            ActionOrderEntry("silence_app", "Mute app", enabled = true, canDisable = true),
+            ActionOrderEntry("silence_app", "Always mute app", enabled = true, canDisable = true),
             ActionOrderEntry("pause_conversation", "Mute updates/thread", enabled = true, canDisable = true),
          )
       }
@@ -96,6 +97,34 @@ class ActionOrderRepositoryImplTest {
 
       repo.getList().first().map { it.id } shouldBe expected
       ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first().map { it.id } shouldBe expected
+   }
+
+   @Test
+   fun `Every title an action ever had migrates to its id`() = runTest {
+      val oldTitles = mapOf(
+         "Pause app" to "pause_app",
+         "Unpause app" to "pause_app",
+         "Mute for now" to "pause_app",
+         "Mute app for now" to "pause_app",
+         "Unmute app" to "pause_app",
+         "Pause convo" to "pause_conversation",
+         "Unpause convo" to "pause_conversation",
+         "Mute chat for now" to "pause_conversation",
+         "Unmute chat" to "pause_conversation",
+         "Mute updates/thread" to "pause_conversation",
+         "Unmute thread" to "pause_conversation",
+         "Silence app" to "silence_app",
+         "Mute app" to "silence_app",
+      )
+
+      for ((title, id) in oldTitles) {
+         val store = InMemoryDataStore(emptyPreferences())
+         store.edit { it[GlobalPreferenceKeys.actionOrder] = listOf(title, "Dismiss") }
+
+         val ids = ActionOrderRepositoryImpl(context, store, rulesRepository, defaultScope).getList().first().map { it.id }
+
+         withClue(title) { ids.take(2) shouldBe listOf(id, "dismiss") }
+      }
    }
 
    @Test
