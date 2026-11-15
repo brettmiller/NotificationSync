@@ -495,7 +495,7 @@ private const val PACKET_NOTIFICATION_DETAILS_CONTINUATION = 14
 private const val CONTINUATION_PAYLOAD_HEADER_BYTES = 3
 private const val NOTIFICATION_ICON_SIZE_PX = 32
 private const val MAX_ACTIONS_TO_SEND = 20
-private const val MAX_ACTIONS_TEXT_BYTES = 20
+private const val MAX_ACTIONS_TEXT_BYTES = 40
 private const val DETAIL_BODY_RESERVE_BYTES = 16
 
 interface NotificationDetailsPusher {
