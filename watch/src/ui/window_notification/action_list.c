@@ -169,7 +169,7 @@ static int16_t row_height(const uint16_t index)
 static int16_t row_top(const uint16_t index)
 {
     int16_t top = 0;
-    for (uint16_t i = 0; i < index && i < get_num_actions(); i++)
+    for (uint16_t i = 0; i < index; i++)
     {
         top += row_height(i);
     }
@@ -437,6 +437,12 @@ bool window_notification_action_list_handle_touch(const TouchEvent* event)
     if (inline_action_layer == NULL)
     {
         return false;
+    }
+    if (action_send_in_progress)
+    {
+        // The choice is made (it is on its way, or dictation is on screen): the menu no longer reacts.
+        touch_gesture_reset(&menu_touch);
+        return true;
     }
 
     static const TouchGestureHandlers handlers = {
