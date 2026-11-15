@@ -179,7 +179,7 @@ private const val APP_PREFIX = "app:"
 private const val ACTION_ORDER_VERSION_IDS = 1
 private const val ACTION_ORDER_VERSION_NO_APP = 2
 
-// Every English title an action had while titles were stored; the strings have been renamed since.
+// English titles from before the switch to ids, plus every English name since, so no stored title is left unmapped.
 private val OLD_ENGLISH_TITLES = mapOf(
    "Dismiss" to ID_DISMISS,
    "Show image" to ID_SHOW_IMAGE,

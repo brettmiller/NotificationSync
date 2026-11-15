@@ -1619,6 +1619,29 @@ class NotificationProcessorTest {
    }
 
    @Test
+   fun `A native action that clashes with a mute title only after the pause status changes gets the App prefix`() = runTest {
+      val notification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "sTitle",
+         "Body",
+         Instant.ofEpochSecond(1_767_554_305),
+         nativeActions = listOf(NativeAction("Unmute Title", "intent")),
+      )
+      processor.onNotificationPosted(notification)
+      processor.getNotification(1)?.actions.orEmpty().shouldContain(Action.Native("Unmute Title", "intent", 5u))
+
+      pauseController.pauseStatuses[notification] = PauseStatus(app = true)
+      processor.notifyPackagePauseStatusChanged("com.app")
+
+      processor.getNotification(1)?.actions.orEmpty().shouldContainAll(
+         Action.PauseApp("Unmute Title", 2u),
+         Action.Native("Unmute Title (App)", "intent", 5u),
+      )
+   }
+
+   @Test
    fun `Returned actions should have all unique ids`() = runTest {
       val intent1 = createPendingIntent()
       val intent2 = createPendingIntent()

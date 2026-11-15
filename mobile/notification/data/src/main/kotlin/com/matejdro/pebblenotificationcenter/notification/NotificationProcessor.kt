@@ -192,7 +192,7 @@ class NotificationProcessor(
 
       val regexReplacedParsedNotification = notification.withRegexesReplaced(settings)
 
-      // The stored copy: its title is the app name the watch shows, which the mute titles repeat
+      // Built from the stored copy, because a later pause change rebuilds the mute titles from that copy's app name
       val actions = processActions(regexReplacedParsedNotification, pauseStatus, settings)
 
       val (muteReason, vibrationPattern) = getVibrationPattern(
@@ -487,7 +487,7 @@ class NotificationProcessor(
             if (settings[RuleOption.masterSwitch] != MasterSwitch.MUTE) {
                add(
                   Action.SilenceApp(
-                     title = appTitle(parsedNotification.title, R.string.silence_app_named, R.string.silence_app),
+                     title = titleNamingApp(parsedNotification.title, R.string.silence_app_named, R.string.silence_app),
                      id = size.toUByte()
                   )
                )
@@ -496,11 +496,7 @@ class NotificationProcessor(
       }
 
       val appActions = parsedNotification.nativeActions.mapIndexed { index, action ->
-         val text = if (ncActions.any { it.title == action.text }) {
-            context.getString(R.string.app_suffix, action.text)
-         } else {
-            action.text
-         }
+         val text = appActionTitle(action.text, ncActions)
 
          val id = (ncActions.size + index).toUByte()
 
@@ -661,8 +657,8 @@ class NotificationProcessor(
       watchSyncer.prepareNotificationReadStatus(notification, preferences)
    }
 
-   private fun List<Action>.renamePauseActions(appName: String, newPausedStatus: PauseStatus): List<Action> =
-      map { action ->
+   private fun List<Action>.renamePauseActions(appName: String, newPausedStatus: PauseStatus): List<Action> {
+      val renamed = map { action ->
          when (action) {
             is Action.PauseApp -> action.copy(title = pauseAppTitle(appName, newPausedStatus.app))
             is Action.PauseConversation -> action.copy(title = pauseConversationTitle(newPausedStatus.conversation))
@@ -670,16 +666,30 @@ class NotificationProcessor(
          }
       }
 
+      // A mute title that just changed can now equal one of the app's own actions
+      val ncActions = renamed.filter { it !is Action.Native && it !is Action.Reply }
+      return renamed.map { action ->
+         when (action) {
+            is Action.Native -> action.copy(title = appActionTitle(action.title, ncActions))
+            is Action.Reply -> action.copy(title = appActionTitle(action.title, ncActions))
+            else -> action
+         }
+      }
+   }
+
+   private fun appActionTitle(title: String, ncActions: List<Action>): String =
+      if (ncActions.any { it.title == title }) context.getString(R.string.app_suffix, title) else title
+
    private fun pauseAppTitle(appName: String, paused: Boolean): String = if (paused) {
-      appTitle(appName, R.string.unpause_app_named, R.string.unpause_app)
+      titleNamingApp(appName, R.string.unpause_app_named, R.string.unpause_app)
    } else {
-      appTitle(appName, R.string.pause_app_named, R.string.pause_app)
+      titleNamingApp(appName, R.string.pause_app_named, R.string.pause_app)
    }
 
    private fun pauseConversationTitle(paused: Boolean): String =
       context.getString(if (paused) R.string.unpause_conversation else R.string.pause_conversation)
 
-   private fun appTitle(appName: String, @StringRes named: Int, @StringRes generic: Int): String =
+   private fun titleNamingApp(appName: String, @StringRes named: Int, @StringRes generic: Int): String =
       if (appName.isBlank()) context.getString(generic) else context.getString(named, appName)
 }
 

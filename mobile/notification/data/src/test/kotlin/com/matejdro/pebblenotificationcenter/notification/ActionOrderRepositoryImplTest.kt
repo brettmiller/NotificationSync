@@ -117,6 +117,13 @@ class ActionOrderRepositoryImplTest {
          "Mute app" to "silence_app",
       )
 
+      // Translated current strings, so every English title can only resolve through the table of old titles
+      context.resources.putString(R.string.pause_app, "App vorerst stumm")
+      context.resources.putString(R.string.unpause_app, "App laut")
+      context.resources.putString(R.string.pause_conversation, "Updates stumm")
+      context.resources.putString(R.string.unpause_conversation, "Updates laut")
+      context.resources.putString(R.string.silence_app, "App immer stumm")
+
       for ((title, id) in oldTitles) {
          val store = InMemoryDataStore(emptyPreferences())
          store.edit { it[GlobalPreferenceKeys.actionOrder] = listOf(title, "Dismiss") }
@@ -209,11 +216,11 @@ class ActionOrderRepositoryImplTest {
             Action.Dismiss("Dismiss", 0u),
             Action.Snooze("Snooze", 1u),
             Action.PauseApp("Unmute app", 2u),
-            Action.SilenceApp("Mute app", 3u),
+            Action.SilenceApp("Always mute app", 3u),
          )
       ) shouldBe listOf(
          Action.Dismiss("Dismiss", 0u),
-         Action.SilenceApp("Mute app", 3u),
+         Action.SilenceApp("Always mute app", 3u),
       )
 
       repo.sort(listOf(Action.PauseApp("Mute app for now", 2u))) shouldBe emptyList()
