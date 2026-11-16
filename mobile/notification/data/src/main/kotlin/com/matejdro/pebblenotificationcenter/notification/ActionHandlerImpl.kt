@@ -52,6 +52,36 @@ class ActionHandlerImpl(
       return handleAction(notification, action)
    }
 
+   override suspend fun handleGroupAction(kind: Int, notificationIds: List<Int>): Boolean {
+      val notifications = notificationIds.mapNotNull { notificationRepository.getNotification(it) }
+      val first = notifications.firstOrNull() ?: return false
+      logcat { "Handle group action $kind for ${notifications.size} notifications" }
+
+      when (kind) {
+         GROUP_ACTION_DISMISS -> {
+            // Android refuses to cancel ongoing notifications; they stay on the phone and the watch
+            notifications.filterNot { it.systemData.isOngoing }
+               .forEach { serviceController.cancelNotification(it.systemData.key) }
+         }
+
+         GROUP_ACTION_DISMISS_FROM_WATCH -> {
+            notifications.forEach { notificationRepository.dismissFromWatch(it.bucketId) }
+         }
+
+         GROUP_ACTION_MUTE_APP -> {
+            // The watch always offers "mute", so an app that is already muted must not be toggled back on
+            if (!pauseController.computePauseStatus(first.systemData).app) {
+               pauseController.toggleAppPause(first.systemData)
+            }
+         }
+
+         GROUP_ACTION_ALWAYS_MUTE_APP -> silenceApp(first)
+
+         else -> return false
+      }
+      return true
+   }
+
    private suspend fun handleAction(notification: ProcessedNotification, action: Action): Boolean {
       logcat { "Handle action: $action" }
       return when (action) {
@@ -188,3 +218,9 @@ class ActionHandlerImpl(
 }
 
 private const val ACTION_ID_MASK = 0x7F
+
+// Same numbers as the watch's group_actions.h
+private const val GROUP_ACTION_DISMISS = 0
+private const val GROUP_ACTION_DISMISS_FROM_WATCH = 1
+private const val GROUP_ACTION_MUTE_APP = 2
+private const val GROUP_ACTION_ALWAYS_MUTE_APP = 3

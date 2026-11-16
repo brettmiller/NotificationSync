@@ -323,6 +323,23 @@ class WatchappConnectionImplTest {
    }
 
    @Test
+   fun `Trigger group action handler on group action packet`() = scope.runTest {
+      receiveStandardHelloPacket(bufferSize = 123u)
+
+      val result = connection.onPacketReceived(
+         mapOf(
+            0u to PebbleDictionaryItem.UInt32(20u),
+            1u to PebbleDictionaryItem.UInt32(1u),
+            2u to PebbleDictionaryItem.Bytes(byteArrayOf(7, 9, 200.toByte())),
+         )
+      )
+      runCurrent()
+
+      result shouldBe ReceiveResult.Ack
+      actionHandler.lastGroupAction shouldBe (1 to listOf(7, 9, 200))
+   }
+
+   @Test
    fun `Trigger regular action handler on activate action packet with menu id 0`() = scope.runTest {
       receiveStandardHelloPacket(bufferSize = 123u)
 

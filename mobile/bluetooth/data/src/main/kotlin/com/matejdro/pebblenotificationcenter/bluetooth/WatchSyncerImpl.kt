@@ -247,6 +247,17 @@ class WatchSyncerImpl(
             if (preferences[GlobalPreferenceKeys.watchWrapNavigation]) {
                flags = flags or 0x08
             }
+            // Actions switched off on the Actions screen are not offered for a whole app stack either
+            val disabledActions = preferences[GlobalPreferenceKeys.disabledActions]
+            if ("dismiss_from_watch" in disabledActions) {
+               flags = flags or 0x20
+            }
+            if ("pause_app" in disabledActions) {
+               flags = flags or 0x40
+            }
+            if ("silence_app" in disabledActions) {
+               flags = flags or 0x80.toByte()
+            }
 
             val autoClose = preferences[GlobalPreferenceKeys.autoCloseSeconds]
             val interactionTimeout = preferences[GlobalPreferenceKeys.newNotificationInteractionTimeoutSeconds]

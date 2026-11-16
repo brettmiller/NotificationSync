@@ -130,6 +130,13 @@ class WatchappConnectionImpl(
             ReceiveResult.Ack
          }
 
+         20u -> {
+            // Long-press on an app stack: one action for all of its notifications.
+            val ids = (data[2u] as? PebbleDictionaryItem.Bytes)?.value?.map { it.toUByte().toInt() }.orEmpty()
+            val success = actionHandler.handleGroupAction(data.requireUint(1u).toInt(), ids)
+            if (success) ReceiveResult.Ack else ReceiveResult.Nack
+         }
+
          else -> {
             logcat { "Unknown packet ID. Nacking..." }
             ReceiveResult.Nack
