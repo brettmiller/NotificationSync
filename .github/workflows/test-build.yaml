@@ -34,6 +34,8 @@ jobs:
           /tmp/watch-details-test
           cc -std=c11 -Wall -Wextra -Werror -DPBL_PLATFORM_EMERY -Iwatch/tests/stubs -Iwatch/src watch/tests/wrap_test.c -o /tmp/watch-wrap-test
           /tmp/watch-wrap-test
+          cc -std=c11 -Wall -Wextra -Werror -DPBL_PLATFORM_EMERY -Iwatch/tests/stubs -Iwatch/src watch/tests/group_actions_test.c -o /tmp/watch-group-actions-test
+          /tmp/watch-group-actions-test
       - name: Android synchronization regression tests
         run: ./gradlew --continue :bluetooth-common:testDebugUnitTest :bucketsync:data:testDebugUnitTest :bluetooth:data:testDebugUnitTest :notification:data:testDebugUnitTest
         working-directory: mobile
