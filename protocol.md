@@ -162,6 +162,7 @@ Bucket data:
 * Flags (uint8)
   * 0x01 - Watch mute on or off
   * 0x02 - Phone mute on or off
+  * 0x04 - Defer new notifications while the user is interacting
 * Auto close seconds (uint16)
   * 0 means disabled
 * New notification interaction timeout seconds (uint16)
