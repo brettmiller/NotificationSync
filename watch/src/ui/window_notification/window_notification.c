@@ -7,7 +7,7 @@
 #include "card.h"
 #include "detail_window.h"
 #include "idle_handler.h"
-#include "list_metrics.h"
+#include "text_style.h"
 #include "notification_image.h"
 #include "notification_store.h"
 #include "touch_gesture.h"
@@ -227,7 +227,7 @@ static void update_app_glance(void)
 // ------------------------------------------------------------------------------------------------ list window
 
 // Fonts and row heights for the chosen text size (load_text_size).
-static ListMetrics list_style;
+static TextStyle list_style;
 
 static int16_t full_row_height(const ListRow* row)
 {
@@ -1693,10 +1693,8 @@ static void on_details_changed(const uint8_t bucket_id)
 }
 
 // Settings bucket layout (phone: WatchSyncerImpl.syncPreferences): flags, auto close (2), interaction timeout (2),
-// text size.
+// text size, two unused bytes (were sender and message bold).
 #define SETTINGS_TEXT_SIZE_INDEX 5
-#define SETTINGS_SENDER_WEIGHT_INDEX 6
-#define SETTINGS_MESSAGE_WEIGHT_INDEX 7
 #define SETTINGS_THEME_INDEX 8
 #define SETTINGS_SECTIONS_INDEX 9
 #define SETTINGS_STACKS_INDEX 10
@@ -1726,9 +1724,7 @@ static void load_text_size(void)
 {
     uint8_t config[SETTINGS_STACKS_INDEX + 1];
     memset(config, 0, sizeof(config));
-    config[SETTINGS_TEXT_SIZE_INDEX] = CARD_TEXT_SIZE_DEFAULT;
-    config[SETTINGS_SENDER_WEIGHT_INDEX] = 1;
-    config[SETTINGS_MESSAGE_WEIGHT_INDEX] = 1;
+    config[SETTINGS_TEXT_SIZE_INDEX] = TEXT_SIZE_MATCH_WATCH;
     config[SETTINGS_THEME_INDEX] = 0;
     config[SETTINGS_SECTIONS_INDEX] = 0;
     config[SETTINGS_STACKS_INDEX] = 0;
@@ -1737,9 +1733,9 @@ static void load_text_size(void)
     {
         bucket_sync_load_bucket_limited(1, config, size < sizeof(config) ? size : sizeof(config));
     }
-    card_set_text_style(config[SETTINGS_TEXT_SIZE_INDEX], config[SETTINGS_SENDER_WEIGHT_INDEX] != 0,
-                        config[SETTINGS_MESSAGE_WEIGHT_INDEX] != 0);
-    const ListMetrics style = list_metrics(config[SETTINGS_TEXT_SIZE_INDEX]);
+    const uint8_t text_size = text_size_resolve(config[SETTINGS_TEXT_SIZE_INDEX], preferred_content_size());
+    const TextStyle style = text_style(text_size, PBL_IF_ROUND_ELSE(true, false));
+    card_set_text_style(&style);
     const bool heights_changed = style.cell_height != list_style.cell_height;
     list_style = style;
     if (heights_changed && menu_layer != NULL)
