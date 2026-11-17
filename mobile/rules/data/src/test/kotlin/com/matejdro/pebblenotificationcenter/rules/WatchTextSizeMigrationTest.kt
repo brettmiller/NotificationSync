@@ -1,5 +1,6 @@
 package com.matejdro.pebblenotificationcenter.rules
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import com.matejdro.pebblenotificationcenter.rules.keys.get
@@ -34,6 +35,20 @@ class WatchTextSizeMigrationTest {
 
       result.contains(legacyKey) shouldBe false
       WatchTextSizeMigration.shouldMigrate(result) shouldBe false
+   }
+
+   @Test
+   fun `Removed bold settings are dropped`() = runTest {
+      val senderBold = booleanPreferencesKey("watch_sender_bold")
+      val messageBold = booleanPreferencesKey("watch_message_bold")
+      val old = preferencesOf(senderBold to false, messageBold to true)
+
+      WatchTextSizeMigration.shouldMigrate(old) shouldBe true
+      val result = WatchTextSizeMigration.migrate(old)
+
+      result.contains(senderBold) shouldBe false
+      result.contains(messageBold) shouldBe false
+      result[GlobalPreferenceKeys.watchTextSize] shouldBe WATCH_TEXT_SIZE_MATCH_WATCH
    }
 
    @Test
