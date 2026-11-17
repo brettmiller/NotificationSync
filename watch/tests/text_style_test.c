@@ -45,13 +45,13 @@ int main(void)
     check_list(text_style(TEXT_SIZE_LARGE, true), 24, 24, 18, 56);
     check_list(text_style(TEXT_SIZE_EXTRA_LARGE, true), 28, 28, 24, 64);
 
-    // "Match watch" takes the watch's own size; manual choices win; junk falls back to Medium.
+    // "Match watch" takes the watch's own size; manual choices win; a junk setting also follows the watch.
     assert(text_size_resolve(TEXT_SIZE_MATCH_WATCH, TEXT_SIZE_LARGE) == TEXT_SIZE_LARGE);
     assert(text_size_resolve(TEXT_SIZE_MATCH_WATCH, TEXT_SIZE_SMALL) == TEXT_SIZE_SMALL);
     assert(text_size_resolve(TEXT_SIZE_EXTRA_LARGE, TEXT_SIZE_SMALL) == TEXT_SIZE_EXTRA_LARGE);
     assert(text_size_resolve(TEXT_SIZE_SMALL, TEXT_SIZE_LARGE) == TEXT_SIZE_SMALL);
     assert(text_size_resolve(TEXT_SIZE_MATCH_WATCH, 9) == TEXT_SIZE_MEDIUM);
-    assert(text_size_resolve(9, TEXT_SIZE_LARGE) == TEXT_SIZE_MEDIUM);
+    assert(text_size_resolve(9, TEXT_SIZE_LARGE) == TEXT_SIZE_LARGE);
     assert(text_style(9, false).card_body_points == text_style(TEXT_SIZE_MEDIUM, false).card_body_points);
 
     puts("Text style regressions passed: PebbleOS fonts for every size, rect and round.");

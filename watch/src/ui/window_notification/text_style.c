@@ -16,7 +16,8 @@ static const int16_t rect_cell_height[] = {46, 46, 50, 64};
 
 uint8_t text_size_resolve(const uint8_t setting, const uint8_t watch_size)
 {
-    const uint8_t size = setting == TEXT_SIZE_MATCH_WATCH ? watch_size : setting;
+    // Anything but a manual size (Match watch, or junk) takes the watch's own setting, like PebbleOS's default.
+    const uint8_t size = setting <= TEXT_SIZE_EXTRA_LARGE ? setting : watch_size;
     return size <= TEXT_SIZE_EXTRA_LARGE ? size : TEXT_SIZE_MEDIUM;
 }
 
