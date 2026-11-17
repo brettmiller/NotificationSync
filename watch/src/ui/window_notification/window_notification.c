@@ -1698,6 +1698,9 @@ static void on_details_changed(const uint8_t bucket_id)
 #define SETTINGS_THEME_INDEX 8
 #define SETTINGS_SECTIONS_INDEX 9
 #define SETTINGS_STACKS_INDEX 10
+// 11-12: auto close after a manual open (idle_handler.c).
+#define SETTINGS_LIST_FLAGS_INDEX 13
+#define SETTINGS_STACKS_OPEN_FLAG 0x01
 
 static void apply_list_colors(void)
 {
@@ -1722,7 +1725,7 @@ static void apply_list_colors(void)
 
 static void load_text_size(void)
 {
-    uint8_t config[SETTINGS_STACKS_INDEX + 1];
+    uint8_t config[SETTINGS_LIST_FLAGS_INDEX + 1];
     memset(config, 0, sizeof(config));
     config[SETTINGS_TEXT_SIZE_INDEX] = CARD_TEXT_SIZE_DEFAULT;
     config[SETTINGS_SENDER_WEIGHT_INDEX] = 1;
@@ -1738,7 +1741,8 @@ static void load_text_size(void)
     card_set_text_style(config[SETTINGS_TEXT_SIZE_INDEX], config[SETTINGS_SENDER_WEIGHT_INDEX] != 0,
                         config[SETTINGS_MESSAGE_WEIGHT_INDEX] != 0);
     theme_set_dark(config[SETTINGS_THEME_INDEX] == 1);
-    notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0);
+    notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0,
+                                    (config[SETTINGS_LIST_FLAGS_INDEX] & SETTINGS_STACKS_OPEN_FLAG) != 0);
     apply_list_colors();
     sync_list_selection();
     update_layer_visibility();

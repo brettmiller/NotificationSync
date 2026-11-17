@@ -96,5 +96,22 @@ int main(void)
     on_timer(NULL);
     read_callback(true);
     assert(mark_read_count==0);
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery.");
+
+    // Two stacks of two notifications each.
+    item_count=4;
+    for (uint8_t i=0;i<4;i++) items[i]=(NotificationItem){.bucket_id=2+i,.loaded=true,.stack_id=5+i/2};
+    notification_store_set_grouping(false,true,false);
+    assert(notification_store_row_count()==2); // stacks start closed
+    notification_store_set_grouping(false,true,true);
+    assert(notification_store_row_count()==6); // start with stacks open
+    assert(notification_store_row(0)->kind==ROW_STACK && notification_store_row(0)->expanded);
+    notification_store_toggle_row(0);
+    assert(notification_store_row_count()==4 && !notification_store_row(0)->expanded);
+    rebuild_layout();
+    assert(notification_store_row_count()==4); // a closed stack stays closed
+    notification_store_toggle_row(0);
+    assert(notification_store_row_count()==6);
+    notification_store_set_grouping(false,true,false);
+    assert(notification_store_row_count()==2);
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, open stacks.");
 }

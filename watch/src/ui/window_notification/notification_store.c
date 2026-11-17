@@ -27,11 +27,12 @@ static uint8_t row_count = 0;
 
 static bool group_sections = false;
 static bool group_stacks = false;
+static bool stacks_open_by_default = false;
 
 // Closed sections and categories (bit per GROUP_*), remembered between launches. Silent starts closed.
 #define STORAGE_COLLAPSED_GROUPS 3500
 static uint8_t collapsed_groups = 1 << GROUP_SILENT;
-// Stacks the user opened this session.
+// Stacks the user opened this session (closed ones instead while stacks start open).
 #define MAX_OPEN_STACKS 8
 static uint8_t open_stacks[MAX_OPEN_STACKS];
 
@@ -281,26 +282,28 @@ static bool is_stack_open(const uint8_t stack_id)
     {
         if (open_stacks[i] == stack_id)
         {
-            return true;
+            return !stacks_open_by_default;
         }
     }
-    return false;
+    return stacks_open_by_default;
 }
 
 static void set_stack_open(const uint8_t stack_id, const bool open)
 {
+    // open_stacks lists the stacks that differ from the default.
+    const bool listed = open != stacks_open_by_default;
     for (uint8_t i = 0; i < MAX_OPEN_STACKS; i++)
     {
         if (open_stacks[i] == stack_id)
         {
-            if (!open)
+            if (!listed)
             {
                 open_stacks[i] = 0;
             }
             return;
         }
     }
-    if (!open)
+    if (!listed)
     {
         return;
     }
@@ -411,14 +414,19 @@ static void rebuild_layout(void)
     }
 }
 
-void notification_store_set_grouping(const bool sections, const bool stacks)
+void notification_store_set_grouping(const bool sections, const bool stacks, const bool stacks_open)
 {
-    if (sections == group_sections && stacks == group_stacks)
+    if (sections == group_sections && stacks == group_stacks && stacks_open == stacks_open_by_default)
     {
         return;
     }
+    if (stacks_open != stacks_open_by_default)
+    {
+        memset(open_stacks, 0, sizeof(open_stacks));
+    }
     group_sections = sections;
     group_stacks = stacks;
+    stacks_open_by_default = stacks_open;
     rebuild_layout();
 }
 
