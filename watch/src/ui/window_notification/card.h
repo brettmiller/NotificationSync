@@ -50,5 +50,7 @@ void card_set_text_style(uint8_t size, bool bold_sender, bool bold_message);
 
 /** The system Gothic font closest to `points` (14, 18, 24 or 28). */
 GFont card_gothic(uint8_t points, bool bold);
+/** Height of the card's top bar (clock and counter); taller than the status bar at Large text size. */
+int16_t card_top_bar_height(void);
 
 void card_format_since(char* buffer, size_t size, time_t timestamp);

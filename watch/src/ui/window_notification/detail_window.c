@@ -10,8 +10,9 @@
 // Scrolling behaviour mirrors PebbleOS src/fw/services/timeline/swap_layer.c (rectangular displays).
 #define SCROLL_PX 48
 #define REPEATING_SCROLL_PX 24
-#define INITIAL_SCROLL_PX CARD_BANNER_HEIGHT
-#define PEEK_PX CARD_BANNER_HEIGHT
+// A taller top bar pushes the banner down, so scroll and peek grow with it to show the same part of the card.
+#define PEEK_PX (CARD_BANNER_HEIGHT + card_top_bar_height() - STATUS_BAR_LAYER_HEIGHT)
+#define INITIAL_SCROLL_PX PEEK_PX
 #define FUDGE_PX PEEK_PX
 #define SCROLL_MS 200
 #define SWAP_MS 200
