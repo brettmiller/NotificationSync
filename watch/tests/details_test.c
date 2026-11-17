@@ -111,6 +111,11 @@ int main(void)
     assert(notification_store_row_count()==4); // a closed stack stays closed
     notification_store_toggle_row(0);
     assert(notification_store_row_count()==6);
+    // Slots held by stacks that are gone make room for new ones instead of reopening a closed one.
+    for (uint8_t i=0;i<MAX_TOGGLED_STACKS;i++) toggled_stacks[i]=100+i;
+    notification_store_toggle_row(0);
+    notification_store_toggle_row(1);
+    assert(notification_store_row_count()==2);
     notification_store_set_grouping(false,true,false);
     assert(notification_store_row_count()==2);
     puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, open stacks.");

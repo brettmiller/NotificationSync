@@ -33,8 +33,8 @@ static bool stacks_open_by_default = false;
 #define STORAGE_COLLAPSED_GROUPS 3500
 static uint8_t collapsed_groups = 1 << GROUP_SILENT;
 // Stacks the user opened this session (closed ones instead while stacks start open).
-#define MAX_OPEN_STACKS 8
-static uint8_t open_stacks[MAX_OPEN_STACKS];
+#define MAX_TOGGLED_STACKS 8
+static uint8_t toggled_stacks[MAX_TOGGLED_STACKS];
 
 static NotificationDetails details_cache[DETAILS_CACHE_SLOTS];
 static uint32_t details_use_counter = 0;
@@ -276,11 +276,23 @@ static uint8_t stack_size(const uint8_t raw, const uint8_t group)
     return count;
 }
 
+static bool stack_present(const uint8_t stack_id)
+{
+    for (uint8_t i = 0; i < item_count; i++)
+    {
+        if (items[i].stack_id == stack_id)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool is_stack_open(const uint8_t stack_id)
 {
-    for (uint8_t i = 0; i < MAX_OPEN_STACKS; i++)
+    for (uint8_t i = 0; i < MAX_TOGGLED_STACKS; i++)
     {
-        if (open_stacks[i] == stack_id)
+        if (toggled_stacks[i] == stack_id)
         {
             return !stacks_open_by_default;
         }
@@ -290,15 +302,14 @@ static bool is_stack_open(const uint8_t stack_id)
 
 static void set_stack_open(const uint8_t stack_id, const bool open)
 {
-    // open_stacks lists the stacks that differ from the default.
     const bool listed = open != stacks_open_by_default;
-    for (uint8_t i = 0; i < MAX_OPEN_STACKS; i++)
+    for (uint8_t i = 0; i < MAX_TOGGLED_STACKS; i++)
     {
-        if (open_stacks[i] == stack_id)
+        if (toggled_stacks[i] == stack_id)
         {
             if (!listed)
             {
-                open_stacks[i] = 0;
+                toggled_stacks[i] = 0;
             }
             return;
         }
@@ -307,15 +318,15 @@ static void set_stack_open(const uint8_t stack_id, const bool open)
     {
         return;
     }
-    for (uint8_t i = 0; i < MAX_OPEN_STACKS; i++)
+    for (uint8_t i = 0; i < MAX_TOGGLED_STACKS; i++)
     {
-        if (open_stacks[i] == 0)
+        if (toggled_stacks[i] == 0 || !stack_present(toggled_stacks[i]))
         {
-            open_stacks[i] = stack_id;
+            toggled_stacks[i] = stack_id;
             return;
         }
     }
-    open_stacks[0] = stack_id;
+    toggled_stacks[0] = stack_id;
 }
 
 static bool group_open(const uint8_t group)
@@ -422,7 +433,7 @@ void notification_store_set_grouping(const bool sections, const bool stacks, con
     }
     if (stacks_open != stacks_open_by_default)
     {
-        memset(open_stacks, 0, sizeof(open_stacks));
+        memset(toggled_stacks, 0, sizeof(toggled_stacks));
     }
     group_sections = sections;
     group_stacks = stacks;
