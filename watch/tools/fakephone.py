@@ -85,7 +85,7 @@ class FakePhone:
         self.pebble = None
         self.appmessage = None
         self.notifications = {}
-        self.settings = bytes([0x00]) + struct.pack(">HH", 0, 10) + bytes([1, 1, 1, 0, 0, 0])
+        self.settings = bytes([0x00]) + struct.pack(">HH", 0, 10) + bytes([4, 0, 0, 0, 0, 0])
         self.settings_version = 1
         self.version = 1
         self.watch_version = None
@@ -234,7 +234,7 @@ class FakePhone:
             self.sync()
 
     def set_text_size(self, size, sync=True):
-        """0 = small, 1 = default, 2 = large."""
+        """0 = small, 1 = medium, 2 = large, 3 = extra large, 4 = match watch."""
         self.settings = self.settings[:5] + bytes([size]) + self.settings[6:]
         self.version += 1
         self.settings_version = self.version
