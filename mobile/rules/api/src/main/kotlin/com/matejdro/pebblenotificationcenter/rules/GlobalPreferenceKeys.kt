@@ -49,6 +49,9 @@ object GlobalPreferenceKeys {
    /** Notifications the phone stacks together (same app group) fold into one row on the watch. */
    val watchStackApps = BooleanPreferenceKeyWithDefault("watch_stack_apps", true)
 
+   /** App stacks start expanded when the watch list opens (only with [watchStackApps]). */
+   val watchStacksStartOpen = BooleanPreferenceKeyWithDefault("watch_stacks_start_open", false)
+
    /** Android 16 categories on the watch: off leaves that category off the watch. */
    val watchShowSuggested = BooleanPreferenceKeyWithDefault("watch_show_suggested", true)
    val watchShowPromotions = BooleanPreferenceKeyWithDefault("watch_show_promotions", true)

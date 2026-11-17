@@ -260,6 +260,8 @@ class WatchSyncerImpl(
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchGroupSections]) 1 else 0)
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchStackApps]) 1 else 0)
             buffer.writeUShort(preferences[GlobalPreferenceKeys.autoCloseManualSeconds].toUShort())
+            // Watch list flags; byte 0 has no bits left.
+            buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchStacksStartOpen]) 0x01 else 0)
 
             bucketSyncRepository.updateBucket(
                1u,

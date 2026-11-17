@@ -164,6 +164,14 @@ Bucket data:
   * 0x02 - Phone mute on or off
 * Auto close seconds (uint16)
   * 0 means disabled
+* New notification interaction timeout seconds (uint16)
+* Text size (uint8), sender bold (uint8), message bold (uint8), dark theme (uint8)
+* Group into sections (uint8), stack app notifications (uint8)
+* Auto close seconds when opened manually (uint16), 0 means disabled
+* List flags (uint8)
+  * 0x01 - App stacks start open
+
+Older phones send a shorter bucket; the watch treats missing trailing bytes as 0.
 
 ## Buckets 2-15
 

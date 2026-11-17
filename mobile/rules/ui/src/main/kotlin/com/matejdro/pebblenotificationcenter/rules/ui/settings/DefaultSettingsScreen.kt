@@ -322,6 +322,7 @@ private fun DefaultSettingsContent(
 
       item {
          val grouped = globalPreferences[GlobalPreferenceKeys.watchGroupSections]
+         val stacked = globalPreferences[GlobalPreferenceKeys.watchStackApps]
          SettingsGroup("Organize", "How the list on the watch is laid out") {
             SwitchRow(
                title = "Group like the phone",
@@ -333,9 +334,18 @@ private fun DefaultSettingsContent(
             SwitchRow(
                title = "Stack each app",
                description = "Fold several notifications from one app into one row, so a busy app doesn't fill the list.",
-               checked = globalPreferences[GlobalPreferenceKeys.watchStackApps],
+               checked = stacked,
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchStackApps, it) },
             )
+            Nested(enabled = stacked) {
+               SwitchRow(
+                  title = "Start with stacks open",
+                  description = "Show every stack's notifications when the list opens. Select a stack to close it.",
+                  checked = globalPreferences[GlobalPreferenceKeys.watchStacksStartOpen],
+                  enabled = stacked,
+                  onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchStacksStartOpen, it) },
+               )
+            }
             GroupDivider()
             CategoryRow(globalPreferences, updateGlobalPreference)
          }
