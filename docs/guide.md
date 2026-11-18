@@ -233,7 +233,9 @@ History lists recent notifications and what happened to each:
 
 plus the notification's channel and group (when it has them) and the rules that applied to it. Use it to find out why something didn't buzz or didn't show up. Reasons include, for example, *Ongoing notification*, *Silent notification*, *Do not disturb on the phone active* and *Dismissed from the watch*.
 
-Tap an entry to make a rule from it: **Silence this channel**, **Hide this channel**, **Silence this group**, **Hide this group**, **Silence this app** or **Hide this app** (channel and group options only appear when the notification has one). "Silence" here means the same as **Muted** on the Rules tab. The Rules tab then opens on that app so you can check or adjust it. Entries from test notifications, and from before you updated to this version, can't be turned into rules.
+Tap an entry to make a rule from it: **Mute this channel**, **Hide this channel**, **Mute this group**, **Hide this group**, **Mute this app** or **Hide this app** (channel and group options only appear when the notification has one). You're asked to confirm, and you stay in History. A check mark shows what is already set; tap a checked item to undo it (for example *Unmute channel ‘Direct messages’?*). Entries from test notifications, and from before you updated to this version, can't be turned into rules.
+
+When a rule muted or hid a notification, the reason names it, for example *Hidden by the rule for channel Direct messages* or *Muted by rule ‘Work hours’*.
 
 ## Tools
 
