@@ -605,7 +605,7 @@ class NotificationProcessor(
          prefs[GlobalPreferenceKeys.dismissedFromWatch] += entry
       }
       dismissedFromWatchCopies[notification.key] = notification
-      historyInserter.insertHistoryEntry(notification, affectedRules, HideReason.DISMISSED_FROM_WATCH, null)
+      historyInserter.insertHistoryEntry(notification, affectedRules, HideReason.DISMISSED_FROM_WATCH, null, null)
       return true
    }
 
