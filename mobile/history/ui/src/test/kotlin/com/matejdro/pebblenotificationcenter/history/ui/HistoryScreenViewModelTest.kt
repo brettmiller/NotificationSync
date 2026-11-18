@@ -88,6 +88,31 @@ class HistoryScreenViewModelTest {
    }
 
    @Test
+   fun `Expose the app's current channel and group names, falling back to null for unknown ids`() = scope.runTest {
+      serviceController.putNotificationChannels(
+         "com.opsgenie",
+         listOf(LightNotificationChannel("high_now", "Immediately", groupId = "high"))
+      )
+      serviceController.putNotificationChannelGroups(
+         "com.opsgenie",
+         listOf(LightNotificationChannelGroup("high", "High priority"))
+      )
+      viewModel.onServiceRegistered()
+
+      repository.addHistoryEntry(opsgenieEntry.copy(channelId = "high_now", channelGroupId = "high"))
+      repository.addHistoryEntry(opsgenieEntry.copy(channelId = "deleted", channelGroupId = null))
+
+      viewModel.uiState.test {
+         runCurrent()
+
+         expectMostRecentItem() shouldBeSuccessWithData listOf(
+            opsgenieEntry.copy(channelName = "Immediately", channelGroupName = "High priority"),
+            opsgenieEntry.copy(channelId = "deleted", channelGroupId = null),
+         )
+      }
+   }
+
+   @Test
    fun `Silence this group creates the group rule and opens the app's sheet`() = scope.runTest {
       rulesRepository.insert("Default")
       rulesRepository.insert("Opsgenie: Immediately")
@@ -96,12 +121,8 @@ class HistoryScreenViewModelTest {
          RuleOption.conditionAppPackage setTo "com.opsgenie",
          RuleOption.conditionNotificationChannels setTo setOf("high_now"),
       )
-      serviceController.putNotificationChannelGroups(
-         "com.opsgenie",
-         listOf(LightNotificationChannelGroup("high", "High priority"))
-      )
 
-      viewModel.createRule(opsgenieEntry, HistoryRuleTarget.GROUP, MasterSwitch.MUTE)
+      viewModel.createRule(opsgenieEntry.copy(channelGroupName = "High priority"), HistoryRuleTarget.GROUP, MasterSwitch.MUTE)
       runCurrent()
 
       rulesRepository.getAll().first() shouldBeSuccessWithData listOf(
@@ -120,12 +141,8 @@ class HistoryScreenViewModelTest {
    @Test
    fun `Hide this channel creates the channel rule named after the channel`() = scope.runTest {
       rulesRepository.insert("Default")
-      serviceController.putNotificationChannels(
-         "com.opsgenie",
-         listOf(LightNotificationChannel("high_now", "Immediately", groupId = "high"))
-      )
 
-      viewModel.createRule(opsgenieEntry, HistoryRuleTarget.CHANNEL, MasterSwitch.HIDE)
+      viewModel.createRule(opsgenieEntry.copy(channelName = "Immediately"), HistoryRuleTarget.CHANNEL, MasterSwitch.HIDE)
       runCurrent()
 
       rulesRepository.getAll().first() shouldBeSuccessWithData listOf(

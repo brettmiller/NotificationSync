@@ -140,6 +140,15 @@ private fun HistoryItemText(
       val localDateTime = historyEntry.time.atZone(timeProvider.systemDefaultZoneId()).toLocalDateTime()
       Text(LocalDateFormatter.current.ofLocalizedDateTime(FormatStyle.SHORT).format(localDateTime))
 
+      val channel = historyEntry.channelName ?: historyEntry.channelId
+      if (channel != null) {
+         Text(stringResource(R.string.history_channel, channel), Modifier.padding(top = 8.dp))
+      }
+      val group = historyEntry.channelGroupName ?: historyEntry.channelGroupId
+      if (group != null) {
+         Text(stringResource(R.string.history_group, group))
+      }
+
       Text(stringResource(R.string.active_rules), Modifier.padding(top = 8.dp))
       for (rule in listOf(stringResource(R.string.default_rule)) + historyEntry.affectedRules) {
          Text("• $rule", Modifier.padding(start = 4.dp))
@@ -169,7 +178,11 @@ internal fun HistoryScreenPreview() {
                   "Subtitle",
                   ZonedDateTime.of(2026, 1, 10, 9, 30, 0, 0, ZoneId.of("Europe/Berlin")).toInstant(),
                   listOf("Rule A", "Rule B"),
-                  "Annoying person"
+                  "Annoying person",
+                  channelId = "dm",
+                  channelGroupId = "chats",
+                  channelName = "Direct messages",
+                  channelGroupName = "Chats",
                ),
 
                HistoryEntry(

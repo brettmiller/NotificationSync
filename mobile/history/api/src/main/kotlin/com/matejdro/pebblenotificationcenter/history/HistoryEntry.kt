@@ -13,4 +13,7 @@ data class HistoryEntry(
    val packageName: String? = null,
    val channelId: String? = null,
    val channelGroupId: String? = null,
+   /** Looked up from the app's current channels when History is viewed; never stored. */
+   val channelName: String? = null,
+   val channelGroupName: String? = null,
 )

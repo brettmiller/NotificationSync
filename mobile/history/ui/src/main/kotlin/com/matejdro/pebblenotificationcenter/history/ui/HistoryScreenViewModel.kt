@@ -17,8 +17,10 @@ import dev.zacsweers.metro.Inject
 import dispatch.core.withDefault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import si.inova.kotlinova.core.outcome.CoroutineResourceManager
 import si.inova.kotlinova.core.outcome.Outcome
+import si.inova.kotlinova.core.outcome.mapDataSuspend
 import si.inova.kotlinova.navigation.navigator.Navigator
 import si.inova.kotlinova.navigation.services.ContributesScopedService
 import si.inova.kotlinova.navigation.services.SingleScreenViewModel
@@ -40,8 +42,31 @@ class HistoryScreenViewModel(
    override fun onServiceRegistered() {
       actionLogger.logAction { "HistoryScreenViewModel.onServiceRegistered()" }
       resources.launchResourceControlTask(_uiState) {
-         emitAll(repository.getHistory())
+         val namesByPackage = HashMap<String, ChannelNames>()
+         emitAll(
+            repository.getHistory().map { outcome ->
+               outcome.mapDataSuspend { entries -> entries.map { it.withChannelNames(namesByPackage) } }
+            }
+         )
       }
+   }
+
+   private suspend fun HistoryEntry.withChannelNames(namesByPackage: MutableMap<String, ChannelNames>): HistoryEntry {
+      val packageName = packageName ?: return this
+      if (channelId == null && channelGroupId == null) return this
+
+      val names = namesByPackage.getOrPut(packageName) {
+         withDefault {
+            ChannelNames(
+               channels = notificationServiceController.getNotificationChannels(packageName).associate { it.id to it.title },
+               groups = notificationServiceController.getNotificationChannelGroups(packageName).associate { it.id to it.title },
+            )
+         }
+      }
+      return copy(
+         channelName = names.channels[channelId]?.ifBlank { null },
+         channelGroupName = names.groups[channelGroupId]?.ifBlank { null },
+      )
    }
 
    fun createRule(entry: HistoryEntry, target: HistoryRuleTarget, masterSwitch: MasterSwitch) =
@@ -53,15 +78,13 @@ class HistoryScreenViewModel(
          when (target) {
             HistoryRuleTarget.CHANNEL -> {
                val channelId = entry.channelId ?: return@launchWithExceptionReporting
-               val channels = withDefault { notificationServiceController.getNotificationChannels(packageName) }
-               val title = channels.firstOrNull { it.id == channelId }?.title?.ifBlank { null } ?: channelId
+               val title = entry.channelName ?: channelId
                rulesRepository.setChannelRule(packageName, "$appName: $title", channelId, masterSwitch)
             }
 
             HistoryRuleTarget.GROUP -> {
                val groupId = entry.channelGroupId ?: return@launchWithExceptionReporting
-               val groups = withDefault { notificationServiceController.getNotificationChannelGroups(packageName) }
-               val title = groups.firstOrNull { it.id == groupId }?.title?.ifBlank { null } ?: groupId
+               val title = entry.channelGroupName ?: groupId
                rulesRepository.setChannelGroupRule(packageName, "$appName: $title", groupId, masterSwitch)
             }
 
@@ -71,6 +94,8 @@ class HistoryScreenViewModel(
          navigator.navigate(ReplaceTabContentWith(RuleListScreenKey(openAppPackage = packageName)))
       }
 }
+
+private class ChannelNames(val channels: Map<String, String>, val groups: Map<String, String>)
 
 enum class HistoryRuleTarget {
    CHANNEL,
