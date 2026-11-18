@@ -269,7 +269,7 @@ int16_t card_top_bar_height(void)
 
 static GFont top_bar_font(void)
 {
-    return gothic(text_size == CARD_TEXT_SIZE_LARGE ? 18 : 14, false);
+    return card_gothic(text_size == CARD_TEXT_SIZE_LARGE ? 18 : 14, false);
 }
 
 static GFont footer_font(void)
