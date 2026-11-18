@@ -41,7 +41,9 @@ class RuleResolver(private val rulesRepository: RulesRepository) {
          involvedRules = matchingRules.mapNotNull { (id, name, _) -> name.takeIf { id != RULE_ID_DEFAULT_SETTINGS } },
          preferences = matchingRules.map { (_, _, preferences) -> preferences }.fold(emptyPreferences(), Preferences::plus),
          hasExplicitShowRule = matchingRules.any { (id, _, preferences) ->
-            id != RULE_ID_DEFAULT_SETTINGS && preferences[RuleOption.masterSwitch] == MasterSwitch.SHOW
+            // A rule without a master switch of its own (e.g. one History un-muted) leaves it to the rules before it.
+            id != RULE_ID_DEFAULT_SETTINGS && preferences.setsMasterSwitch() &&
+               preferences[RuleOption.masterSwitch] == MasterSwitch.SHOW
          },
          // Later rules override earlier ones, so the last one that sets the master switch is the one in effect.
          masterSwitchRule = matchingRules.lastOrNull { (_, _, preferences) -> preferences.setsMasterSwitch() }

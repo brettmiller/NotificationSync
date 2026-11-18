@@ -471,6 +471,33 @@ class NotificationProcessorTest {
    }
 
    @Test
+   fun `A matching rule without a master switch is not an explicit show rule`() = runTest {
+      val ruleId = rulesRepository.insert("Teams channel vibration")
+      rulesRepository.updateRulePreferences(
+         ruleId,
+         RuleOption.conditionAppPackage setTo "com.microsoft.teams",
+         RuleOption.conditionNotificationChannels setTo setOf("messages"),
+         RuleOption.vibrationPattern setTo "100",
+      )
+
+      val notification = ParsedNotification(
+         "key",
+         "com.microsoft.teams",
+         "Teams",
+         "Chat",
+         "Message",
+         Instant.ofEpochSecond(1_767_554_305),
+         isSilent = true,
+         channel = "messages",
+      )
+
+      processor.onNotificationPosted(notification)
+
+      processor.pollNextVibration().shouldBeNull()
+      historyInserter.insertedEntries.shouldHaveSize(1).first().muteReason shouldBe MuteReason.SILENT_NOTIFICATION
+   }
+
+   @Test
    fun `It should not vibrate for the loud but filtered by dnd notifications by default`() = runTest {
       val notification = ParsedNotification(
          "key",
