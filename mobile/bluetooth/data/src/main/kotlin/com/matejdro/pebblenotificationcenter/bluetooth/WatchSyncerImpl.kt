@@ -259,6 +259,10 @@ class WatchSyncerImpl(
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchDarkMode]) 1 else 0)
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchGroupSections]) 1 else 0)
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchStackApps]) 1 else 0)
+            // Bytes 11-13 are reserved (always 0) so the highlight colour sits at byte 14.
+            buffer.writeUShort(0u)
+            buffer.writeByte(0)
+            buffer.writeByte(preferences[GlobalPreferenceKeys.watchListHighlight].coerceIn(0, 5))
 
             bucketSyncRepository.updateBucket(
                1u,

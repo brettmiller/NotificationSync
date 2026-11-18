@@ -42,6 +42,12 @@ object GlobalPreferenceKeys {
    /** White text on black on the watch, like PebbleOS dark mode. */
    val watchDarkMode = BooleanPreferenceKeyWithDefault("watch_dark_mode", false)
 
+   /**
+    * Selected row colour in the watch list, as sent to the watch: 0 = Automatic (Oxford blue light, Cobalt blue
+    * dark), 1 = Oxford blue, 2 = Cobalt blue, 3 = Dark grey, 4 = Imperial purple, 5 = Folly.
+    */
+   val watchListHighlight = IntPreferenceKeyWithDefault("watch_list_highlight", 0)
+
    /** Watch list in the phone's sections (Conversations, Notifications, Silent) with headers. */
    val watchGroupSections = BooleanPreferenceKeyWithDefault("watch_group_sections", true)
 

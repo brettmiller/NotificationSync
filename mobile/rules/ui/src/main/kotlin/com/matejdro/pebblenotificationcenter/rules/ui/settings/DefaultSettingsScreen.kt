@@ -305,6 +305,10 @@ private fun DefaultSettingsContent(
                checked = globalPreferences[GlobalPreferenceKeys.watchDarkMode],
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchDarkMode, it) },
             )
+            HighlightColourRow(
+               selected = globalPreferences[GlobalPreferenceKeys.watchListHighlight],
+               onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchListHighlight, it) },
+            )
             NumberRow(
                title = "Auto-close",
                description = "Close a popped-up notification after this long, so the watch goes back to your watchface.",
