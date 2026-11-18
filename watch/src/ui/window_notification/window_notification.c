@@ -875,13 +875,20 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         draw_stack_line(ctx, cell_layer, bounds, row_index, inset);
     }
 
-    if (icon != NULL)
+    if (app_icon != NULL || icon != NULL)
     {
         GRect box = bounds;
         box.origin.x += inset;
         GRect icon_rect = {.size = icon_size};
         grect_align(&icon_rect, &box, GAlignLeft, false);
-        theme_draw_icon(ctx, icon, icon_rect.origin, highlighted);
+        if (app_icon != NULL)
+        {
+            theme_draw_bitmap_icon(ctx, app_icon, icon_rect.origin, highlighted);
+        }
+        else
+        {
+            theme_draw_icon(ctx, icon, icon_rect.origin, highlighted);
+        }
     }
 
     if (row->kind == ROW_STACK)
