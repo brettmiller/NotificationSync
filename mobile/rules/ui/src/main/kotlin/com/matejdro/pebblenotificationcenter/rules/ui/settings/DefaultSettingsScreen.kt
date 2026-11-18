@@ -636,8 +636,7 @@ private fun TextSizeRow(
       supportingContent = {
          Column {
             Text(
-               "How big notification text is on the watch, in PebbleOS's own fonts. Match watch follows the " +
-                  "watch's own text size setting."
+               "How big notification text is on the watch. Match watch follows the watch's own text size setting."
             )
             FlowRow(
                horizontalArrangement = Arrangement.spacedBy(8.dp),
