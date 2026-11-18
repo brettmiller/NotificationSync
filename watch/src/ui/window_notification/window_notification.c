@@ -13,7 +13,8 @@
 #include "connection/packets.h"
 #include "commons/connection/bucket_sync.h"
 
-#define DEFAULT_LIST_HIGHLIGHT GColorFolly
+// Not PebbleOS's Folly: white text on Oxford blue reads at ~18:1 contrast, on Folly only 3.9:1.
+#define DEFAULT_LIST_HIGHLIGHT GColorOxfordBlue
 #define LIST_CELL_HEIGHT 46
 #define MAX_DEFERRED_VIBE_SEGMENTS 16
 // If the phone never answers a launch, stop showing the splash and show what we have.
