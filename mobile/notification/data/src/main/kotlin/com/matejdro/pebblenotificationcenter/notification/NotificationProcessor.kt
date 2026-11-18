@@ -174,7 +174,13 @@ class NotificationProcessor(
       val hideReason = shouldHide(notification, settings) ?: categoryHideReason(notification)
       if (hideReason != null) {
          insertHistoryOnce(notification.key, suppressVibration) {
-            historyInserter.insertHistoryEntry(notification, affectedRules, hideReason, null)
+            historyInserter.insertHistoryEntry(
+               notification,
+               affectedRules,
+               hideReason,
+               null,
+               resolvedRules.masterSwitchRule,
+            )
          }
          onNotificationDismissed(notification.key)
          hiddenNotifications[notification.key] = notification to settings
@@ -254,7 +260,13 @@ class NotificationProcessor(
       }
 
       insertHistoryOnce(notification.key, suppressVibration) {
-         historyInserter.insertHistoryEntry(regexReplacedParsedNotification, affectedRules, null, muteReason)
+         historyInserter.insertHistoryEntry(
+            regexReplacedParsedNotification,
+            affectedRules,
+            null,
+            muteReason,
+            resolvedRules.masterSwitchRule,
+         )
       }
    }
 

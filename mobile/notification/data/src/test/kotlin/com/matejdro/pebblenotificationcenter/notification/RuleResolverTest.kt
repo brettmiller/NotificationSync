@@ -771,6 +771,64 @@ class RuleResolverTest {
          MasterSwitch.SHOW
    }
 
+   @Test
+   fun `The deciding master switch rule is the last matching rule that sets one`() = runTest {
+      insertAppAndGroupRules()
+
+      resolver.resolveRules(groupedNotification(group = "high")).masterSwitchRule shouldBe MasterSwitchRule.ChannelGroup
+      resolver.resolveRules(groupedNotification(group = "low")).masterSwitchRule shouldBe MasterSwitchRule.App
+      resolver.resolveRules(groupedNotification(group = "low").copy(pkg = "com.other")).masterSwitchRule shouldBe
+         MasterSwitchRule.Default
+
+      rulesRepository.insert("Channel")
+      rulesRepository.updateRulePreferences(
+         4,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannels setTo setOf("immediately"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE
+      )
+      resolver.resolveRules(groupedNotification(group = "high")).masterSwitchRule shouldBe MasterSwitchRule.Channel
+   }
+
+   @Test
+   fun `A later rule that doesn't set the master switch doesn't decide it`() = runTest {
+      insertAppAndGroupRules()
+      rulesRepository.insert("Vibration only")
+      rulesRepository.updateRulePreferences(
+         4,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannels setTo setOf("immediately"),
+         RuleOption.vibrationPattern setTo "100",
+      )
+
+      resolver.resolveRules(groupedNotification(group = "high")).masterSwitchRule shouldBe MasterSwitchRule.ChannelGroup
+   }
+
+   @Test
+   fun `Rules with other conditions decide the master switch by name`() = runTest {
+      insertAppAndGroupRules()
+      rulesRepository.insert("Two channels")
+      rulesRepository.insert("Spam filter")
+      rulesRepository.updateRulePreferences(
+         4,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannels setTo setOf("immediately", "later"),
+         RuleOption.masterSwitch setTo MasterSwitch.MUTE
+      )
+
+      resolver.resolveRules(groupedNotification(group = null)).masterSwitchRule shouldBe
+         MasterSwitchRule.Named("Two channels")
+
+      rulesRepository.updateRulePreferences(
+         5,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionWhitelistRegexes setTo setOf("Title"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE
+      )
+      resolver.resolveRules(groupedNotification(group = null)).masterSwitchRule shouldBe
+         MasterSwitchRule.Named("Spam filter")
+   }
+
    private suspend fun insertAppAndGroupRules() {
       rulesRepository.insert("Default Rule")
       rulesRepository.insert("App")

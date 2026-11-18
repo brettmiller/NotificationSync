@@ -33,19 +33,40 @@ class RuleResolver(private val rulesRepository: RulesRepository) {
    }
 
    fun resolveRules(notification: ParsedNotification, snapshot: RuleSnapshot): ResolvedRules {
-      val matchingRules = snapshot.rules.mapNotNull { (id, name, preferences) ->
-         val nameIfNotDefault = name.takeIf { id != RULE_ID_DEFAULT_SETTINGS }
-
-         (nameIfNotDefault to preferences).takeIf { id == RULE_ID_DEFAULT_SETTINGS || preferences.matches(notification) }
+      val matchingRules = snapshot.rules.filter { (id, _, preferences) ->
+         id == RULE_ID_DEFAULT_SETTINGS || preferences.matches(notification)
       }
 
       return ResolvedRules(
-         involvedRules = matchingRules.mapNotNull { (name, _) -> name },
-         preferences = matchingRules.map { (_, preferences) -> preferences }.fold(emptyPreferences(), Preferences::plus),
-         hasExplicitShowRule = matchingRules.any { (name, preferences) ->
-            name != null && preferences[RuleOption.masterSwitch] == MasterSwitch.SHOW
+         involvedRules = matchingRules.mapNotNull { (id, name, _) -> name.takeIf { id != RULE_ID_DEFAULT_SETTINGS } },
+         preferences = matchingRules.map { (_, _, preferences) -> preferences }.fold(emptyPreferences(), Preferences::plus),
+         hasExplicitShowRule = matchingRules.any { (id, _, preferences) ->
+            id != RULE_ID_DEFAULT_SETTINGS && preferences[RuleOption.masterSwitch] == MasterSwitch.SHOW
          },
+         // Later rules override earlier ones, so the last one that sets the master switch is the one in effect.
+         masterSwitchRule = matchingRules.lastOrNull { (_, _, preferences) -> preferences.setsMasterSwitch() }
+            ?.let { (id, name, preferences) -> preferences.toMasterSwitchRule(id, name) },
       )
+   }
+
+   private fun Preferences.setsMasterSwitch(): Boolean = RuleOption.masterSwitch.key in this
+
+   // Names the rules the Rules tab and History write by what they target; any other rule by its name.
+   private fun Preferences.toMasterSwitchRule(id: Int, name: String): MasterSwitchRule {
+      val packageName = this[RuleOption.conditionAppPackage]
+      val groups = this[RuleOption.conditionNotificationChannelGroups]
+      val channels = this[RuleOption.conditionNotificationChannels]
+      val hasRegex = this[RuleOption.conditionWhitelistRegexes].isNotEmpty() ||
+         this[RuleOption.conditionBlacklistRegexes].isNotEmpty()
+      if (id == RULE_ID_DEFAULT_SETTINGS) return MasterSwitchRule.Default
+      if (packageName == null || hasRegex) return MasterSwitchRule.Named(name)
+
+      return when {
+         groups.isEmpty() && channels.isEmpty() -> MasterSwitchRule.App
+         groups.size == 1 && channels.isEmpty() -> MasterSwitchRule.ChannelGroup
+         groups.isEmpty() && channels.size == 1 -> MasterSwitchRule.Channel
+         else -> MasterSwitchRule.Named(name)
+      }
    }
 
    private fun Preferences.matches(notification: ParsedNotification): Boolean {
@@ -92,7 +113,20 @@ data class ResolvedRules(
    val involvedRules: List<String>,
    val preferences: Preferences,
    val hasExplicitShowRule: Boolean,
+   val masterSwitchRule: MasterSwitchRule?,
 )
+
+/**
+ * The rule whose master switch is in effect. The app, group and channel rules matched, so they target the notification's
+ * own app, group or channel.
+ */
+sealed interface MasterSwitchRule {
+   data object Default : MasterSwitchRule
+   data object App : MasterSwitchRule
+   data object ChannelGroup : MasterSwitchRule
+   data object Channel : MasterSwitchRule
+   data class Named(val name: String) : MasterSwitchRule
+}
 
 private fun ParsedNotification.containsRegex(regex: Regex): Boolean {
    return regex.containsMatchIn(title) || regex.containsMatchIn(subtitle) || regex.containsMatchIn(body)

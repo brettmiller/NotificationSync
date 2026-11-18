@@ -770,7 +770,10 @@ class NotificationProcessorTest {
       processor.onNotificationPosted(notification)
 
       watchSyncer.syncedNotifications.shouldBeEmpty()
-      historyInserter.insertedEntries.shouldHaveSize(1).first().hideReason shouldBe HideReason.MASTER_SWITCH
+      historyInserter.insertedEntries.shouldHaveSize(1).first().apply {
+         hideReason shouldBe HideReason.MASTER_SWITCH
+         masterSwitchRule shouldBe MasterSwitchRule.Default
+      }
    }
 
    @Test
@@ -795,7 +798,10 @@ class NotificationProcessorTest {
 
       openController.watchappOpened shouldBe false
       processor.pollNextVibration().shouldBeNull()
-      historyInserter.insertedEntries.shouldHaveSize(1).first().muteReason shouldBe MuteReason.MASTER_SWITCH
+      historyInserter.insertedEntries.shouldHaveSize(1).first().apply {
+         muteReason shouldBe MuteReason.MASTER_SWITCH
+         masterSwitchRule shouldBe MasterSwitchRule.Default
+      }
    }
 
    @Test
@@ -1695,6 +1701,7 @@ class NotificationProcessorTest {
          FakeHistoryInserter.InsertedEntry(
             notification,
             emptyList(),
+            null,
             null,
             null,
          )

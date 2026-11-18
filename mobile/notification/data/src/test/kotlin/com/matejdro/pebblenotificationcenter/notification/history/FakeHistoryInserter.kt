@@ -1,5 +1,6 @@
 package com.matejdro.pebblenotificationcenter.notification.history
 
+import com.matejdro.pebblenotificationcenter.notification.MasterSwitchRule
 import com.matejdro.pebblenotificationcenter.notification.model.ParsedNotification
 
 class FakeHistoryInserter : HistoryInserter {
@@ -10,8 +11,9 @@ class FakeHistoryInserter : HistoryInserter {
       affectedRules: List<String>,
       hideReason: HideReason?,
       muteReason: MuteReason?,
+      masterSwitchRule: MasterSwitchRule?,
    ) {
-      insertedEntries += InsertedEntry(notification, affectedRules, hideReason, muteReason)
+      insertedEntries += InsertedEntry(notification, affectedRules, hideReason, muteReason, masterSwitchRule)
    }
 
    data class InsertedEntry(
@@ -19,5 +21,6 @@ class FakeHistoryInserter : HistoryInserter {
       val affectedRules: List<String>,
       val hideReason: HideReason?,
       val muteReason: MuteReason?,
+      val masterSwitchRule: MasterSwitchRule?,
    )
 }
