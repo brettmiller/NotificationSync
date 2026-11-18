@@ -62,6 +62,7 @@ object GlobalPreferenceKeys {
 
    /** Up on the first list row goes to the last and down on the last goes to the first. */
    val watchWrapNavigation = BooleanPreferenceKeyWithDefault("watch_wrap_navigation", false)
+
    /** App stacks start expanded when the watch list opens (only with [watchStackApps]). */
    val watchStacksStartOpen = BooleanPreferenceKeyWithDefault("watch_stacks_start_open", false)
 
