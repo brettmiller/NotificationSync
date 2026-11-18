@@ -15,8 +15,6 @@
 #define ROW_MIN_HEIGHT 32
 #define TEXT_INSET PBL_IF_ROUND_ELSE(36, 6)
 #define TEXT_ALIGNMENT PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft)
-// Same Oxford blue as the notification list's selection (white text reads far better than on Folly).
-#define HIGHLIGHT GColorOxfordBlue
 // Same auto-repeat interval as PebbleOS's own MenuLayer.
 #define BUTTON_REPEAT_MS 100
 
@@ -195,7 +193,7 @@ static void window_load(Window* loaded)
     });
     menu_layer_set_normal_colors(menu_layer, theme_bg(), theme_fg());
     // Black and white watches highlight with the text colour, like the notification list.
-    menu_layer_set_highlight_colors(menu_layer, PBL_IF_COLOR_ELSE(HIGHLIGHT, theme_fg()),
+    menu_layer_set_highlight_colors(menu_layer, list_highlight_color(),
                                     PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()));
     menu_layer_set_click_config_onto_window(menu_layer, loaded);
     // Up and down are replaced so the ends can wrap around; everything else stays the MenuLayer's.

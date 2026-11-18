@@ -19,8 +19,6 @@
 #include "connection/packets.h"
 #include "commons/connection/bucket_sync.h"
 
-// Not PebbleOS's Folly: white text on Oxford blue reads at ~18:1 contrast, on Folly only 3.9:1.
-#define DEFAULT_LIST_HIGHLIGHT GColorOxfordBlue
 #define MAX_DEFERRED_VIBE_SEGMENTS 16
 // If the phone never answers a launch, stop showing the splash and show what we have.
 #define PHONE_LAUNCH_TIMEOUT_MS 6000
@@ -862,7 +860,7 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     {
         // Apps can't set a clip box, so cover the text that scrolled past either side before the icon, stack line
         // and count go on top.
-        graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(DEFAULT_LIST_HIGHLIGHT, theme_fg()));
+        graphics_context_set_fill_color(ctx, list_highlight_color());
         graphics_fill_rect(ctx, GRect(0, bounds.origin.y, text_box.origin.x, bounds.size.h), 0, GCornerNone);
         const int16_t text_right = text_box.origin.x + text_box.size.w;
         graphics_fill_rect(ctx, GRect(text_right, bounds.origin.y, bounds.size.w - text_right, bounds.size.h), 0,
