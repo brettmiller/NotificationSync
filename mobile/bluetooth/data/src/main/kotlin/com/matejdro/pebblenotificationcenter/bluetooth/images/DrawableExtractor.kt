@@ -72,7 +72,7 @@ class DrawableExtractorImpl(
       val argb = IntArray(width * height)
       bitmap.getPixels(argb, 0, width, 0, 0, width, height)
       bitmap.recycle()
-      return WatchImageEncoder.encode(argb, width, height, colorWatch)
+      return WatchImageEncoder.encode(argb, width, height, colorWatch, dither = false)
    }
 
    override fun convertIconToBitmapBytes(icon: Icon): ByteArray {

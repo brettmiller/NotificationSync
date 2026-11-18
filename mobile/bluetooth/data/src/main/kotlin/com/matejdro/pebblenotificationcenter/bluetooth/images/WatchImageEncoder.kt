@@ -28,7 +28,7 @@ fun Bitmap.encodeForWatchBand(width: Int, height: Int): WatchImage {
    if (scaled !== this) {
       scaled.recycle()
    }
-   return WatchImageEncoder.encode(argb, width, height, colorWatch = true)
+   return WatchImageEncoder.encode(argb, width, height, colorWatch = true, dither = true)
 }
 
 private fun Bitmap.centerCrop(width: Int, height: Int): Bitmap {
@@ -52,8 +52,8 @@ private fun Bitmap.centerCrop(width: Int, height: Int): Bitmap {
 
 /**
  * Picks the 16 Pebble colours that best cover the image (median cut over the 64 colours the screen can show, weighted
- * by how many pixels land on each) and Floyd–Steinberg dithers the image to them. Black and white watches get just
- * those two. Transparent pixels (app icons) get a clear palette entry of their own.
+ * by how many pixels land on each) and maps the image to them, Floyd–Steinberg dithered when [dither] is set. Black and
+ * white watches get just those two. Transparent pixels (app icons) get a clear palette entry of their own.
  */
 internal object WatchImageEncoder {
    private const val MAX_COLORS = 16
@@ -61,7 +61,7 @@ internal object WatchImageEncoder {
    private const val OPAQUE_ALPHA = 128
    private val MONOCHROME = intArrayOf(0x00, 0x3F)
 
-   fun encode(argb: IntArray, width: Int, height: Int, colorWatch: Boolean): WatchImage {
+   fun encode(argb: IntArray, width: Int, height: Int, colorWatch: Boolean, dither: Boolean): WatchImage {
       val transparent = argb.any { Color.alpha(it) < OPAQUE_ALPHA }
       val palette = if (colorWatch) choosePalette(argb, if (transparent) MAX_COLORS - 1 else MAX_COLORS) else MONOCHROME
       val clearIndex = palette.size
@@ -89,6 +89,8 @@ internal object WatchImageEncoder {
 
             val index = nearest(red, green, blue, paletteRed, paletteGreen, paletteBlue)
             setIndex(pixels, y * stride + x / 2, x, index)
+            // Dithering turns the flat brand colours of a ~25 px app icon into noise; photos need it.
+            if (!dither) continue
 
             val errorRed = red - paletteRed[index]
             val errorGreen = green - paletteGreen[index]
