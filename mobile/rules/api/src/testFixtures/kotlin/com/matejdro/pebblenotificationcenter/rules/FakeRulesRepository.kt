@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferencePair
+import com.matejdro.pebblenotificationcenter.rules.keys.remove
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +77,17 @@ class FakeRulesRepository : RulesRepository {
                for ((key, value) in preferencesToSet) {
                   @Suppress("UNCHECKED_CAST")
                   mutablePrefs[key as PreferenceKeyWithDefault<Any?>] = value
+               }
+            }.toPreferences()
+         }
+   }
+
+   override suspend fun removeRulePreferences(id: Int, vararg keys: PreferenceKeyWithDefault<*>) {
+      preferences.getOrPut(id) { MutableStateFlow(emptyPreferences()) }
+         .update { preference ->
+            preference.toMutablePreferences().also { mutablePrefs ->
+               for (key in keys) {
+                  mutablePrefs.remove(key)
                }
             }.toPreferences()
          }

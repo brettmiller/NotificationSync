@@ -8,10 +8,22 @@
     <string name="history_channel">Channel: %1$s</string>
     <string name="history_group">Group: %1$s</string>
     <string name="create_rule">Create a rule</string>
-    <string name="silence_channel">Silence this channel</string>
+    <string name="silence_channel">Mute this channel</string>
     <string name="hide_channel">Hide this channel</string>
-    <string name="silence_group">Silence this group</string>
+    <string name="silence_group">Mute this group</string>
     <string name="hide_group">Hide this group</string>
-    <string name="silence_app">Silence this app</string>
+    <string name="silence_app">Mute this app</string>
     <string name="hide_app">Hide this app</string>
+    <string name="confirm_mute_channel">Mute channel ‘%1$s’?</string>
+    <string name="confirm_hide_channel">Hide channel ‘%1$s’?</string>
+    <string name="confirm_unmute_channel">Unmute channel ‘%1$s’?</string>
+    <string name="confirm_unhide_channel">Unhide channel ‘%1$s’?</string>
+    <string name="confirm_mute_group">Mute group ‘%1$s’?</string>
+    <string name="confirm_hide_group">Hide group ‘%1$s’?</string>
+    <string name="confirm_unmute_group">Unmute group ‘%1$s’?</string>
+    <string name="confirm_unhide_group">Unhide group ‘%1$s’?</string>
+    <string name="confirm_mute_app">Mute %1$s?</string>
+    <string name="confirm_hide_app">Hide %1$s?</string>
+    <string name="confirm_unmute_app">Unmute %1$s?</string>
+    <string name="confirm_unhide_app">Unhide %1$s?</string>
 </resources>

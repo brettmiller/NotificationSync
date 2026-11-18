@@ -22,6 +22,7 @@ dependencies {
    implementation(projects.commonCompose)
    implementation(projects.notification.api)
    implementation(projects.rules.api)
+   implementation(projects.sharedResources)
    implementation(libs.dispatch)
    implementation(libs.kotlinova.compose)
 

@@ -1,6 +1,7 @@
 package com.matejdro.pebblenotificationcenter.history.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,18 +11,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +52,7 @@ import si.inova.kotlinova.navigation.screens.Screen
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.FormatStyle
+import com.matejdro.pebblenotificationcenter.sharedresources.R as sharedR
 
 @InjectNavigationScreen
 class HistoryScreen(
@@ -52,11 +63,13 @@ class HistoryScreen(
    override fun Content(key: HistoryScreenKey) {
       val state = viewModel.uiState.collectAsStateWithLifecycleAndBlinkingPrevention()
 
+      val activeRules = viewModel.activeRules.collectAsState().value.data.orEmpty()
+
       ProgressErrorSuccessScaffold(
          state::value,
          errorProgressModifier = Modifier.safeDrawingPadding(),
       ) {
-         HistoryScreenContent(it, timeProvider, viewModel::createRule)
+         HistoryScreenContent(it, timeProvider, activeRules, viewModel::loadActiveRules, viewModel::applyRule)
       }
    }
 }
@@ -65,14 +78,23 @@ class HistoryScreen(
 private fun HistoryScreenContent(
    history: List<HistoryEntry>,
    timeProvider: TimeProvider,
-   createRule: (HistoryEntry, HistoryRuleTarget, MasterSwitch) -> Unit,
+   activeRules: Map<HistoryRuleTarget, MasterSwitch>,
+   loadActiveRules: (HistoryEntry) -> Unit,
+   applyRule: (HistoryEntry, HistoryRuleTarget, MasterSwitch?) -> Unit,
    initiallyOpenMenu: HistoryEntry? = null,
 ) {
    LazyColumn(
       contentPadding = WindowInsets.safeDrawing.asPaddingValues(),
    ) {
       itemsWithDivider(history) { historyEntry ->
-         HistoryItem(historyEntry, timeProvider, createRule, menuInitiallyOpen = historyEntry == initiallyOpenMenu)
+         HistoryItem(
+            historyEntry,
+            timeProvider,
+            activeRules,
+            loadActiveRules,
+            applyRule,
+            menuInitiallyOpen = historyEntry == initiallyOpenMenu,
+         )
       }
    }
 }
@@ -81,13 +103,19 @@ private fun HistoryScreenContent(
 private fun HistoryItem(
    historyEntry: HistoryEntry,
    timeProvider: TimeProvider,
-   createRule: (HistoryEntry, HistoryRuleTarget, MasterSwitch) -> Unit,
+   activeRules: Map<HistoryRuleTarget, MasterSwitch>,
+   loadActiveRules: (HistoryEntry) -> Unit,
+   applyRule: (HistoryEntry, HistoryRuleTarget, MasterSwitch?) -> Unit,
    menuInitiallyOpen: Boolean,
 ) {
    var menuOpen by remember { mutableStateOf(menuInitiallyOpen) }
+   var pendingChange by remember { mutableStateOf<PendingRuleChange?>(null) }
    // Entries from test notifications and from before the update have no package, so no rule can target them.
    val clickModifier = if (historyEntry.packageName != null) {
-      Modifier.clickable(onClickLabel = stringResource(R.string.create_rule)) { menuOpen = true }
+      Modifier.clickable(onClickLabel = stringResource(R.string.create_rule)) {
+         loadActiveRules(historyEntry)
+         menuOpen = true
+      }
    } else {
       Modifier
    }
@@ -96,31 +124,135 @@ private fun HistoryItem(
       HistoryItemText(historyEntry, timeProvider, modifier = clickModifier)
       DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
          for (option in ruleOptions(historyEntry)) {
+            val active = activeRules[option.target] == option.masterSwitch
             DropdownMenuItem(
                text = { Text(stringResource(option.label)) },
+               leadingIcon = {
+                  if (active) {
+                     Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+                  } else {
+                     Box(Modifier.size(24.dp))
+                  }
+               },
                onClick = {
                   menuOpen = false
-                  createRule(historyEntry, option.target, option.masterSwitch)
+                  pendingChange = if (active) {
+                     PendingRuleChange(option.target, null, option.undoConfirmation)
+                  } else {
+                     PendingRuleChange(option.target, option.masterSwitch, option.confirmation)
+                  }
                },
+               modifier = Modifier
+                  .semantics { selected = active }
+                  .then(if (active) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier),
             )
          }
       }
    }
+
+   pendingChange?.let { change ->
+      AlertDialog(
+         onDismissRequest = { pendingChange = null },
+         text = { Text(stringResource(change.confirmation, targetName(historyEntry, change.target))) },
+         confirmButton = {
+            TextButton(onClick = {
+               pendingChange = null
+               applyRule(historyEntry, change.target, change.masterSwitch)
+            }) {
+               Text(stringResource(sharedR.string.ok))
+            }
+         },
+         dismissButton = {
+            TextButton(onClick = { pendingChange = null }) {
+               Text(stringResource(sharedR.string.cancel))
+            }
+         },
+      )
+   }
 }
 
-private class RuleMenuOption(@StringRes val label: Int, val target: HistoryRuleTarget, val masterSwitch: MasterSwitch)
+/** [masterSwitch] null takes the target's master switch out again. */
+private class PendingRuleChange(
+   val target: HistoryRuleTarget,
+   val masterSwitch: MasterSwitch?,
+   @StringRes val confirmation: Int,
+)
+
+private class RuleMenuOption(
+   @StringRes val label: Int,
+   val target: HistoryRuleTarget,
+   val masterSwitch: MasterSwitch,
+   @StringRes val confirmation: Int,
+   @StringRes val undoConfirmation: Int,
+)
 
 private fun ruleOptions(entry: HistoryEntry): List<RuleMenuOption> = buildList {
    if (entry.channelId != null) {
-      add(RuleMenuOption(R.string.silence_channel, HistoryRuleTarget.CHANNEL, MasterSwitch.MUTE))
-      add(RuleMenuOption(R.string.hide_channel, HistoryRuleTarget.CHANNEL, MasterSwitch.HIDE))
+      add(
+         RuleMenuOption(
+            R.string.silence_channel,
+            HistoryRuleTarget.CHANNEL,
+            MasterSwitch.MUTE,
+            R.string.confirm_mute_channel,
+            R.string.confirm_unmute_channel,
+         )
+      )
+      add(
+         RuleMenuOption(
+            R.string.hide_channel,
+            HistoryRuleTarget.CHANNEL,
+            MasterSwitch.HIDE,
+            R.string.confirm_hide_channel,
+            R.string.confirm_unhide_channel,
+         )
+      )
    }
    if (entry.channelGroupId != null) {
-      add(RuleMenuOption(R.string.silence_group, HistoryRuleTarget.GROUP, MasterSwitch.MUTE))
-      add(RuleMenuOption(R.string.hide_group, HistoryRuleTarget.GROUP, MasterSwitch.HIDE))
+      add(
+         RuleMenuOption(
+            R.string.silence_group,
+            HistoryRuleTarget.GROUP,
+            MasterSwitch.MUTE,
+            R.string.confirm_mute_group,
+            R.string.confirm_unmute_group,
+         )
+      )
+      add(
+         RuleMenuOption(
+            R.string.hide_group,
+            HistoryRuleTarget.GROUP,
+            MasterSwitch.HIDE,
+            R.string.confirm_hide_group,
+            R.string.confirm_unhide_group,
+         )
+      )
    }
-   add(RuleMenuOption(R.string.silence_app, HistoryRuleTarget.APP, MasterSwitch.MUTE))
-   add(RuleMenuOption(R.string.hide_app, HistoryRuleTarget.APP, MasterSwitch.HIDE))
+   add(
+      RuleMenuOption(
+         R.string.silence_app,
+         HistoryRuleTarget.APP,
+         MasterSwitch.MUTE,
+         R.string.confirm_mute_app,
+         R.string.confirm_unmute_app,
+      )
+   )
+   add(
+      RuleMenuOption(
+         R.string.hide_app,
+         HistoryRuleTarget.APP,
+         MasterSwitch.HIDE,
+         R.string.confirm_hide_app,
+         R.string.confirm_unhide_app,
+      )
+   )
+}
+
+private fun targetName(entry: HistoryEntry, target: HistoryRuleTarget): String {
+   return when (target) {
+      HistoryRuleTarget.CHANNEL -> entry.channelName ?: entry.channelId.orEmpty()
+      HistoryRuleTarget.GROUP -> entry.channelGroupName ?: entry.channelGroupId.orEmpty()
+      HistoryRuleTarget.APP -> entry.notificationTitle.ifBlank { entry.packageName.orEmpty() }
+   }
 }
 
 @Composable
@@ -204,7 +336,9 @@ internal fun HistoryScreenPreview() {
             FakeAndroidTimeProvider(
                currentTimezone = { ZoneId.of("Europe/Berlin") }
             ),
-            createRule = { _, _, _ -> },
+            activeRules = emptyMap(),
+            loadActiveRules = {},
+            applyRule = { _, _, _ -> },
          )
       }
    }
@@ -226,7 +360,9 @@ internal fun HistoryEntryMenuPreview() {
          HistoryScreenContent(
             listOf(entry),
             FakeAndroidTimeProvider(currentTimezone = { ZoneId.of("Europe/Berlin") }),
-            createRule = { _, _, _ -> },
+            activeRules = mapOf(HistoryRuleTarget.CHANNEL to MasterSwitch.MUTE),
+            loadActiveRules = {},
+            applyRule = { _, _, _ -> },
             initiallyOpenMenu = entry,
          )
       }

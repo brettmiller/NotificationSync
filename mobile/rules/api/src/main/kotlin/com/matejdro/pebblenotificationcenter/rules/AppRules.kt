@@ -55,6 +55,41 @@ suspend fun RulesRepository.setChannelRule(
    return ruleId
 }
 
+/**
+ * The master switch set by the app's own rule, or by its rule for [groupId] or [channelId] when one is given (the
+ * rules the setters above write). Null when there is no such rule or it doesn't set the master switch.
+ */
+suspend fun RulesRepository.getMasterSwitch(
+   packageName: String,
+   groupId: String? = null,
+   channelId: String? = null,
+): MasterSwitch? {
+   val ruleId = findRule(packageName, setOfNotNull(groupId), setOfNotNull(channelId)) ?: return null
+   val preferences = getRulePreferences(ruleId).first()
+   return preferences[RuleOption.masterSwitch].takeIf { RuleOption.masterSwitch.key in preferences }
+}
+
+/**
+ * Takes the master switch out of the rule [getMasterSwitch] reads, so the broader rules decide again. The rule's other
+ * settings stay; a rule that held nothing but its target and the master switch is deleted.
+ */
+suspend fun RulesRepository.clearMasterSwitch(packageName: String, groupId: String? = null, channelId: String? = null) {
+   val ruleId = findRule(packageName, setOfNotNull(groupId), setOfNotNull(channelId)) ?: return
+   val otherSettings = getRulePreferences(ruleId).first().asMap().keys - targetAndMasterSwitchKeys
+   if (otherSettings.isEmpty()) {
+      delete(ruleId)
+   } else {
+      removeRulePreferences(ruleId, RuleOption.masterSwitch)
+   }
+}
+
+private val targetAndMasterSwitchKeys = setOf(
+   RuleOption.conditionAppPackage.key,
+   RuleOption.conditionNotificationChannelGroups.key,
+   RuleOption.conditionNotificationChannels.key,
+   RuleOption.masterSwitch.key,
+)
+
 private suspend fun RulesRepository.findRule(packageName: String, groups: Set<String>, channels: Set<String>): Int? {
    return getAllRules().lastOrNull { rule ->
       val preferences = getRulePreferences(rule.id).first()

@@ -9,6 +9,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferencePair
+import com.matejdro.pebblenotificationcenter.rules.keys.remove
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import com.matejdro.pebblenotificationcenter.rules.sqldelight.generated.DbRuleQueries
 import com.matejdro.pebblenotificationcenter.rules.util.DatastoreFactory
@@ -112,6 +113,14 @@ class RulesRepositoryImpl(
          for ((key, value) in preferencesToSet) {
             @Suppress("UNCHECKED_CAST")
             mutablePrefs[key as PreferenceKeyWithDefault<Any?>] = value
+         }
+      }
+   }
+
+   override suspend fun removeRulePreferences(id: Int, vararg keys: PreferenceKeyWithDefault<*>) {
+      getDataStore(id).edit { mutablePrefs ->
+         for (key in keys) {
+            mutablePrefs.remove(key)
          }
       }
    }
