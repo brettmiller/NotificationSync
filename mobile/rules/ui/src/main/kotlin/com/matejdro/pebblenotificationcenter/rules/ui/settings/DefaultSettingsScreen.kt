@@ -488,8 +488,8 @@ private fun DefaultSettingsContent(
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.stockPebbleOsNotifications, it) },
             )
             ValueRow(
-               title = "Rule editor",
-               description = "Every option for the default rule, including fonts and lower-level transforms.",
+               title = "Edit default rule",
+               description = "Every option for the default rule, including ones not on this screen.",
                value = null,
                onClick = {
                   navigator.navigate(OpenScreenOrReplaceExistingType(RuleDetailsScreenKey(RULE_ID_DEFAULT_SETTINGS)))
