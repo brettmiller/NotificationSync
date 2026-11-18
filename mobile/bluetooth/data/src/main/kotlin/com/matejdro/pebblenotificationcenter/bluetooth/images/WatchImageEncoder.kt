@@ -61,6 +61,23 @@ internal object WatchImageEncoder {
    private const val OPAQUE_ALPHA = 128
    private val MONOCHROME = intArrayOf(0x00, 0x3F)
 
+   /**
+    * Clears pixels outside the circle inscribed in the image, the way launchers mask app icons. A pixel stays when its
+    * centre is inside, which matches an anti-aliased mask thresholded at half coverage, as [encode] does with alpha.
+    */
+   fun cutToCircle(argb: IntArray, width: Int, height: Int) {
+      val radius = minOf(width, height) / 2.0
+      for (y in 0 until height) {
+         for (x in 0 until width) {
+            val dx = x + 0.5 - width / 2.0
+            val dy = y + 0.5 - height / 2.0
+            if (dx * dx + dy * dy > radius * radius) {
+               argb[y * width + x] = Color.TRANSPARENT
+            }
+         }
+      }
+   }
+
    fun encode(argb: IntArray, width: Int, height: Int, colorWatch: Boolean, dither: Boolean): WatchImage {
       val transparent = argb.any { Color.alpha(it) < OPAQUE_ALPHA }
       val palette = if (colorWatch) choosePalette(argb, if (transparent) MAX_COLORS - 1 else MAX_COLORS) else MONOCHROME

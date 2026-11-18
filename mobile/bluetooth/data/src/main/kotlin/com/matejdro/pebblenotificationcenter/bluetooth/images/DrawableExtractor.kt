@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.content.pm.PackageManager
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
@@ -61,8 +62,9 @@ class DrawableExtractorImpl(
       val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
       val canvas = Canvas(bitmap)
       drawable.setBounds(0, 0, width, height)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable) {
-         // Unmasked layers fill the square the launcher crops from; the mask shape depends on the launcher.
+      val adaptive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable
+      if (adaptive) {
+         // Unmasked layers fill the square the launcher crops from; cut to a circle below.
          drawable.background?.draw(canvas)
          drawable.foreground?.draw(canvas)
       } else {
@@ -72,6 +74,10 @@ class DrawableExtractorImpl(
       val argb = IntArray(width * height)
       bitmap.getPixels(argb, 0, width, 0, 0, width, height)
       bitmap.recycle()
+      // Legacy icons with transparency already have their own shape; a circle would clip it.
+      if (adaptive || argb.all { Color.alpha(it) == OPAQUE }) {
+         WatchImageEncoder.cutToCircle(argb, width, height)
+      }
       return WatchImageEncoder.encode(argb, width, height, colorWatch, dither = false)
    }
 
@@ -110,3 +116,5 @@ class DrawableExtractorImpl(
       }
    }
 }
+
+private const val OPAQUE = 255
