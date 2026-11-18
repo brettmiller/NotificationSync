@@ -32,7 +32,7 @@ class RulesRepositoryImplTest {
    fun `Return starting rule by default`() = scope.runTest {
       repo.getAll().test {
          runCurrent()
-         expectMostRecentItem() shouldBeSuccessWithData listOf(RuleMetadata(1, "Default Settings"))
+         expectMostRecentItem() shouldBeSuccessWithData listOf(RuleMetadata(1, "Default rule"))
       }
    }
 
@@ -45,7 +45,7 @@ class RulesRepositoryImplTest {
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
-            RuleMetadata(1, "Default Settings"),
+            RuleMetadata(1, "Default rule"),
             RuleMetadata(2, "Rule A")
          )
       }
@@ -73,7 +73,7 @@ class RulesRepositoryImplTest {
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
-            RuleMetadata(1, "Default Settings"),
+            RuleMetadata(1, "Default rule"),
             RuleMetadata(2, "Rule B")
          )
       }
@@ -91,8 +91,28 @@ class RulesRepositoryImplTest {
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
-            RuleMetadata(1, "Default Settings"),
+            RuleMetadata(1, "Default rule"),
          )
+      }
+   }
+
+   @Test
+   fun `Rename a default rule still stored as Default Settings`() = scope.runTest {
+      repo.insert("Default Settings")
+
+      repo.getAll().test {
+         runCurrent()
+         expectMostRecentItem() shouldBeSuccessWithData listOf(RuleMetadata(1, "Default rule"))
+      }
+   }
+
+   @Test
+   fun `Keep a name the user gave the default rule`() = scope.runTest {
+      repo.insert("My defaults")
+
+      repo.getAll().test {
+         runCurrent()
+         expectMostRecentItem() shouldBeSuccessWithData listOf(RuleMetadata(1, "My defaults"))
       }
    }
 
@@ -124,7 +144,7 @@ class RulesRepositoryImplTest {
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
-            RuleMetadata(1, "Default Settings"),
+            RuleMetadata(1, "Default rule"),
             RuleMetadata(2, "Rule A"),
             RuleMetadata(4, "Rule C"),
             RuleMetadata(5, "Rule D"),
@@ -148,7 +168,7 @@ class RulesRepositoryImplTest {
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
-            RuleMetadata(1, "Default Settings"),
+            RuleMetadata(1, "Default rule"),
             RuleMetadata(2, "Rule A"),
             RuleMetadata(5, "Rule D"),
             RuleMetadata(3, "Rule B"),
@@ -195,7 +215,7 @@ class RulesRepositoryImplTest {
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
-            RuleMetadata(1, "Default Settings"),
+            RuleMetadata(1, "Default rule"),
             RuleMetadata(4, "Rule C"),
             RuleMetadata(2, "Rule A"),
             RuleMetadata(5, "Rule D"),
@@ -355,7 +375,7 @@ class RulesRepositoryImplTest {
          runCurrent()
 
          expectMostRecentItem() shouldBeSuccessWithData listOf(
-            RuleMetadata(1, "Default Settings"),
+            RuleMetadata(1, "Default rule"),
             RuleMetadata(2, "Rule A"),
             RuleMetadata(3, "Copy of A"),
          )

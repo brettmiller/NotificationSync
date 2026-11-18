@@ -44,7 +44,10 @@ class RulesRepositoryImpl(
          val list = query.awaitAsList()
 
          if (list.isEmpty()) {
-            insert("Default Settings")
+            insert(DEFAULT_RULE_NAME)
+         } else if (list.any { it.id == RULE_ID_DEFAULT_SETTINGS.toLong() && it.name == OLD_DEFAULT_RULE_NAME }) {
+            // Older installs stored this name; a name the user picked is left alone
+            queries.update(DEFAULT_RULE_NAME, RULE_ID_DEFAULT_SETTINGS.toLong())
          }
 
          Outcome.Success(list.map { it.toRuleMetadata() })
@@ -124,3 +127,6 @@ class RulesRepositoryImpl(
       return newRuleId
    }
 }
+
+private const val DEFAULT_RULE_NAME = "Default rule"
+private const val OLD_DEFAULT_RULE_NAME = "Default Settings"
