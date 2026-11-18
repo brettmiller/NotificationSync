@@ -547,6 +547,8 @@ class WatchSyncerImplTest {
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
+                  0,
+                  0, // Auto-close when opened manually: off
                )
             )
          )
