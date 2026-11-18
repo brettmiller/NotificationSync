@@ -93,7 +93,8 @@ static void invert_palette(GBitmap* icon)
 
 void theme_draw_bitmap_icon(GContext* ctx, GBitmap* icon, const GPoint origin, const bool highlighted)
 {
-    const bool inverted = icon_inverted(highlighted);
+    // Swapping black and white corrupts a real icon's colours; black and white watches need it to keep it visible.
+    const bool inverted = PBL_IF_BW_ELSE(icon_inverted(highlighted), false);
     if (inverted)
     {
         invert_palette(icon);

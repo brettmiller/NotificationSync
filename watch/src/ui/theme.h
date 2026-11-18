@@ -23,5 +23,8 @@ GColor theme_secondary(void);
  */
 void theme_draw_icon(GContext* ctx, GDrawCommandImage* icon, GPoint origin, bool highlighted);
 
-/** theme_draw_icon for an app's real icon (palettized bitmap): its black and white swap by the same rules. */
+/**
+ * theme_draw_icon for an app's real icon (palettized bitmap). Colour watches keep its colours; black and white watches
+ * swap its black and white by the same rules.
+ */
 void theme_draw_bitmap_icon(GContext* ctx, GBitmap* icon, GPoint origin, bool highlighted);
