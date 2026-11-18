@@ -9,6 +9,11 @@
 void theme_set_dark(bool dark);
 bool theme_is_dark(void);
 
+/** The phone's Highlight colour setting: 0 = Automatic, then the fixed colours in list_highlight_color(). */
+void theme_set_list_highlight(uint8_t choice);
+/** Selected row in the list. Black and white watches use the text colour. */
+GColor list_highlight_color(void);
+
 /** Card and list background. */
 GColor theme_bg(void);
 /** Main text, arrows and the action button. */

@@ -12,6 +12,32 @@ bool theme_is_dark(void)
     return dark;
 }
 
+static uint8_t list_highlight;
+
+void theme_set_list_highlight(const uint8_t choice)
+{
+    list_highlight = choice;
+}
+
+GColor list_highlight_color(void)
+{
+#if PBL_COLOR
+    // Same order as the phone's GlobalPreferenceKeys.watchListHighlight; 0 and unknown values are Automatic.
+    switch (list_highlight)
+    {
+    case 1: return GColorOxfordBlue;
+    case 2: return GColorCobaltBlue;
+    case 3: return GColorDarkGray;
+    case 4: return GColorImperialPurple;
+    case 5: return GColorFolly;
+    // White text reads at ~18:1 on Oxford blue; on Folly only 3.9:1, so Automatic avoids it.
+    default: return dark ? GColorCobaltBlue : GColorOxfordBlue;
+    }
+#else
+    return theme_fg();
+#endif
+}
+
 GColor theme_bg(void)
 {
     return dark ? GColorBlack : GColorWhite;
