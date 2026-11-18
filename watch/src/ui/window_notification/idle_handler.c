@@ -25,6 +25,8 @@ static bool any_notification_vibrated = false;
 static AppTimer* auto_close_timer = NULL;
 static AppTimer* periodic_vibration_timer = NULL;
 static time_t last_user_interaction_time = 0;
+static const uint32_t NOTIFICATION_VIBRATION_HOLDOFF_MS = 3000;
+static uint32_t last_notification_vibration_ms = 0;
 
 static void cancel_auto_close_timer(void)
 {
@@ -67,9 +69,32 @@ static void maybe_start_periodic_vibration_timer();
 static void maybe_start_auto_close_timer();
 static bool load_config(uint8_t* config, size_t config_size);
 
+// Same rules PebbleOS applies to its own notification vibes (services/notifications/alerts.c).
+bool notification_vibration_allowed(void)
+{
+    if (quiet_time_is_active() || battery_state_service_peek().is_plugged)
+    {
+        return false;
+    }
+
+    // shortcut: wall clock (apps get no uptime ticks), so a clock change can shorten or skip one holdoff.
+    uint16_t ms;
+    const uint32_t now_ms = (uint32_t)time_ms(NULL, &ms) * 1000 + ms;
+    // Unsigned wrap: a clock set backwards gives a huge elapsed, so it vibrates rather than going silent.
+    if (now_ms - last_notification_vibration_ms < NOTIFICATION_VIBRATION_HOLDOFF_MS)
+    {
+        return false;
+    }
+    last_notification_vibration_ms = now_ms;
+    return true;
+}
+
 static void handle_periodic_vibration()
 {
-    vibes_enqueue_custom_pattern(PERIODIC_VIBRATION_PATTERN);
+    if (notification_vibration_allowed())
+    {
+        vibes_enqueue_custom_pattern(PERIODIC_VIBRATION_PATTERN);
+    }
     maybe_start_periodic_vibration_timer();
 }
 
@@ -87,7 +112,8 @@ void idle_handler_register_timers()
 
 static void maybe_start_auto_close_timer()
 {
-    if (launch_reason() != APP_LAUNCH_PHONE)
+    // PebbleOS keeps notification pop-ups up during Quiet Time (its DND auto-dismiss opt-in is unreadable).
+    if (launch_reason() != APP_LAUNCH_PHONE || quiet_time_is_active())
     {
         return;
     }

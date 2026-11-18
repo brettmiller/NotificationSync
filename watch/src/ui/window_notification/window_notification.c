@@ -146,8 +146,12 @@ static void play_vibration(const uint32_t* durations, const uint32_t num_segment
         .durations = (uint32_t*)durations,
         .num_segments = num_segments,
     };
-    vibes_cancel();
-    vibes_enqueue_custom_pattern(pattern);
+    // A suppressed buzz still counts as a new alert so the pop-up and reminder bookkeeping stay the same.
+    if (notification_vibration_allowed())
+    {
+        vibes_cancel();
+        vibes_enqueue_custom_pattern(pattern);
+    }
     idle_handler_notify_received_new_vibration();
 }
 
@@ -1552,7 +1556,7 @@ static void deliver_alert(void)
     }
 
     // The full vibration played on arrival; a tap marks the late screen switch so it doesn't feel random.
-    if (pending_alert_was_held)
+    if (pending_alert_was_held && notification_vibration_allowed())
     {
         vibes_short_pulse();
     }
