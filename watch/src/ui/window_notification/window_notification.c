@@ -64,6 +64,7 @@ static uint8_t last_changed_count;
 
 static uint8_t pending_alert_bucket;
 static AppTimer* pending_alert_timer;
+static bool pending_alert_was_held;
 static uint8_t unacknowledged_alert_bucket;
 static uint8_t exit_when_gone_bucket;
 
@@ -1513,6 +1514,7 @@ void window_notification_ui_open_phone_launch_detail(const uint8_t bucket_id)
 static void cancel_pending_alert(void)
 {
     pending_alert_bucket = 0;
+    pending_alert_was_held = false;
     if (pending_alert_timer != NULL)
     {
         app_timer_cancel(pending_alert_timer);
@@ -1544,10 +1546,16 @@ static void deliver_alert(void)
 
     if (should_hold_alert())
     {
+        pending_alert_was_held = true;
         schedule_alert_retry();
         return;
     }
 
+    // The full vibration played on arrival; a tap marks the late screen switch so it doesn't feel random.
+    if (pending_alert_was_held)
+    {
+        vibes_short_pulse();
+    }
     cancel_pending_alert();
     open_detail(bucket, true);
 }
