@@ -163,7 +163,7 @@ Rarely needed.
 |---|---|
 | **Text replacements** | Rewrite parts of notification text with regular expressions, to trim clutter or bring out what matters. Use `$1`, `$2` to refer to captured groups. |
 | **Stock PebbleOS notifications** | Experimental. Send notifications to the watch's built-in notification list instead of this watch app, for watches without the app installed. |
-| **Rule editor** | Every option of the default rule in the full editor, including the ones not shown on this screen (for example *Apply app pause automatically*). |
+| **Edit default rule** | Every option of the default rule in the full editor, including the ones not shown on this screen (for example *Apply app pause automatically*). |
 | **Reset watch mirror** | Clear the watch's copy of your notifications and rebuild it from the phone. Use it if the watch ever looks out of date. |
 
 ## Rules
