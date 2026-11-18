@@ -15,7 +15,8 @@
 #define ROW_MIN_HEIGHT 32
 #define TEXT_INSET PBL_IF_ROUND_ELSE(36, 6)
 #define TEXT_ALIGNMENT PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft)
-#define HIGHLIGHT GColorFolly
+// Same Oxford blue as the notification list's selection (white text reads far better than on Folly).
+#define HIGHLIGHT GColorOxfordBlue
 // Same auto-repeat interval as PebbleOS's own MenuLayer.
 #define BUTTON_REPEAT_MS 100
 
