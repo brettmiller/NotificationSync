@@ -67,7 +67,7 @@ How the watch tells you about new notifications.
 | ↳ **Use the app's vibration** | When an app sets its own vibration pattern, use it instead. |
 | ↳ **Repeat buzz** | Keep buzzing now and then until you press a button, so you don't miss an important notification. |
 | ↳ **Wait until watchface** | Hold new notifications while you're in another watch app and show them when you go back to the watchface. |
-| ↳ **Don't interrupt reading** | While you're pressing buttons, a new notification joins the list instead of replacing the one you're reading. |
+| ↳ **Don't interrupt reading** | While you're pressing buttons, a new notification joins the list instead of replacing the one you're reading. Once you stop, it pops up with a short tap. |
 | ↳↳ **Reading time** | How many seconds after your last button press you still count as reading. Only shown while Don't interrupt reading is on. |
 | ↳ **Quiet while phone is in use** | Mirror without buzzing while the phone is unlocked, since you're already looking at it. |
 | ↳ **Auto-close** | Close a popped-up notification after this many seconds, so the watch goes back to the watchface. 0 = off. Each button press restarts the countdown. |
@@ -77,7 +77,11 @@ How the watch tells you about new notifications.
 | **Ignore repeats** | Don't buzz again when an app re-posts the same text. |
 | **Catch up after reconnecting** | If notifications arrived while the watch was disconnected, show them when it reconnects. |
 
-When a notification buzzes, the watch also turns on its backlight, like stock PebbleOS. It stays dark during Quiet Time and for notifications that don't buzz.
+Watch alerts follow the same rules as stock PebbleOS:
+
+- No buzzing during the watch's Quiet Time or while it's charging, and at most one buzz every 3 seconds. Pop-ups still appear.
+- During Quiet Time, a pop-up stays on screen until you close it.
+- A new notification turns on the backlight, except during Quiet Time and for notifications that don't buzz.
 
 ### Look
 
@@ -86,10 +90,9 @@ How notifications appear on the watch.
 | Setting | What it does |
 |---|---|
 | **Text size** | Small, Default or Large. Sizes the text in the list, on the notification card and in the card's top bar. |
-| **Sender** | Regular or Bold for the sender / title line. |
-| **Message** | Regular or Bold for the message text. |
 | **Dark mode** | White text on black, to match PebbleOS dark mode. |
-| **Real app icons** | Show each app's own icon in the list and on the card instead of a stock watch icon. On by default. |
+| **Highlight colour** | The colour of the selected row in the watch list. **Automatic (light / dark)** uses Oxford blue, or Cobalt blue with Dark mode on. The other choices are Oxford blue, Cobalt blue, Dark grey, Imperial purple and PebbleOS red. Black-and-white watches use black or white. |
+| **Real app icons** | Show each app's own icon in the list and on the card instead of a stock watch icon. Icons are shown as circles, like on the phone, and keep their colours in Dark mode. On by default. |
 | **Oldest message first** | Show the messages inside a chat in reading order (oldest at the top). See [Chat message order](#chat-message-order). |
 
 #### Chat message order
@@ -274,7 +277,7 @@ Open Notification Sync from the watch menu to see the list of notifications curr
 | Select | Open the notification. On a section header or a closed stack, open or close it. |
 | Back | Leave the app. |
 
-The list uses the **Text size** from Settings → Look. When there's nothing to show, the list says so.
+The list uses the **Text size** from Settings → Look. On rectangular watches, text too long for the selected row scrolls sideways. When there's nothing to show, the list says so.
 
 ### Sections
 
