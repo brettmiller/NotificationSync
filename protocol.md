@@ -162,8 +162,22 @@ Bucket data:
 * Flags (uint8)
   * 0x01 - Watch mute on or off
   * 0x02 - Phone mute on or off
+  * 0x04 - Defer new notifications while the user is interacting
 * Auto close seconds (uint16)
   * 0 means disabled
+* New notification interaction timeout seconds (uint16)
+* Text size (uint8): 0 = Small, 1 = Default, 2 = Large
+* Sender bold (uint8): 1 = on
+* Message bold (uint8): 1 = on
+* Dark mode (uint8): 1 = on
+* Group sections (uint8): 1 = on
+* Stack apps (uint8): 1 = on
+* Reserved (3 bytes, bytes 11-13), always 0
+* List highlight colour (uint8, byte 14), the selected row on colour watches: 0 = Automatic (Oxford blue in light
+  mode, Cobalt blue in dark mode), 1 = Oxford blue, 2 = Cobalt blue, 3 = Dark grey, 4 = Imperial purple, 5 = Folly.
+  Unknown values are Automatic; black and white watches ignore it.
+
+Older phones send a shorter bucket; the watch treats missing trailing bytes as 0.
 
 ## Buckets 2-15
 
