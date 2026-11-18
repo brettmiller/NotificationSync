@@ -26,6 +26,10 @@ bool notification_store_any_wants_periodic_vibration(void) { return false; }
 const NotificationItem* notification_store_item_by_bucket(uint8_t bucket_id) { (void)bucket_id; return NULL; }
 uint8_t window_notification_ui_unacknowledged_alert(void) { return 0; }
 void send_close_me() {}
+static bool fake_quiet_time;
+bool quiet_time_is_active(void) { return fake_quiet_time; }
+BatteryChargeState battery_state_service_peek(void) { return (BatteryChargeState){0}; }
+uint16_t time_ms(time_t* seconds, uint16_t* ms) { if (seconds) *seconds = 0; *ms = 0; return 0; }
 
 // Settings bucket as the phone sends it (WatchSyncerImpl.syncPreferences).
 static void phone_sends(uint16_t popup_seconds, uint16_t manual_seconds, bool includes_manual)
@@ -68,6 +72,14 @@ int main(void)
     open_app(APP_LAUNCH_PHONE);
     assert(!timer_running); // pop-up auto-close off is unaffected by the manual setting
 
-    puts("Idle regressions passed: auto-close by launch reason.");
+    phone_sends(600, 300, true);
+    fake_quiet_time = true;
+    open_app(APP_LAUNCH_PHONE);
+    assert(!timer_running); // Quiet Time keeps pop-ups up, like PebbleOS
+    open_app(APP_LAUNCH_USER);
+    assert(timer_running && timer_delay == 300 * 1000); // a manual open still auto-closes
+    fake_quiet_time = false;
+
+    puts("Idle regressions passed: auto-close by launch reason and Quiet Time.");
     return 0;
 }

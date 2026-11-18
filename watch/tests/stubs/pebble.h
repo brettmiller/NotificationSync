@@ -34,3 +34,7 @@ typedef struct { const uint32_t* durations; uint32_t num_segments; } VibePattern
 void vibes_enqueue_custom_pattern(VibePattern);
 typedef enum { APP_LAUNCH_SYSTEM, APP_LAUNCH_USER, APP_LAUNCH_PHONE, APP_LAUNCH_WAKEUP } AppLaunchReason;
 AppLaunchReason launch_reason(void);
+bool quiet_time_is_active(void);
+typedef struct { uint8_t charge_percent; bool is_charging; bool is_plugged; } BatteryChargeState;
+BatteryChargeState battery_state_service_peek(void);
+uint16_t time_ms(time_t*, uint16_t*);
