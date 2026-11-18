@@ -9,6 +9,7 @@
 #include "idle_handler.h"
 #include "notification_image.h"
 #include "notification_store.h"
+#include "text_scroll.h"
 #include "touch_gesture.h"
 #include "connection/packets.h"
 #include "commons/connection/bucket_sync.h"
@@ -670,6 +671,85 @@ static void draw_row(GContext* ctx, const Layer* cell_layer, MenuIndex* index, v
     draw_item_row(ctx, cell_layer, bounds, item, row, index->row);
 }
 
+// Sideways scroll of the highlighted row; ported from PebbleOS applib/ui/menu_text_scroll.c (Apache-2.0).
+// PebbleOS only scrolls on rectangular screens; round keeps the plain ellipsis.
+#if !PBL_ROUND
+static AppTimer* text_scroll_timer;
+static uint32_t text_scroll_start_ms;
+static uint32_t text_scroll_drawn_ms;
+static int16_t text_scroll_row = -1;
+static int16_t text_scroll_overflow;
+
+static uint32_t now_ms(void)
+{
+    time_t seconds;
+    uint16_t ms;
+    time_ms(&seconds, &ms);
+    return (uint32_t)seconds * 1000 + ms;
+}
+
+static void text_scroll_frame(void* context)
+{
+    (void)context;
+    text_scroll_timer = NULL;
+    // Keep going only while the highlighted row is still drawing overflowing text.
+    if (now_ms() - text_scroll_drawn_ms > TEXT_SCROLL_STALL_MS)
+    {
+        return;
+    }
+    text_scroll_timer = app_timer_register(TEXT_SCROLL_FRAME_MS, text_scroll_frame, NULL);
+    layer_mark_dirty(menu_layer_get_layer(menu_layer));
+}
+
+static void text_scroll_stop(void)
+{
+    if (text_scroll_timer != NULL)
+    {
+        app_timer_cancel(text_scroll_timer);
+        text_scroll_timer = NULL;
+    }
+    text_scroll_row = -1;
+}
+
+static int16_t text_scroll_get_offset(const int16_t row_index, const int16_t overflow)
+{
+    const uint32_t now = now_ms();
+    // Another row or other text starts from the beginning.
+    if (text_scroll_row != row_index || text_scroll_overflow != overflow)
+    {
+        text_scroll_row = row_index;
+        text_scroll_overflow = overflow;
+        text_scroll_start_ms = now;
+    }
+    text_scroll_drawn_ms = now;
+    if (text_scroll_timer == NULL)
+    {
+        text_scroll_timer = app_timer_register(TEXT_SCROLL_FRAME_MS, text_scroll_frame, NULL);
+    }
+    return text_scroll_offset(now - text_scroll_start_ms, overflow);
+}
+
+static int16_t text_overflow(const char* text, const GFont font, const GRect box)
+{
+    const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, 1000, box.size.h),
+                                                             GTextOverflowModeFill, GTextAlignmentLeft);
+    return size.w > box.size.w ? size.w - box.size.w : 0;
+}
+#endif
+
+static void draw_row_text(GContext* ctx, const char* text, const GFont font, GRect box, const int16_t overflow,
+                          const int16_t offset)
+{
+    GTextOverflowMode mode = GTextOverflowModeTrailingEllipsis;
+    if (overflow > 0 && offset > 0)
+    {
+        box.origin.x -= offset < overflow ? offset : overflow;
+        box.size.w += overflow;
+        mode = GTextOverflowModeFill;
+    }
+    graphics_draw_text(ctx, text, font, box, mode, GTextAlignmentLeft, NULL);
+}
+
 // PebbleOS source: src/fw/apps/system/notifications.c (prv_draw_notification_cell_rect)
 static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bounds, const NotificationItem* item,
                           const ListRow* row, const int16_t row_index)
@@ -702,22 +782,9 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     const int16_t inset = row->in_stack ? 12 : 5;
 #endif
 
-    if (row->in_stack)
-    {
-        draw_stack_line(ctx, cell_layer, bounds, row_index, inset);
-    }
-
     GDrawCommandImage* icon = card_icon_for_id(item->icon_id);
-    GSize icon_size = GSize(0, 0);
-    if (icon != NULL)
-    {
-        icon_size = gdraw_command_image_get_bounds_size(icon);
-        GRect box = bounds;
-        box.origin.x += inset;
-        GRect icon_rect = {.size = icon_size};
-        grect_align(&icon_rect, &box, GAlignLeft, false);
-        theme_draw_icon(ctx, icon, icon_rect.origin, menu_cell_layer_is_highlighted(cell_layer));
-    }
+    const GSize icon_size = icon != NULL ? gdraw_command_image_get_bounds_size(icon) : GSize(0, 0);
+    const bool highlighted = menu_cell_layer_is_highlighted(cell_layer);
 
     // PebbleOS: notifications with the generic icon are titled with the app name.
     const char* title = item->title;
@@ -748,13 +815,56 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     const int16_t subtitle_height = subtitle != NULL ? 14 : 0;
     const int16_t top = text_box.origin.y + (text_box.size.h - (title_height + subtitle_height + 10)) / 2;
 
-    graphics_draw_text(ctx, title, title_font, GRect(text_box.origin.x, top, text_box.size.w, title_height + 4),
-                       GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+    const GRect title_box = GRect(text_box.origin.x, top, text_box.size.w, title_height + 4);
+    const GRect subtitle_box = GRect(text_box.origin.x, top + title_height, text_box.size.w, subtitle_height + 4);
+
+    // The highlighted row scrolls its overlong title and subtitle sideways together, like PebbleOS menus.
+    int16_t title_overflow = 0;
+    int16_t subtitle_overflow = 0;
+    int16_t offset = 0;
+#if !PBL_ROUND
+    if (highlighted)
+    {
+        title_overflow = text_overflow(title, title_font, title_box);
+        subtitle_overflow = subtitle != NULL ? text_overflow(subtitle, subtitle_font, subtitle_box) : 0;
+        const int16_t overflow = title_overflow > subtitle_overflow ? title_overflow : subtitle_overflow;
+        if (overflow > 0)
+        {
+            offset = text_scroll_get_offset(row_index, overflow);
+        }
+    }
+#endif
+    draw_row_text(ctx, title, title_font, title_box, title_overflow, offset);
     if (subtitle != NULL)
     {
-        graphics_draw_text(ctx, subtitle, subtitle_font,
-                           GRect(text_box.origin.x, top + title_height, text_box.size.w, subtitle_height + 4),
-                           GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+        draw_row_text(ctx, subtitle, subtitle_font, subtitle_box, subtitle_overflow, offset);
+    }
+#if !PBL_ROUND
+    if (offset > 0)
+    {
+        // Apps can't set a clip box, so cover the text that scrolled past either side before the icon, stack line
+        // and count go on top.
+        graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(DEFAULT_LIST_HIGHLIGHT, theme_fg()));
+        graphics_fill_rect(ctx, GRect(0, bounds.origin.y, text_box.origin.x, bounds.size.h), 0, GCornerNone);
+        const int16_t text_right = text_box.origin.x + text_box.size.w;
+        graphics_fill_rect(ctx, GRect(text_right, bounds.origin.y, bounds.size.w - text_right, bounds.size.h), 0,
+                           GCornerNone);
+        trim_highlight_strip(ctx, cell_layer);
+    }
+#endif
+
+    if (row->in_stack)
+    {
+        draw_stack_line(ctx, cell_layer, bounds, row_index, inset);
+    }
+
+    if (icon != NULL)
+    {
+        GRect box = bounds;
+        box.origin.x += inset;
+        GRect icon_rect = {.size = icon_size};
+        grect_align(&icon_rect, &box, GAlignLeft, false);
+        theme_draw_icon(ctx, icon, icon_rect.origin, highlighted);
     }
 
     if (row->kind == ROW_STACK)
@@ -767,7 +877,6 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         const int16_t middle = bounds.size.h / 2;
         graphics_draw_text(ctx, count, font, GRect(right - 26, middle - 10, 16, 18), GTextOverflowModeFill,
                            GTextAlignmentRight, NULL);
-        const bool highlighted = menu_cell_layer_is_highlighted(cell_layer);
         graphics_context_set_fill_color(ctx, highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg());
         draw_caret(ctx, GPoint(right - 4, middle), false);
     }
@@ -1820,6 +1929,9 @@ static void window_unload(Window* window)
         prefetch_timer = NULL;
     }
     stop_list_fling();
+#if !PBL_ROUND
+    text_scroll_stop();
+#endif
     touch_gesture_reset(&list_touch);
     detail_window_close(false);
     notification_image_clear();

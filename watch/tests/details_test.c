@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "../src/connection/notification_details_fetcher.c"
 #include "../src/ui/window_notification/notification_store.c"
+#include "../src/ui/window_notification/text_scroll.h"
 
 bool is_currently_sending_data;
 bool is_phone_connected = true;
@@ -96,5 +97,12 @@ int main(void)
     on_timer(NULL);
     read_callback(true);
     assert(mark_read_count==0);
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery.");
+
+    // 60 px overflow: 800 ms pause, 1000 ms scroll at 60 px/s, 800 ms pause, then start over.
+    assert(text_scroll_offset(799, 60)==0);
+    assert(text_scroll_offset(1300, 60)==30);
+    assert(text_scroll_offset(2000, 60)==60);
+    assert(text_scroll_offset(2599, 60)==60);
+    assert(text_scroll_offset(2600, 60)==0);
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, text scroll.");
 }
