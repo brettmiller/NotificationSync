@@ -10,4 +10,5 @@ enum class HideReason {
    APP_PAUSED,
    CATEGORY_OFF,
    DISMISSED_FROM_WATCH,
+   PEBBLE_APP_INTERNAL,
 }

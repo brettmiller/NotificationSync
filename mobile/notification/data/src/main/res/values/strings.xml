@@ -43,5 +43,6 @@
     <string name="reason_media">Media notification</string>
     <string name="reason_dismissed_from_watch">Dismissed from the watch</string>
     <string name="reason_phone_unlocked">Phone unlocked</string>
+    <string name="reason_pebble_app_internal">Pebble app\'s own notification (shown by the Pebble app on the watch)</string>
     <string name="open_on_phone">Open on phone</string>
 </resources>

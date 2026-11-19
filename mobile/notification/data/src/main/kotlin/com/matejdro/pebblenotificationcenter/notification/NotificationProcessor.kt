@@ -380,6 +380,14 @@ class NotificationProcessor(
          return HideReason.APP_PAUSED
       }
 
+      if (notification.isPebbleAppInternal()) {
+         // The Pebble app's service notifications are about the watch itself, and it shows permission requests
+         // on the watch already. Mirroring a request popped this app over the watch app that asked, which
+         // re-posted the request, in a loop.
+         logcat { "Hiding: Pebble app's own notification" }
+         return HideReason.PEBBLE_APP_INTERNAL
+      }
+
       // Some apps (Todoist) post reminders as ongoing. Keyed on category, never the free-form tag.
       if (notification.isOngoing &&
          notification.category != Notification.CATEGORY_REMINDER &&
@@ -791,3 +799,17 @@ private val WATCH_LAYOUT_KEYS = listOf(
 
 private const val REPEAT_POP_UP_COOLDOWN_MILLIS = 60_000L
 private const val MAX_POP_UP_KEYS = 200
+
+/** Phone apps that run the Pebble watch connection (Core Devices, Rebble/Cobble and the original Pebble apps). */
+private val PEBBLE_APP_PACKAGES = setOf(
+   "coredevices.coreapp",
+   "io.rebble.cobble",
+   "com.getpebble.android.basalt",
+   "com.getpebble.android",
+)
+
+private const val PEBBLE_APP_PERMISSION_CHANNEL = "app_permission_requests"
+
+private fun ParsedNotification.isPebbleAppInternal(): Boolean {
+   return pkg in PEBBLE_APP_PACKAGES && (isOngoing || channel == PEBBLE_APP_PERMISSION_CHANNEL)
+}

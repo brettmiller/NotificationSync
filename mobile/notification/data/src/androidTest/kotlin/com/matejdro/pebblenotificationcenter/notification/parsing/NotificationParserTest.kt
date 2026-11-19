@@ -841,6 +841,29 @@ class NotificationParserTest {
    }
 
    @Test
+   fun parsePebbleAppNotificationsInsteadOfDropping() {
+      val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
+         .setContentTitle("Noted")
+         .setContentText("Turn on the dining room light.")
+         .setSmallIcon(0)
+         .setShowWhen(false)
+         .build()
+
+      notificationParser.parse(
+         notification.toSbn(pkg = "coredevices.coreapp"),
+         createDefaultSilentChannel()
+      ) shouldBe ParsedNotification(
+         "0|coredevices.coreapp|0|null|0",
+         "coredevices.coreapp",
+         "SMS App",
+         "Noted",
+         "Turn on the dining room light.",
+         Instant.ofEpochMilli(0L),
+         channel = testChannelOrNull(),
+      )
+   }
+
+   @Test
    fun parseOverrideVibrationPattern() {
       val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
          .setContentTitle("Title")
