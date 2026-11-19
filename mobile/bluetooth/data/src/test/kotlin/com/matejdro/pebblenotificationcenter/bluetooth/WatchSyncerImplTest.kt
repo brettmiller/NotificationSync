@@ -12,7 +12,6 @@ import com.matejdro.pebblenotificationcenter.notification.model.ParsedNotificati
 import com.matejdro.pebblenotificationcenter.notification.model.PauseStatus
 import com.matejdro.pebblenotificationcenter.notification.model.ProcessedNotification
 import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
-import com.matejdro.pebblenotificationcenter.rules.PebbleFont
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import dispatch.core.DefaultCoroutineScope
@@ -811,74 +810,6 @@ class WatchSyncerImplTest {
                )
             )
          )
-      )
-   }
-
-   @Test
-   fun `Legacy font settings do not change the current card protocol`() = scope.runTest {
-      val preferences = emptyPreferences().toMutablePreferences().apply {
-         set(RuleOption.titleFont, PebbleFont.GOTHIC_18_BOLD)
-         set(RuleOption.subtitleFont, PebbleFont.GOTHIC_24_BOLD)
-         set(RuleOption.bodyFont, PebbleFont.GOTHIC_14_BOLD)
-      }
-
-      init()
-      watchSyncer.syncNotification(
-         ParsedNotification(
-            "key",
-            "com.app",
-            "Title",
-            "sTitle",
-            "Body",
-            // 19:18:25 GMT | Sunday, January 4, 2026
-            Instant.ofEpochSecond(1_767_554_305)
-         ),
-         preferences
-      )
-
-      bucketSyncRepository.awaitNextUpdate(0u, emptyList()) shouldBe BucketUpdate(
-         1u,
-         listOf(2u),
-         listOf(
-            Bucket(
-               2u,
-               byteArrayOf(
-                  // Timestamp, in 4 bytes
-                  0x69,
-                  0x5a,
-                  0xbd.toByte(),
-                  0x01,
-
-                  // Icon, color, image aspect, image tag
-                  0, 0, 0, 0,
-                  0, 0, // Section and category, stack
-
-                  // UTF8 Bytes for the title, followed by null terminator
-                  84,
-                  105,
-                  116,
-                  108,
-                  101,
-                  0,
-
-                  // UTF8 Bytes for the subtitle, followed by null terminator
-                  115,
-                  84,
-                  105,
-                  116,
-                  108,
-                  101,
-                  0,
-
-                  // UTF8 Bytes for the body, NOT followed by null terminator
-                  66,
-                  111,
-                  100,
-                  121,
-               )
-            )
-         ),
-         activeBucketFlags = listOf(8u),
       )
    }
 

@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,7 +22,6 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.airbnb.android.showkase.annotation.ShowkaseComposable
 import com.matejdro.pebblenotificationcenter.navigation.keys.TaskerTaskSetScreenKey
 import com.matejdro.pebblenotificationcenter.navigation.util.rememberNavigationPopup
-import com.matejdro.pebblenotificationcenter.rules.PebbleFont
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.keys.IntListPreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.SetPreference
@@ -87,30 +85,6 @@ internal fun ColumnScope.Settings(
          onValueChange = { updatePreference(RuleOption.periodicVibration, it) },
          title = { Text(stringResource(R.string.setting_periodic_vibration)) },
          summary = { Text(stringResource(R.string.setting_periodic_vibration_description)) }
-      )
-
-      val fontNames = remember {
-         PebbleFont.entries.map { font ->
-            font.name.split("_").joinToString(" ") { name -> name.lowercase().replaceFirstChar { it.uppercase() } }
-         }
-      }
-      EnumListPreference(
-         preferences[RuleOption.titleFont],
-         { updatePreference(RuleOption.titleFont, it) },
-         stringResource(R.string.preference_font_title),
-         fontNames,
-      )
-      EnumListPreference(
-         preferences[RuleOption.subtitleFont],
-         { updatePreference(RuleOption.subtitleFont, it) },
-         stringResource(R.string.preference_font_subtitle),
-         fontNames,
-      )
-      EnumListPreference(
-         preferences[RuleOption.bodyFont],
-         { updatePreference(RuleOption.bodyFont, it) },
-         stringResource(R.string.preference_font_body),
-         fontNames,
       )
 
       RegexReplacementSetPreference(navigator, updatePreference, preferences)
