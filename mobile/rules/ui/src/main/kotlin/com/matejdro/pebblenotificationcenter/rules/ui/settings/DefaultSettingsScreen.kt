@@ -396,6 +396,13 @@ private fun DefaultSettingsContent(
                checked = globalPreferences[GlobalPreferenceKeys.watchStackApps],
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchStackApps, it) },
             )
+            SwitchRow(
+               title = "Wrap around",
+               description = "Down on the last notification goes back to the first, and up on the first goes to the " +
+                  "last. The action menu wraps too.",
+               checked = globalPreferences[GlobalPreferenceKeys.watchWrapNavigation],
+               onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchWrapNavigation, it) },
+            )
             GroupDivider()
             CategoryRow(globalPreferences, updateGlobalPreference)
          }

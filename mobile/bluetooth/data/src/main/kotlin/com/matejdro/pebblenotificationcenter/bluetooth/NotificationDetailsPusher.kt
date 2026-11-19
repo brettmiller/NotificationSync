@@ -503,7 +503,7 @@ private const val CONTINUATION_PAYLOAD_HEADER_BYTES = 3
 private const val NOTIFICATION_ICON_SIZE_PX = 32
 private const val MAX_ACTIONS_TO_SEND = 20
 private const val DISMISS_ACTION_ID_BIT: UByte = 0x80u
-private const val MAX_ACTIONS_TEXT_BYTES = 20
+private const val MAX_ACTIONS_TEXT_BYTES = 40
 private const val DETAIL_BODY_RESERVE_BYTES = 16
 
 interface NotificationDetailsPusher {

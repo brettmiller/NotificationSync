@@ -1,6 +1,8 @@
 #include "action_list.h"
+#include "wrap_navigation.h"
 #include <string.h>
 #include "../theme.h"
+#include "touch_gesture.h"
 
 static AppTimer* action_retry_timer = NULL;
 
@@ -17,14 +19,15 @@ typedef struct
     bool voice;
 } MenuActionData;
 
-static ActionMenu* action_menu;
 static Layer* inline_action_layer;
-static MenuActionData action_data[MAX_NOTIFICATION_ACTIONS];
 static MenuActionData active_voice_action;
 static uint8_t active_voice_notification_id;
 static bool active_voice_action_valid;
 static bool action_send_in_progress;
 static uint16_t selected_action_index;
+static int16_t scroll_offset;
+static TouchGesture menu_touch;
+static int16_t drag_base;
 static uint8_t sent_notification_id;
 static uint8_t sent_action_id;
 static uint8_t sent_menu_id;
@@ -53,44 +56,17 @@ static Action* get_actions(void)
     return window_notification_data.submenu_actions;
 }
 
-static void close_current_menu(const bool animated)
+static void close_current_menu(void)
 {
-    (void)animated;
-
-    if (inline_action_layer != NULL)
+    window_notification_data.menu_displayed = false;
+    if (inline_action_layer == NULL)
     {
-        layer_destroy(inline_action_layer);
-        inline_action_layer = NULL;
-        window_notification_data.menu_displayed = false;
-        window_notification_ui_on_menu_closed();
         return;
     }
 
-    if (action_menu == NULL)
-    {
-        window_notification_data.menu_displayed = false;
-        return;
-    }
-
-    action_menu_close(action_menu, animated);
-}
-
-static void on_action_menu_closed(ActionMenu* menu, const ActionMenuItem* performed_action, void* context)
-{
-    ActionMenuLevel* root_level = action_menu_get_root_level(menu);
-    if (root_level != NULL)
-    {
-        action_menu_hierarchy_destroy(root_level, NULL, NULL);
-    }
-
-    if (action_menu == menu)
-    {
-        // The app owns touch everywhere else (raw subscription); the system menu only while it is up.
-        app_touch_navigation_enable(false);
-        action_menu = NULL;
-        window_notification_data.menu_displayed = false;
-        window_notification_ui_on_menu_closed();
-    }
+    layer_destroy(inline_action_layer);
+    inline_action_layer = NULL;
+    window_notification_ui_on_menu_closed();
 }
 
 static void on_sending_finished(const bool success)
@@ -105,16 +81,16 @@ static void on_sending_finished(const bool success)
             if (inline_action_layer != NULL)
             {
                 selected_action_index = 0;
+                scroll_offset = 0;
                 layer_mark_dirty(inline_action_layer);
                 return;
             }
 
-            close_current_menu(false);
             window_notification_action_list_show();
         }
         else
         {
-            close_current_menu(!sent_dismisses);
+            close_current_menu();
             if (sent_dismisses)
             {
                 window_notification_ui_on_dismiss_sent(sent_notification_id);
@@ -128,55 +104,15 @@ static void on_sending_finished(const bool success)
     }
     else
     {
-        if (action_menu != NULL)
-        {
-            action_menu_unfreeze(action_menu);
-        }
         vibes_double_pulse();
     }
-}
-
-static void action_selected(ActionMenu* menu, const ActionMenuItem* item, void* context)
-{
-    if (action_send_in_progress)
-    {
-        return;
-    }
-
-    MenuActionData* data = action_menu_item_get_action_data(item);
-    if (data == NULL)
-    {
-        vibes_double_pulse();
-        return;
-    }
-
-    if (data->voice)
-    {
-        active_voice_action = *data;
-        active_voice_notification_id = window_notification_data.currently_selected_bucket;
-        active_voice_action_valid = true;
-        action_menu_freeze(menu);
-        send_notification_voice();
-        return;
-    }
-
-    confirm_action(window_notification_data.currently_selected_bucket, data->action_id, data->menu_id, NULL);
-}
-
-static bool should_use_menu_layer_actions(void)
-{
-    return PBL_PLATFORM_TYPE_CURRENT == PlatformTypeBasalt;
 }
 
 static void select_action_data(const MenuActionData data)
 {
     if (data.voice)
     {
-        const bool was_inline_action = inline_action_layer != NULL;
-        if (was_inline_action)
-        {
-            close_current_menu(false);
-        }
+        // The menu stays up under the dictation screen, so cancelling dictation returns to it.
         active_voice_action = data;
         active_voice_notification_id = window_notification_data.currently_selected_bucket;
         active_voice_action_valid = true;
@@ -188,45 +124,94 @@ static void select_action_data(const MenuActionData data)
     confirm_action(window_notification_data.currently_selected_bucket, data.action_id, data.menu_id, NULL);
 }
 
+#if PBL_ROUND
+// Rows stay in the band where the screen is wide enough for this inset to keep text off the curved edge.
+#define ROWS_TOP 42
+#define ROWS_BOTTOM_MARGIN 42
+#define TEXT_INSET 36
+#define ROW_ALIGNMENT GTextAlignmentCenter
+#else
+#define ROWS_TOP 26
+#define ROWS_BOTTOM_MARGIN 0
+#define TEXT_INSET 6
+#define ROW_ALIGNMENT GTextAlignmentLeft
+#endif
+#define ROW_PADDING 4
+#define ROW_MIN_HEIGHT 28
+
+static GFont row_font(void)
+{
+    return fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+}
+
+static int16_t rows_viewport_height(void)
+{
+    return layer_get_bounds(inline_action_layer).size.h - ROWS_TOP - ROWS_BOTTOM_MARGIN;
+}
+
+static int16_t row_text_width(void)
+{
+    return layer_get_bounds(inline_action_layer).size.w - 2 * TEXT_INSET;
+}
+
+/** Rows are as tall as their title needs: long titles wrap instead of being cut off. */
+static int16_t row_height(const uint16_t index)
+{
+    const GSize size = graphics_text_layout_get_content_size(get_actions()[index].text, row_font(),
+                                                             GRect(0, 0, row_text_width(), 1000),
+                                                             GTextOverflowModeWordWrap, ROW_ALIGNMENT);
+    const int16_t height = size.h + ROW_PADDING;
+    return height < ROW_MIN_HEIGHT ? ROW_MIN_HEIGHT : height;
+}
+
+/** Distance from the top of the first row to the top of this one (the height of all rows for index = count). */
+static int16_t row_top(const uint16_t index)
+{
+    int16_t top = 0;
+    for (uint16_t i = 0; i < index; i++)
+    {
+        top += row_height(i);
+    }
+    return top;
+}
+
+static int16_t max_scroll_offset(void)
+{
+    const int16_t max = row_top(get_num_actions()) - rows_viewport_height();
+    return max > 0 ? max : 0;
+}
+
+static void show_selected_row(void)
+{
+    if (selected_action_index < get_num_actions())
+    {
+        scroll_offset = wrap_navigation_scroll_to_show(scroll_offset, row_top(selected_action_index),
+                                                       row_height(selected_action_index), rows_viewport_height());
+    }
+    layer_mark_dirty(inline_action_layer);
+}
+
 static void inline_action_layer_update(Layer* layer, GContext* ctx)
 {
     const GRect bounds = layer_get_bounds(layer);
     const uint16_t num_actions = get_num_actions();
     Action* actions = get_actions();
-    const int16_t header_height = 26;
-    const int16_t row_height = 28;
-    int16_t visible_rows = (bounds.size.h - header_height) / row_height;
-    if (visible_rows < 1)
-    {
-        visible_rows = 1;
-    }
-    uint16_t first_row = 0;
-
-    if (selected_action_index >= visible_rows)
-    {
-        first_row = selected_action_index - visible_rows + 1;
-    }
+    const int16_t rows_bottom = bounds.size.h - ROWS_BOTTOM_MARGIN;
 
     graphics_context_set_fill_color(ctx, theme_bg());
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-    graphics_context_set_text_color(ctx, theme_fg());
-    graphics_draw_text(ctx,
-                       "Actions",
-                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(0, 2, bounds.size.w, header_height),
-                       GTextOverflowModeTrailingEllipsis,
-                       GTextAlignmentCenter,
-                       NULL);
 
-    for (uint16_t visible_index = 0; visible_index < visible_rows; visible_index++)
+    int16_t y = ROWS_TOP - scroll_offset;
+    for (uint16_t action_index = 0; action_index < num_actions && y < rows_bottom; action_index++)
     {
-        const uint16_t action_index = first_row + visible_index;
-        if (action_index >= num_actions)
+        const int16_t height = row_height(action_index);
+        const GRect row = GRect(0, y, bounds.size.w, height);
+        y += height;
+        if (y <= ROWS_TOP)
         {
-            break;
+            continue;
         }
 
-        const GRect row = GRect(0, header_height + (visible_index * row_height), bounds.size.w, row_height);
         if (action_index == selected_action_index)
         {
             graphics_context_set_fill_color(ctx, theme_fg());
@@ -240,12 +225,25 @@ static void inline_action_layer_update(Layer* layer, GContext* ctx)
 
         graphics_draw_text(ctx,
                            actions[action_index].text,
-                           fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-                           GRect(row.origin.x + 6, row.origin.y - 2, row.size.w - 12, row.size.h),
-                           GTextOverflowModeTrailingEllipsis,
-                           GTextAlignmentLeft,
+                           row_font(),
+                           GRect(TEXT_INSET, row.origin.y - 2, row_text_width(), row.size.h),
+                           GTextOverflowModeWordWrap,
+                           ROW_ALIGNMENT,
                            NULL);
     }
+
+    // Rows scroll underneath the title (and, on round watches, the strip below the rows).
+    graphics_context_set_fill_color(ctx, theme_bg());
+    graphics_fill_rect(ctx, GRect(0, 0, bounds.size.w, ROWS_TOP), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(0, rows_bottom, bounds.size.w, ROWS_BOTTOM_MARGIN), 0, GCornerNone);
+    graphics_context_set_text_color(ctx, theme_fg());
+    graphics_draw_text(ctx,
+                       "Actions",
+                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                       GRect(0, ROWS_TOP - 24, bounds.size.w, 24),
+                       GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentCenter,
+                       NULL);
 }
 
 static bool show_inline_actions(void)
@@ -271,6 +269,8 @@ static bool show_inline_actions(void)
     layer_set_update_proc(inline_action_layer, inline_action_layer_update);
     layer_add_child(window_layer, inline_action_layer);
     selected_action_index = 0;
+    scroll_offset = 0;
+    touch_gesture_reset(&menu_touch);
     window_notification_data.menu_displayed = true;
     action_send_in_progress = false;
     return true;
@@ -278,7 +278,6 @@ static bool show_inline_actions(void)
 
 void window_notification_action_list_init(const Window* window)
 {
-    action_menu = NULL;
     inline_action_layer = NULL;
     active_voice_notification_id = 0;
     active_voice_action_valid = false;
@@ -295,95 +294,35 @@ void window_notification_action_list_deinit()
         action_retry_timer = NULL;
         action_send_in_progress = false;
     }
-    close_current_menu(false);
-
-    if (action_menu != NULL)
-    {
-        action_menu_close(action_menu, false);
-        action_menu = NULL;
-    }
-    app_touch_navigation_enable(false);
+    close_current_menu();
 
     active_voice_action_valid = false;
     active_voice_notification_id = 0;
     action_send_in_progress = false;
     selected_action_index = 0;
-    window_notification_data.menu_displayed = false;
 }
 
 void window_notification_action_list_show()
 {
+    // The menu is drawn inside the notification's own window; a submenu that arrives after leaving it has no place.
+    if (!window_notification_data.detail_open)
+    {
+        return;
+    }
+
     if (get_num_actions() == 0)
     {
         vibes_double_pulse();
         return;
     }
 
-    if (should_use_menu_layer_actions())
+    if (inline_action_layer != NULL)
     {
-        if (inline_action_layer != NULL)
-        {
-            layer_mark_dirty(inline_action_layer);
-            return;
-        }
-        if (!show_inline_actions())
-        {
-            window_notification_data.menu_displayed = false;
-            vibes_double_pulse();
-        }
+        layer_mark_dirty(inline_action_layer);
         return;
     }
-
-    if (action_menu != NULL)
+    if (!show_inline_actions())
     {
-        action_menu_close(action_menu, false);
-        action_menu = NULL;
-    }
-
-    const uint16_t num_actions = get_num_actions();
-    ActionMenuLevel* root_level = action_menu_level_create(num_actions);
-    if (root_level == NULL)
-    {
-        window_notification_data.menu_displayed = false;
-        vibes_double_pulse();
-        return;
-    }
-    Action* actions = get_actions();
-
-    for (uint16_t i = 0; i < num_actions; i++)
-    {
-        action_data[i].action_id = actions[i].id;
-        action_data[i].menu_id = window_notification_data.currently_displayed_menu_id;
-        action_data[i].voice = actions[i].voice;
-        if (!action_menu_level_add_action(root_level, actions[i].text, action_selected, &action_data[i]))
-        {
-            action_menu_hierarchy_destroy(root_level, NULL, NULL);
-            window_notification_data.menu_displayed = false;
-            vibes_double_pulse();
-            return;
-        }
-    }
-
-    ActionMenuConfig config = {
-        .root_level = root_level,
-        .context = NULL,
-        .colors = {
-            .background = window_notification_ui_get_primary_color(),
-            .foreground = GColorWhite,
-        },
-        .will_close = NULL,
-        .did_close = on_action_menu_closed,
-        .align = ActionMenuAlignCenter,
-    };
-
-    window_notification_data.menu_displayed = true;
-    // Let the system's touch handling drive its ActionMenu (tap an action, drag to scroll, swipe back).
-    app_touch_navigation_enable(true);
-    action_menu = action_menu_open(&config);
-    if (action_menu == NULL)
-    {
-        app_touch_navigation_enable(false);
-        action_menu_hierarchy_destroy(root_level, NULL, NULL);
         window_notification_data.menu_displayed = false;
         vibes_double_pulse();
     }
@@ -391,43 +330,46 @@ void window_notification_action_list_show()
 
 void window_notification_action_list_hide()
 {
-    close_current_menu(true);
+    close_current_menu();
+}
+
+static void move_selection(const bool up)
+{
+    if (inline_action_layer == NULL || action_send_in_progress)
+    {
+        return;
+    }
+
+    const uint16_t num_actions = get_num_actions();
+    const int16_t target = wrap_navigation_target((int16_t)selected_action_index, (int16_t)num_actions, up, NULL);
+    if (target >= 0)
+    {
+        selected_action_index = (uint16_t)target;
+    }
+    else if (up && selected_action_index > 0)
+    {
+        selected_action_index--;
+    }
+    else if (!up && selected_action_index + 1 < num_actions)
+    {
+        selected_action_index++;
+    }
+    else
+    {
+        vibes_short_pulse();
+        return;
+    }
+    show_selected_row();
 }
 
 void window_notification_action_list_move_up()
 {
-    if (inline_action_layer == NULL || action_send_in_progress)
-    {
-        return;
-    }
-
-    if (selected_action_index > 0)
-    {
-        selected_action_index--;
-        layer_mark_dirty(inline_action_layer);
-    }
-    else
-    {
-        vibes_short_pulse();
-    }
+    move_selection(true);
 }
 
 void window_notification_action_list_move_down()
 {
-    if (inline_action_layer == NULL || action_send_in_progress)
-    {
-        return;
-    }
-
-    if (selected_action_index + 1 < get_num_actions())
-    {
-        selected_action_index++;
-        layer_mark_dirty(inline_action_layer);
-    }
-    else
-    {
-        vibes_short_pulse();
-    }
+    move_selection(false);
 }
 
 void window_notification_action_select()
@@ -443,6 +385,73 @@ void window_notification_action_select()
         .menu_id = window_notification_data.currently_displayed_menu_id,
         .voice = actions[selected_action_index].voice,
     });
+}
+
+static void menu_touch_down(void* context)
+{
+    (void)context;
+    drag_base = scroll_offset;
+}
+
+static void menu_drag_moved(const int16_t dy, void* context)
+{
+    (void)context;
+    const int16_t max = max_scroll_offset();
+    const int16_t value = drag_base - dy;
+    scroll_offset = value < 0 ? 0 : (value > max ? max : value);
+    layer_mark_dirty(inline_action_layer);
+}
+
+static void menu_tap(const GPoint point, void* context)
+{
+    (void)context;
+    if (point.y < ROWS_TOP || point.y >= ROWS_TOP + rows_viewport_height())
+    {
+        return;
+    }
+    const int16_t position = scroll_offset + point.y - ROWS_TOP;
+    const uint16_t num_actions = get_num_actions();
+    int16_t bottom = 0;
+    for (uint16_t i = 0; i < num_actions; i++)
+    {
+        bottom += row_height(i);
+        if (position < bottom)
+        {
+            selected_action_index = i;
+            layer_mark_dirty(inline_action_layer);
+            window_notification_action_select();
+            return;
+        }
+    }
+}
+
+static void menu_swipe_back(void* context)
+{
+    (void)context;
+    close_current_menu();
+}
+
+bool window_notification_action_list_handle_touch(const TouchEvent* event)
+{
+    if (inline_action_layer == NULL)
+    {
+        return false;
+    }
+    if (action_send_in_progress)
+    {
+        // The choice is made (it is on its way, or dictation is on screen): the menu no longer reacts.
+        touch_gesture_reset(&menu_touch);
+        return true;
+    }
+
+    static const TouchGestureHandlers handlers = {
+        .touch_down = menu_touch_down,
+        .tap = menu_tap,
+        .drag_moved = menu_drag_moved,
+        .swipe_back = menu_swipe_back,
+    };
+    touch_gesture_feed(&menu_touch, event, &handlers, NULL);
+    return true;
 }
 
 #define ACTION_SEND_RETRY_MS 250
@@ -472,10 +481,6 @@ static void try_send_action(void* context)
 
     action_send_in_progress = false;
     vibes_double_pulse();
-    if (action_menu != NULL)
-    {
-        action_menu_unfreeze(action_menu);
-    }
 }
 
 static bool is_dismiss_action(const uint8_t action_id, const uint8_t menu_id)
@@ -512,10 +517,6 @@ static void confirm_action(const uint8_t notification_id, const uint8_t action_i
         strncpy(action_text, text, sizeof(action_text) - 1);
         action_text[sizeof(action_text) - 1] = '\0';
     }
-    if (action_menu != NULL)
-    {
-        action_menu_freeze(action_menu);
-    }
     if (action_retry_timer != NULL)
     {
         app_timer_cancel(action_retry_timer);
@@ -535,11 +536,6 @@ static void voice_callback(DictationSession* session, DictationSessionStatus sta
             active_voice_action.menu_id,
             transcription
         );
-    }
-    else if (action_menu != NULL)
-    {
-        action_send_in_progress = false;
-        action_menu_unfreeze(action_menu);
     }
     else
     {
@@ -561,14 +557,6 @@ static void send_notification_voice()
         active_voice_notification_id = 0;
         action_send_in_progress = false;
         vibes_double_pulse();
-        if (action_menu != NULL)
-        {
-            action_menu_unfreeze(action_menu);
-        }
-        else if (!window_notification_data.menu_displayed)
-        {
-            window_notification_action_list_show();
-        }
         return;
     }
 
@@ -580,14 +568,6 @@ static void send_notification_voice()
         active_voice_notification_id = 0;
         action_send_in_progress = false;
         vibes_double_pulse();
-        if (action_menu != NULL)
-        {
-            action_menu_unfreeze(action_menu);
-        }
-        else if (!window_notification_data.menu_displayed)
-        {
-            window_notification_action_list_show();
-        }
         dictation_session_destroy(session);
     }
 }
@@ -630,9 +610,7 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
         const bool voice = data[position++] == 1;
         if (stored < MAX_NOTIFICATION_ACTIONS)
         {
-            const size_t copy = length < MAX_NOTIFICATION_ACTION_TEXT - 1 ? length : MAX_NOTIFICATION_ACTION_TEXT - 1;
-            memcpy(window_notification_data.submenu_actions[stored].text, &data[text_position], copy);
-            window_notification_data.submenu_actions[stored].text[copy] = '\0';
+            action_set_text(&window_notification_data.submenu_actions[stored], &data[text_position], length);
             window_notification_data.submenu_actions[stored].id = i;
             window_notification_data.submenu_actions[stored].voice = voice;
             window_notification_data.submenu_actions[stored].dismisses = false;

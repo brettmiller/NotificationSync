@@ -67,5 +67,5 @@ class SubmenuControllerImpl(
    private data class MenuItemKey(val notificationId: UByte, val menu: SubmenuType)
 }
 
-private const val MAX_ACTION_TEXT_BYTES = 20
+private const val MAX_ACTION_TEXT_BYTES = 40
 private const val MAX_ACTIONS = 20
