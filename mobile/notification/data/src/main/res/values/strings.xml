@@ -16,8 +16,8 @@
     <string name="reason_watch_mute">\'Mute watch\' enabled</string>
     <string name="reason_paused">Notification paused</string>
     <string name="reason_master_switch">Master switch in the rule</string>
-    <string name="reason_muted_by_default">Muted by the default settings</string>
-    <string name="reason_hidden_by_default">Hidden by the default settings</string>
+    <string name="reason_muted_by_default">Muted by the default rule</string>
+    <string name="reason_hidden_by_default">Hidden by the default rule</string>
     <string name="reason_muted_by_app_rule">Muted by the rule for %1$s</string>
     <string name="reason_hidden_by_app_rule">Hidden by the rule for %1$s</string>
     <string name="reason_muted_by_group_rule">Muted by the rule for group %1$s</string>
