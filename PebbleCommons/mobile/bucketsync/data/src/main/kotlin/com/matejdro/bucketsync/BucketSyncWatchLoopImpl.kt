@@ -48,7 +48,7 @@ class BucketSyncWatchLoopImpl(
       currentlyActiveBuckets: List<UByte>,
       maxActiveBuckets: Int,
       onBucketsChanged: suspend () -> Unit,
-      onInitialSyncDone: suspend () -> Unit,
+      onInitialSyncDone: suspend (activeBuckets: List<Int>) -> Unit,
    ) {
       lastActiveBuckets = currentlyActiveBuckets
       bucketSyncJob?.cancel()
@@ -96,7 +96,8 @@ class BucketSyncWatchLoopImpl(
             backgroundSyncNotifier.notifyWatchFullySynced(watch.value)
          }
 
-         runFollowUp(onInitialSyncDone)
+         val listedBuckets = initialUpdate?.activeBuckets?.map { it.toInt() } ?: currentlyActiveBuckets.map { it.toInt() }
+         runFollowUp { onInitialSyncDone(listedBuckets) }
 
          observeForFutureSyncs(
             watchVersion,

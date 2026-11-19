@@ -15,6 +15,7 @@ import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.rebble.pebblekit2.common.model.PebbleDictionaryItem
 import io.rebble.pebblekit2.common.model.WatchIdentifier
@@ -134,31 +135,40 @@ class AppIconServerTest {
    }
 
    @Test
-   fun `Prefetch the icons of the newest apps, one per app, up to eight`() = scope.runTest {
-      notifications.removeNotification(3)
-      notifications.removeNotification(4)
-      for (i in 0..9) {
-         notifications.putNotification(10 + i, notification("app$i", bucketId = 10 + i, second = i.toLong()))
-         drawableExtractor.registerAppIcon("app$i", 25, 25, colorWatch = true, icon)
-      }
-      // Older notification of the newest app: that app is sent once, for its newest notification.
-      notifications.putNotification(20, notification("app9", bucketId = 20, second = -1))
+   fun `Prefetch the icons in the watch's list order, one per app, up to eight`() = scope.runTest {
+      putApps(10)
+      // A second notification of the first app: that app is sent once, for its first row.
+      notifications.putNotification(20, notification("app9", bucketId = 20))
 
-      server().prefetch()
+      server().prefetch(listOf(19, 20) + (18 downTo 10)) {}
       runCurrent()
 
       sender.sentData.shouldContainExactly((19 downTo 12).map { iconPacket(it) })
    }
 
    @Test
-   fun `Prefetch nothing when real app icons are off`() = scope.runTest {
+   fun `Prefetch the rows on screen before the next step, the rest after it`() = scope.runTest {
+      putApps(7)
+      var sentBeforeNextStep = -1
+
+      server().prefetch((10..16).toList()) { sentBeforeNextStep = sender.sentData.size }
+      runCurrent()
+
+      sentBeforeNextStep shouldBe 5
+      sender.sentData.shouldContainExactly((10..16).map { iconPacket(it) })
+   }
+
+   @Test
+   fun `Prefetch nothing when real app icons are off, but still run the next step`() = scope.runTest {
       preferences.edit { it[GlobalPreferenceKeys.watchRealAppIcons] = false }
       notifications.putNotification(3, notification("com.ynab", bucketId = 3))
+      var nextStepRan = false
 
-      server().prefetch()
+      server().prefetch(listOf(3)) { nextStepRan = true }
       runCurrent()
 
       sender.sentData.shouldBeEmpty()
+      nextStepRan shouldBe true
    }
 
    @Test
@@ -167,10 +177,48 @@ class AppIconServerTest {
       notifications.removeNotification(4)
       notifications.putNotification(5, notification("com.gone", bucketId = 5, second = 1))
 
-      server().prefetch()
+      server().prefetch(listOf(5, 3)) {}
       runCurrent()
 
       sender.sentData.shouldContainExactly(iconPacket(3))
+   }
+
+   @Test
+   fun `A request goes ahead of the prefetch icons not sent yet, which then skip it`() = scope.runTest {
+      putApps(7)
+      val server = server()
+      sender.pauseSending = true
+
+      launch { server.prefetch((10..16).toList()) {} }
+      runCurrent()
+      server.onIconRequested(bucketId = 16, width = 25, height = 25)
+      runCurrent()
+      sender.pauseSending = false
+      runCurrent()
+
+      sender.sentData.shouldContainExactly(listOf(10, 16, 11, 12, 13, 14, 15).map { iconPacket(it) })
+   }
+
+   @Test
+   fun `A request for the icon being prefetched is answered by that transfer`() = scope.runTest {
+      notifications.putNotification(3, notification("com.ynab", bucketId = 3))
+      val server = server()
+      sender.pauseSending = true
+
+      launch { server.prefetch(listOf(3)) {} }
+      runCurrent()
+      server.onIconRequested(bucketId = 3, width = 25, height = 25)
+      runCurrent()
+      sender.pauseSending = false
+      runCurrent()
+
+      sender.sentData.shouldContainExactly(iconPacket(3))
+
+      // Asked again later (the watch dropped it): sent again.
+      server.onIconRequested(bucketId = 3, width = 25, height = 25)
+      runCurrent()
+
+      sender.sentData.shouldContainExactly(iconPacket(3), iconPacket(3))
    }
 
    @Test
@@ -192,10 +240,10 @@ class AppIconServerTest {
          drawableExtractor,
       )
 
-      server.prefetch()
+      launch { server.prefetch(listOf(3, 5)) {} }
       server.onIconRequested(bucketId = 5, width = 25, height = 25)
       runCurrent()
-      server.prefetch()
+      launch { server.prefetch(listOf(3, 5)) {} }
       server.onIconRequested(bucketId = 9, width = 25, height = 25) // "no image" waits its turn too
       runCurrent()
 
@@ -206,8 +254,20 @@ class AppIconServerTest {
          if (chunk[1].toInt() and 0x05 != 0) transfers += mutableListOf<ByteArray>()
          transfers.last() += chunk
       }
-      transfers.map { transfer -> transfer.map { it[0].toInt() }.distinct().size } shouldBe List(6) { 1 }
-      transfers.map { transfer -> transfer.last()[1].toInt() and 0x06 != 0 } shouldBe List(6) { true }
+      // Icons already sent since they were wanted are skipped, so fewer than six transfers may go out.
+      transfers.size shouldBeGreaterThan 2
+      transfers.map { transfer -> transfer.map { it[0].toInt() }.distinct().size } shouldBe List(transfers.size) { 1 }
+      transfers.map { transfer -> transfer.last()[1].toInt() and 0x06 != 0 } shouldBe List(transfers.size) { true }
+   }
+
+   /** Apps app0.. with one notification each, in buckets 10.. */
+   private fun putApps(count: Int) {
+      notifications.removeNotification(3)
+      notifications.removeNotification(4)
+      for (i in 0 until count) {
+         notifications.putNotification(10 + i, notification("app$i", bucketId = 10 + i))
+         drawableExtractor.registerAppIcon("app$i", 25, 25, colorWatch = true, icon)
+      }
    }
 
    private fun notification(pkg: String, bucketId: Int = 0, second: Long = 0) = ProcessedNotification(

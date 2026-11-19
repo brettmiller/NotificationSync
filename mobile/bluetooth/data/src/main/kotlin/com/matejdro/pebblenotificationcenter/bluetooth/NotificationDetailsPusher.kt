@@ -61,7 +61,7 @@ class NotificationDetailsPusherImpl(
       pushNotificationDetailsSafely(
          bucketId,
          maxPacketSize,
-         DetailsSendMode.EnqueueOnly,
+         DetailsSendMode.Preload,
          markAsRead = false,
          includeVibration = false
       )
@@ -120,12 +120,9 @@ class NotificationDetailsPusherImpl(
 
          val priority = when (sendMode) {
             DetailsSendMode.SendAndWait -> PRIORITY_WATCH_TEXT
-            DetailsSendMode.EnqueueOnly -> PRIORITY_PRELOAD_WATCH_TEXT
+            DetailsSendMode.Preload -> PRIORITY_PRELOAD_WATCH_TEXT
          }
-         when (sendMode) {
-            DetailsSendMode.SendAndWait -> queue.sendPackets(detailsPackets.packets, priority)
-            DetailsSendMode.EnqueueOnly -> queue.enqueuePackets(detailsPackets.packets, priority)
-         }
+         queue.sendPackets(detailsPackets.packets, priority)
 
          if (vibrationGeneration == vibrationSequence.get()) pushVibration(vibrationPattern)
       } catch (e: CancellationException) {
@@ -468,7 +465,7 @@ class NotificationDetailsPusherImpl(
 
 private enum class DetailsSendMode {
    SendAndWait,
-   EnqueueOnly,
+   Preload,
 }
 
 private data class EncodedNotificationAction(
