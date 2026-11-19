@@ -52,7 +52,7 @@ The app has four tabs:
 
 ## Settings
 
-Settings is split into sections you can open and close. Each row says what it does underneath its name. The settings here are the defaults for every app; anything you set for one app on the [Rules](#rules) tab wins over them.
+Settings is split into sections you can open and close. Each row says what it does underneath its name. The settings here make up the default rule, which covers every app; anything you set for one app on the [Rules](#rules) tab wins over it.
 
 ### Alerts
 
@@ -168,7 +168,7 @@ Rarely needed.
 
 ## Rules
 
-The Rules tab is where you set things per app. Settings are the defaults; a rule for an app wins over them.
+The Rules tab is where you set things per app. Settings is the default rule; a rule for an app wins over it.
 
 ### The app list
 
@@ -196,7 +196,7 @@ Below that are the app's notification types (Android notification channels), gro
 
 The line under each row tells you where its state comes from: **Direct setting** (set right here), **Using group setting**, **Using app setting** or **Using default setting**. **Mixed: some notification types differ** on a group means some of its types are set differently. **No longer offered by the app** marks a type the app has removed.
 
-The most specific setting wins: a type beats its group, a group beats the app, the app beats the default.
+The most specific setting wins: a type beats its group, a group beats the app, the app beats the default rule.
 
 ### Filters
 
