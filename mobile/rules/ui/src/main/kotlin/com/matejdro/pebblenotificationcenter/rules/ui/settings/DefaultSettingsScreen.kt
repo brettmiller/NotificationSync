@@ -301,6 +301,12 @@ private fun DefaultSettingsContent(
                   onValueChange = { updateGlobalPreference(GlobalPreferenceKeys.autoCloseSeconds, it) },
                )
             }
+            NumberRow(
+               title = "Auto-close when opened manually",
+               description = "Close the app after this long without a button press when you opened it yourself.",
+               value = globalPreferences[GlobalPreferenceKeys.autoCloseManualSeconds],
+               onValueChange = { updateGlobalPreference(GlobalPreferenceKeys.autoCloseManualSeconds, it) },
+            )
             GroupDivider()
             SwitchRow(
                title = "Respect Do Not Disturb",
@@ -347,6 +353,10 @@ private fun DefaultSettingsContent(
                checked = globalPreferences[GlobalPreferenceKeys.watchDarkMode],
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchDarkMode, it) },
             )
+            HighlightColourRow(
+               selected = globalPreferences[GlobalPreferenceKeys.watchListHighlight],
+               onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchListHighlight, it) },
+            )
             SwitchRow(
                title = "Real app icons",
                description = "Show each app's own icon in the list and on the card, instead of a stock watch icon.",
@@ -360,12 +370,6 @@ private fun DefaultSettingsContent(
                onCheckedChange = {
                   updateGlobalPreference(GlobalPreferenceKeys.showMessagingStyleChronologically, it)
                },
-            )
-            NumberRow(
-               title = "Auto-close when opened manually",
-               description = "Close the app after this long without a button press when you opened it yourself.",
-               value = globalPreferences[GlobalPreferenceKeys.autoCloseManualSeconds],
-               onValueChange = { updateGlobalPreference(GlobalPreferenceKeys.autoCloseManualSeconds, it) },
             )
          }
       }

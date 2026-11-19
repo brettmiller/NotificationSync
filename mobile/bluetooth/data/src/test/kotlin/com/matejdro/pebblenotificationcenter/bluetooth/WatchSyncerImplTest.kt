@@ -513,6 +513,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // Stacks start closed
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -552,6 +553,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // List flags
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -589,6 +591,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // Stacks start closed
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -626,6 +629,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // Stacks start closed
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -663,6 +667,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // List flags
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -700,6 +705,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // Stacks start closed
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -737,6 +743,7 @@ class WatchSyncerImplTest {
                   0x01,
                   0x2C, // Auto-close when opened manually: 300 s
                   0, // Stacks start closed
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -774,6 +781,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0x01, // Stacks start open
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -811,6 +819,7 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // List flags
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -848,6 +857,7 @@ class WatchSyncerImplTest {
                   1, // Stack app notifications
                   0, 0, // Auto-close when opened manually: off
                   0, // List flags
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -884,6 +894,7 @@ class WatchSyncerImplTest {
                   1, // Stack app notifications
                   0, 0, // Auto-close when opened manually: off
                   0, // List flags
+                  0, // Automatic highlight colour
                )
             )
          )
@@ -921,10 +932,24 @@ class WatchSyncerImplTest {
                   0,
                   0, // Auto-close when opened manually: off
                   0, // Stacks start closed
+                  0, // Automatic highlight colour
                )
             )
          )
       )
+   }
+
+   @Test
+   fun `Send list highlight colour in byte 14`() = scope.runTest {
+      init(enablePreferences = true)
+      delay(2.seconds)
+
+      preferences.edit {
+         it[GlobalPreferenceKeys.watchListHighlight] = 4
+      }
+      delay(2.seconds)
+
+      bucketSyncRepository.awaitNextUpdate(0u, emptyList()).bucketsToUpdate.single().data[14] shouldBe 4.toByte()
    }
 
    @Test

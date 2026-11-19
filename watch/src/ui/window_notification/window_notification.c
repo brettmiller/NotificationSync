@@ -19,7 +19,8 @@
 #include "connection/packets.h"
 #include "commons/connection/bucket_sync.h"
 
-#define DEFAULT_LIST_HIGHLIGHT GColorFolly
+// Not PebbleOS's Folly: white text on Oxford blue reads at ~18:1 contrast, on Folly only 3.9:1.
+#define DEFAULT_LIST_HIGHLIGHT GColorOxfordBlue
 #define MAX_DEFERRED_VIBE_SEGMENTS 16
 // If the phone never answers a launch, stop showing the splash and show what we have.
 #define PHONE_LAUNCH_TIMEOUT_MS 6000
@@ -1866,6 +1867,7 @@ static void on_details_changed(const uint8_t bucket_id)
 #define SETTINGS_STACKS_INDEX 10
 // 11-12: auto close after a manual open (idle_handler.c).
 #define SETTINGS_LIST_FLAGS_INDEX 13
+#define SETTINGS_HIGHLIGHT_INDEX 14
 #define SETTINGS_STACKS_OPEN_FLAG 0x01
 #define SETTINGS_WRAP_NAVIGATION_FLAG 0x08
 // Same auto-repeat interval as PebbleOS's own MenuLayer.
@@ -1934,7 +1936,7 @@ static void apply_list_colors(void)
     }
     menu_layer_set_normal_colors(menu_layer, theme_bg(), theme_fg());
     // Black and white watches highlight with the text colour: black in light mode, white in dark mode.
-    menu_layer_set_highlight_colors(menu_layer, PBL_IF_COLOR_ELSE(DEFAULT_LIST_HIGHLIGHT, theme_fg()),
+    menu_layer_set_highlight_colors(menu_layer, list_highlight_color(),
                                     PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()));
     if (list_window != NULL)
     {
@@ -1949,7 +1951,7 @@ static void apply_list_colors(void)
 
 static void load_text_size(void)
 {
-    uint8_t config[SETTINGS_LIST_FLAGS_INDEX + 1];
+    uint8_t config[SETTINGS_HIGHLIGHT_INDEX + 1];
     memset(config, 0, sizeof(config));
     config[SETTINGS_TEXT_SIZE_INDEX] = TEXT_SIZE_MATCH_WATCH;
     config[SETTINGS_THEME_INDEX] = 0;
@@ -1970,6 +1972,7 @@ static void load_text_size(void)
         menu_layer_reload_data(menu_layer);
     }
     theme_set_dark(config[SETTINGS_THEME_INDEX] == 1);
+    theme_set_list_highlight(config[SETTINGS_HIGHLIGHT_INDEX]);
     notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0,
                                     (config[SETTINGS_FLAGS_INDEX] & SETTINGS_FLAG_NEWEST_SECTION_FIRST) != 0,
                                     (config[SETTINGS_LIST_FLAGS_INDEX] & SETTINGS_STACKS_OPEN_FLAG) != 0);

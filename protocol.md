@@ -216,6 +216,9 @@ Bucket data:
 * Auto close seconds when opened manually (uint16), 0 means disabled
 * List flags (uint8)
   * 0x01 - App stacks start open
+* List highlight colour (uint8, byte 14), the selected row on colour watches: 0 = Automatic (Oxford blue in light
+  mode, Cobalt blue in dark mode), 1 = Oxford blue, 2 = Cobalt blue, 3 = Dark grey, 4 = Imperial purple, 5 = Folly.
+  Unknown values are Automatic; black and white watches ignore it.
 
 Older phones send a shorter bucket; the watch treats missing trailing bytes as 0.
 

@@ -289,6 +289,7 @@ class WatchSyncerImpl(
             buffer.writeUShort(preferences[GlobalPreferenceKeys.autoCloseManualSeconds].toUShort())
             // Watch list flags in their own byte: the spare bits of byte 0 are claimed by other branches.
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchStacksStartOpen]) 0x01 else 0)
+            buffer.writeByte(preferences[GlobalPreferenceKeys.watchListHighlight].coerceIn(0, 5))
 
             bucketSyncRepository.updateBucket(
                1u,
