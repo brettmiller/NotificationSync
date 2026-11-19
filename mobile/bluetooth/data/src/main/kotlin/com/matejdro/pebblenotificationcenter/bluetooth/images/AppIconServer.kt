@@ -48,9 +48,6 @@ class AppIconServer(
    // Bucket -> sendCount when its icon was last sent, so an icon already sent after it was asked for isn't sent again.
    private val sentAt: MutableMap<Int, Long> = Collections.synchronizedMap(HashMap())
 
-   /** For the timing logs; set when the watch says hello. */
-   var helloReceivedAt: Long? = null
-
    fun onIconRequested(bucketId: Int, width: Int, height: Int) {
       val askedAt = sendCount.get()
       // The watch has one icon request in flight; a new one means it gave up on the previous.
@@ -99,7 +96,7 @@ class AppIconServer(
       for (notification in notifications) {
          try {
             val image = icon(notification.systemData.pkg, PREFETCH_SIZE, PREFETCH_SIZE) ?: continue
-            sendIcon(notification.bucketId, image, startedAt, "prefetch")
+            sendIcon(notification.bucketId, image, startedAt)
          } catch (e: CancellationException) {
             throw e
          } catch (e: Exception) {
@@ -125,7 +122,7 @@ class AppIconServer(
       if (image == null) {
          sendNoIcon(bucketId)
       } else {
-         sendIcon(bucketId, image, askedAt, "request")
+         sendIcon(bucketId, image, askedAt)
       }
    }
 
@@ -139,19 +136,14 @@ class AppIconServer(
    }
 
    // The watch decodes one icon at a time, so a prefetched and a requested icon must not interleave their chunks.
-   private suspend fun sendIcon(bucketId: Int, image: WatchImage, wantedAt: Long, reason: String) = sending.withLock {
+   private suspend fun sendIcon(bucketId: Int, image: WatchImage, wantedAt: Long) = sending.withLock {
       // The watch takes a prefetched icon as the answer to its request for the same bucket, and the other way round.
       if ((sentAt[bucketId] ?: -1) > wantedAt) {
-         logcat { "App icon for $bucketId ($reason) already sent ${sinceHello()}; skipping" }
          return@withLock
       }
-      logcat { "App icon for $bucketId ($reason) queued ${sinceHello()}" }
       packetQueue.sendWatchImage(PACKET_ID, bucketId, image, watchMetadata.watchBufferSize, PRIORITY_APP_ICON)
       sentAt[bucketId] = sendCount.incrementAndGet()
-      logcat { "App icon for $bucketId ($reason) sent ${sinceHello()}" }
    }
-
-   private fun sinceHello() = helloReceivedAt?.let { "${System.currentTimeMillis() - it}ms after the hello" }.orEmpty()
 
    private suspend fun sendNoIcon(bucketId: Int) = sending.withLock {
       packetQueue.sendNoWatchImage(PACKET_ID, bucketId, PRIORITY_APP_ICON)

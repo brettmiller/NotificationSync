@@ -180,7 +180,6 @@ class WatchappConnectionImpl(
 
    private fun processWatchWelcomePacket(data: PebbleDictionary): ReceiveResult {
       helloReceivedAt = System.currentTimeMillis()
-      appIconServer.helloReceivedAt = helloReceivedAt
       // ACK the inbound hello before doing listener recovery or waiting for outbound transfers.
       if (welcomeJob?.isActive == true && data.fingerprint() == lastWelcomeData) {
          // The watch repeated the same hello while the answer is still on its way (slow link). Restarting would
