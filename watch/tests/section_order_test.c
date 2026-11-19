@@ -59,11 +59,11 @@ static void assert_groups(const uint8_t first, const uint8_t second, const uint8
 
 int main(void)
 {
-    notification_store_set_grouping(true, false, false);
+    notification_store_set_grouping(true, false, false, false);
     load(10, 20, 5);
     assert_groups(GROUP_CONVERSATIONS, GROUP_NOTIFICATIONS, GROUP_SILENT);
 
-    notification_store_set_grouping(true, false, true);
+    notification_store_set_grouping(true, false, true, false);
     assert_groups(GROUP_NOTIFICATIONS, GROUP_CONVERSATIONS, GROUP_SILENT);
 
     load(20, 10, 5);
