@@ -260,6 +260,17 @@ static GFont body_font(void)
     return gothic(points[text_size], message_bold);
 }
 
+int16_t card_top_bar_height(void)
+{
+    // Large grows the bar to fit 18 pt; Small and Default keep the PebbleOS status bar.
+    return text_size == CARD_TEXT_SIZE_LARGE ? STATUS_BAR_LAYER_HEIGHT + 6 : STATUS_BAR_LAYER_HEIGHT;
+}
+
+static GFont top_bar_font(void)
+{
+    return gothic(text_size == CARD_TEXT_SIZE_LARGE ? 18 : 14, false);
+}
+
 static GFont footer_font(void)
 {
     return fonts_get_system_font(text_size == CARD_TEXT_SIZE_SMALL ? FONT_KEY_GOTHIC_14 : FONT_KEY_GOTHIC_18);
@@ -328,7 +339,7 @@ void card_measure(const NotificationItem* item, const char* body, const int16_t 
         text_height("...", body_font(), text_width, GTextOverflowModeTrailingEllipsis) :
         text_height(footer, footer_font(), text_width, GTextOverflowModeTrailingEllipsis);
 
-    int16_t height = STATUS_BAR_LAYER_HEIGHT + CARD_BANNER_HEIGHT + HEADER_TOP_GAP;
+    int16_t height = card_top_bar_height() + CARD_BANNER_HEIGHT + HEADER_TOP_GAP;
     height += metrics->header_height + 3;
     height += metrics->body_height + 3;
     // PebbleOS: the photo goes below the message text, above the time.
@@ -354,7 +365,8 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
                const int16_t width, const int16_t origin_y, const int16_t counter_index,
                const int16_t counter_total)
 {
-    const int16_t top_height = STATUS_BAR_LAYER_HEIGHT + CARD_BANNER_HEIGHT;
+    const int16_t bar_height = card_top_bar_height();
+    const int16_t top_height = bar_height + CARD_BANNER_HEIGHT;
     const int16_t screen_height = PBL_DISPLAY_HEIGHT;
     if (origin_y >= screen_height || origin_y + metrics->total_height <= 0)
     {
@@ -401,16 +413,16 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
         char time_text[16];
         clock_copy_time_string(time_text, sizeof(time_text));
         graphics_context_set_text_color(ctx, GColorWhite);
-        graphics_draw_text(ctx, time_text, fonts_get_system_font(FONT_KEY_GOTHIC_14),
-                           GRect(0, origin_y, width, STATUS_BAR_LAYER_HEIGHT),
+        graphics_draw_text(ctx, time_text, top_bar_font(),
+                           GRect(0, origin_y, width, bar_height),
                            GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 
         if (PBL_IF_RECT_ELSE(true, false) && counter_total > 1 && counter_index >= 0)
         {
             char counter_text[12];
             snprintf(counter_text, sizeof(counter_text), "%d/%d", counter_index + 1, counter_total);
-            graphics_draw_text(ctx, counter_text, fonts_get_system_font(FONT_KEY_GOTHIC_14),
-                               GRect(width - 54, origin_y, 50, STATUS_BAR_LAYER_HEIGHT),
+            graphics_draw_text(ctx, counter_text, top_bar_font(),
+                               GRect(width - 54, origin_y, 50, bar_height),
                                GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
         }
     }
@@ -418,7 +430,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
     if (origin_y + top_height > 0)
     {
         draw_icon(ctx, item != NULL ? item->icon_id : 0,
-                  GRect((width - CARD_ICON_WIDTH) / 2, origin_y + STATUS_BAR_LAYER_HEIGHT + CARD_ICON_UPPER_PADDING,
+                  GRect((width - CARD_ICON_WIDTH) / 2, origin_y + bar_height + CARD_ICON_UPPER_PADDING,
                         CARD_ICON_WIDTH, CARD_ICON_HEIGHT));
     }
 
