@@ -28,13 +28,14 @@ static uint8_t row_count = 0;
 static bool group_sections = false;
 static bool group_stacks = false;
 static bool newest_section_first = false;
+static bool stacks_open_by_default = false;
 
 // Closed sections and categories (bit per GROUP_*), remembered between launches. Silent starts closed.
 #define STORAGE_COLLAPSED_GROUPS 3500
 static uint8_t collapsed_groups = 1 << GROUP_SILENT;
-// Stacks the user opened this session.
-#define MAX_OPEN_STACKS 8
-static uint8_t open_stacks[MAX_OPEN_STACKS];
+// Stacks the user opened this session (closed ones instead while stacks start open).
+#define MAX_TOGGLED_STACKS 8
+static uint8_t toggled_stacks[MAX_TOGGLED_STACKS];
 
 static NotificationDetails details_cache[DETAILS_CACHE_SLOTS];
 static uint32_t details_use_counter = 0;
@@ -305,11 +306,11 @@ static uint8_t stack_size(const uint8_t raw, const uint8_t group)
     return count;
 }
 
-static bool is_stack_open(const uint8_t stack_id)
+static bool stack_present(const uint8_t stack_id)
 {
-    for (uint8_t i = 0; i < MAX_OPEN_STACKS; i++)
+    for (uint8_t i = 0; i < item_count; i++)
     {
-        if (open_stacks[i] == stack_id)
+        if (items[i].stack_id == stack_id)
         {
             return true;
         }
@@ -317,32 +318,45 @@ static bool is_stack_open(const uint8_t stack_id)
     return false;
 }
 
+static bool is_stack_open(const uint8_t stack_id)
+{
+    for (uint8_t i = 0; i < MAX_TOGGLED_STACKS; i++)
+    {
+        if (toggled_stacks[i] == stack_id)
+        {
+            return !stacks_open_by_default;
+        }
+    }
+    return stacks_open_by_default;
+}
+
 static void set_stack_open(const uint8_t stack_id, const bool open)
 {
-    for (uint8_t i = 0; i < MAX_OPEN_STACKS; i++)
+    const bool listed = open != stacks_open_by_default;
+    for (uint8_t i = 0; i < MAX_TOGGLED_STACKS; i++)
     {
-        if (open_stacks[i] == stack_id)
+        if (toggled_stacks[i] == stack_id)
         {
-            if (!open)
+            if (!listed)
             {
-                open_stacks[i] = 0;
+                toggled_stacks[i] = 0;
             }
             return;
         }
     }
-    if (!open)
+    if (!listed)
     {
         return;
     }
-    for (uint8_t i = 0; i < MAX_OPEN_STACKS; i++)
+    for (uint8_t i = 0; i < MAX_TOGGLED_STACKS; i++)
     {
-        if (open_stacks[i] == 0)
+        if (toggled_stacks[i] == 0 || !stack_present(toggled_stacks[i]))
         {
-            open_stacks[i] = stack_id;
+            toggled_stacks[i] = stack_id;
             return;
         }
     }
-    open_stacks[0] = stack_id;
+    toggled_stacks[0] = stack_id;
 }
 
 static bool group_open(const uint8_t group)
@@ -471,15 +485,22 @@ static void rebuild_layout(void)
     }
 }
 
-void notification_store_set_grouping(const bool sections, const bool stacks, const bool newest_first)
+void notification_store_set_grouping(const bool sections, const bool stacks, const bool newest_first,
+                                     const bool stacks_open)
 {
-    if (sections == group_sections && stacks == group_stacks && newest_first == newest_section_first)
+    if (sections == group_sections && stacks == group_stacks && newest_first == newest_section_first &&
+        stacks_open == stacks_open_by_default)
     {
         return;
+    }
+    if (stacks_open != stacks_open_by_default)
+    {
+        memset(toggled_stacks, 0, sizeof(toggled_stacks));
     }
     group_sections = sections;
     group_stacks = stacks;
     newest_section_first = newest_first;
+    stacks_open_by_default = stacks_open;
     rebuild_layout();
 }
 

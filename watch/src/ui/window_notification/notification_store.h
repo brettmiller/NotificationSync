@@ -141,9 +141,10 @@ void notification_store_set_settings_listener(void (*listener)(void));
 
 /**
  * Group into the phone's sections (with headers) and/or stack an app's notifications. newest_first puts
- * Notifications above Conversations while it holds the newer of the two.
+ * Notifications above Conversations while it holds the newer of the two;
+ * stacks_open makes app stacks start expanded.
  */
-void notification_store_set_grouping(bool sections, bool stacks, bool newest_first);
+void notification_store_set_grouping(bool sections, bool stacks, bool newest_first, bool stacks_open);
 /** Rows of the list: headers, stacks and notifications, as currently opened and closed. */
 uint8_t notification_store_row_count(void);
 const ListRow* notification_store_row(uint8_t row);

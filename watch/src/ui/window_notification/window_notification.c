@@ -1739,6 +1739,9 @@ static void on_details_changed(const uint8_t bucket_id)
 #define SETTINGS_THEME_INDEX 8
 #define SETTINGS_SECTIONS_INDEX 9
 #define SETTINGS_STACKS_INDEX 10
+// 11-12: auto close after a manual open (idle_handler.c).
+#define SETTINGS_LIST_FLAGS_INDEX 13
+#define SETTINGS_STACKS_OPEN_FLAG 0x01
 #define SETTINGS_WRAP_NAVIGATION_FLAG 0x08
 // Same auto-repeat interval as PebbleOS's own MenuLayer.
 #define LIST_BUTTON_REPEAT_MS 100
@@ -1821,7 +1824,7 @@ static void apply_list_colors(void)
 
 static void load_text_size(void)
 {
-    uint8_t config[SETTINGS_STACKS_INDEX + 1];
+    uint8_t config[SETTINGS_LIST_FLAGS_INDEX + 1];
     memset(config, 0, sizeof(config));
     config[SETTINGS_TEXT_SIZE_INDEX] = CARD_TEXT_SIZE_DEFAULT;
     config[SETTINGS_SENDER_WEIGHT_INDEX] = 1;
@@ -1845,7 +1848,8 @@ static void load_text_size(void)
     }
     theme_set_dark(config[SETTINGS_THEME_INDEX] == 1);
     notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0,
-                                    (config[SETTINGS_FLAGS_INDEX] & SETTINGS_FLAG_NEWEST_SECTION_FIRST) != 0);
+                                    (config[SETTINGS_FLAGS_INDEX] & SETTINGS_FLAG_NEWEST_SECTION_FIRST) != 0,
+                                    (config[SETTINGS_LIST_FLAGS_INDEX] & SETTINGS_STACKS_OPEN_FLAG) != 0);
     list_wraps = (config[SETTINGS_FLAGS_INDEX] & SETTINGS_WRAP_NAVIGATION_FLAG) != 0;
     group_menu_set_settings_flags(config[SETTINGS_FLAGS_INDEX]);
     wrap_navigation_set_enabled(list_wraps);

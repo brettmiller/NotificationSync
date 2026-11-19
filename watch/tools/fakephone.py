@@ -250,9 +250,11 @@ class FakePhone:
         if sync:
             self.sync()
 
-    def set_grouping(self, sections, stacks, sync=True):
-        """Settings bytes 9-10: group into sections, stack app notifications."""
-        self.settings = self.settings[:9] + bytes([1 if sections else 0, 1 if stacks else 0])
+    def set_grouping(self, sections, stacks, sync=True, stacks_open=False):
+        """Settings bytes 9-10: group into sections, stack app notifications; byte 13 0x01: stacks start open."""
+        manual_close = self.settings[11:13].ljust(2, b"\0")
+        self.settings = (self.settings[:9] + bytes([1 if sections else 0, 1 if stacks else 0]) + manual_close +
+                         bytes([0x01 if stacks_open else 0]))
         self.version += 1
         self.settings_version = self.version
         if sync:

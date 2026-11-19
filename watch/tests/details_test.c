@@ -170,5 +170,27 @@ int main(void)
     assert(strlen(cut.text) == MAX_NOTIFICATION_ACTION_TEXT - 2);
     assert(strcmp(cut.text + MAX_NOTIFICATION_ACTION_TEXT - 5, "...") == 0);
     assert(cut.text[MAX_NOTIFICATION_ACTION_TEXT - 6] == 'b');
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, dismiss flags, action titles.");
+
+    // Two stacks of two notifications each.
+    item_count=4;
+    for (uint8_t i=0;i<4;i++) items[i]=(NotificationItem){.bucket_id=2+i,.loaded=true,.stack_id=5+i/2};
+    notification_store_set_grouping(false,true,false,false);
+    assert(notification_store_row_count()==2); // stacks start closed
+    notification_store_set_grouping(false,true,false,true);
+    assert(notification_store_row_count()==6); // start with stacks open
+    assert(notification_store_row(0)->kind==ROW_STACK && notification_store_row(0)->expanded);
+    notification_store_toggle_row(0);
+    assert(notification_store_row_count()==4 && !notification_store_row(0)->expanded);
+    rebuild_layout();
+    assert(notification_store_row_count()==4); // a closed stack stays closed
+    notification_store_toggle_row(0);
+    assert(notification_store_row_count()==6);
+    // Slots held by stacks that are gone make room for new ones instead of reopening a closed one.
+    for (uint8_t i=0;i<MAX_TOGGLED_STACKS;i++) toggled_stacks[i]=100+i;
+    notification_store_toggle_row(0);
+    notification_store_toggle_row(1);
+    assert(notification_store_row_count()==2);
+    notification_store_set_grouping(false,true,false,false);
+    assert(notification_store_row_count()==2);
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, dismiss flags, action titles, open stacks.");
 }
