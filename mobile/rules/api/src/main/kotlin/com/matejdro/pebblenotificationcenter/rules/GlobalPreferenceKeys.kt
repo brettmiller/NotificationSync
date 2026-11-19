@@ -35,6 +35,7 @@ object GlobalPreferenceKeys {
    val actionOrderVersion = IntPreferenceKeyWithDefault("action_order_version", 0)
 
    val autoCloseSeconds = IntPreferenceKeyWithDefault("auto_close", 600)
+   val autoCloseManualSeconds = IntPreferenceKeyWithDefault("auto_close_manual", 0)
    val newNotificationInteractionTimeoutSeconds = IntPreferenceKeyWithDefault(
       "new_notification_interaction_timeout",
       10

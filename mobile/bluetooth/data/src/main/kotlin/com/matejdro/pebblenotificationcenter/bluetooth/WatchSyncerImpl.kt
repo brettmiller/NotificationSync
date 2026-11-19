@@ -264,6 +264,7 @@ class WatchSyncerImpl(
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchDarkMode]) 1 else 0)
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchGroupSections]) 1 else 0)
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchStackApps]) 1 else 0)
+            buffer.writeUShort(preferences[GlobalPreferenceKeys.autoCloseManualSeconds].toUShort())
 
             bucketSyncRepository.updateBucket(
                1u,

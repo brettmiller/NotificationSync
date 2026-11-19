@@ -29,3 +29,8 @@ void gbitmap_destroy(GBitmap*);
 GRect gbitmap_get_bounds(const GBitmap*);
 uint16_t gbitmap_get_bytes_per_row(const GBitmap*);
 uint8_t* gbitmap_get_data(const GBitmap*);
+#define ARRAY_LENGTH(array) (sizeof(array) / sizeof((array)[0]))
+typedef struct { const uint32_t* durations; uint32_t num_segments; } VibePattern;
+void vibes_enqueue_custom_pattern(VibePattern);
+typedef enum { APP_LAUNCH_SYSTEM, APP_LAUNCH_USER, APP_LAUNCH_PHONE, APP_LAUNCH_WAKEUP } AppLaunchReason;
+AppLaunchReason launch_reason(void);

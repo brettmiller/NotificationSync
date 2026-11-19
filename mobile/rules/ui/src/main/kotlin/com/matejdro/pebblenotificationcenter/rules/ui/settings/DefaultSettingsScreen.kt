@@ -366,6 +366,12 @@ private fun DefaultSettingsContent(
                   updateGlobalPreference(GlobalPreferenceKeys.showMessagingStyleChronologically, it)
                },
             )
+            NumberRow(
+               title = "Auto-close when opened manually",
+               description = "Close the app after this long without a button press when you opened it yourself.",
+               value = globalPreferences[GlobalPreferenceKeys.autoCloseManualSeconds],
+               onValueChange = { updateGlobalPreference(GlobalPreferenceKeys.autoCloseManualSeconds, it) },
+            )
          }
       }
 
