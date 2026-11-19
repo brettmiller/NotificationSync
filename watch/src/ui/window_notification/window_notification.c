@@ -68,6 +68,7 @@ static uint8_t last_changed_count;
 
 static uint8_t pending_alert_bucket;
 static AppTimer* pending_alert_timer;
+static bool pending_alert_was_held;
 static uint8_t unacknowledged_alert_bucket;
 static uint8_t exit_when_gone_bucket;
 
@@ -149,8 +150,12 @@ static void play_vibration(const uint32_t* durations, const uint32_t num_segment
         .durations = (uint32_t*)durations,
         .num_segments = num_segments,
     };
-    vibes_cancel();
-    vibes_enqueue_custom_pattern(pattern);
+    // A suppressed buzz still counts as a new alert so the pop-up and reminder bookkeeping stay the same.
+    if (notification_vibration_allowed())
+    {
+        vibes_cancel();
+        vibes_enqueue_custom_pattern(pattern);
+    }
     idle_handler_notify_received_new_vibration();
     // Match stock PebbleOS: a buzz lights the screen, except during Quiet Time.
     if (!quiet_time_is_active())
@@ -1552,6 +1557,7 @@ void window_notification_ui_open_phone_launch_detail(const uint8_t bucket_id)
 static void cancel_pending_alert(void)
 {
     pending_alert_bucket = 0;
+    pending_alert_was_held = false;
     if (pending_alert_timer != NULL)
     {
         app_timer_cancel(pending_alert_timer);
@@ -1583,10 +1589,16 @@ static void deliver_alert(void)
 
     if (should_hold_alert())
     {
+        pending_alert_was_held = true;
         schedule_alert_retry();
         return;
     }
 
+    // The full vibration played on arrival; a tap marks the late screen switch so it doesn't feel random.
+    if (pending_alert_was_held && notification_vibration_allowed())
+    {
+        vibes_short_pulse();
+    }
     cancel_pending_alert();
     open_detail(bucket, true);
 }
