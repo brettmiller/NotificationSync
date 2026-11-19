@@ -147,6 +147,49 @@ class ActionHandlerImplTest {
    }
 
    @Test
+   fun `Dismiss from watch goes to the repository and never cancels on the phone`() = runTest {
+      insertDefaultRules()
+
+      repo.putNotification(
+         2,
+         ProcessedNotification(
+            ParsedNotification("keyNotification", "", "", "", "Hello", Instant.MIN),
+            bucketId = 2,
+            actions = listOf(
+               Action.Dismiss("Dismiss", 0u),
+               Action.DismissFromWatch("Dismiss from watch", 1u),
+            )
+         ),
+      )
+
+      handler.handleAction(2, 1) shouldBe true
+
+      repo.dismissedFromWatch.shouldContainExactly(2)
+      servicecontroller.lastCancelledNotification shouldBe null
+   }
+
+   @Test
+   fun `Action ids with the dismiss bit set resolve to the same action`() = runTest {
+      insertDefaultRules()
+
+      repo.putNotification(
+         2,
+         ProcessedNotification(
+            ParsedNotification("keyNotification", "", "", "", "Hello", Instant.MIN),
+            bucketId = 2,
+            actions = listOf(
+               Action.Dismiss("Dismiss", 0u),
+               Action.DismissFromWatch("Dismiss from watch", 1u),
+            )
+         ),
+      )
+
+      handler.handleAction(2, 0x81) shouldBe true
+
+      repo.dismissedFromWatch.shouldContainExactly(2)
+   }
+
+   @Test
    fun `Forward native action to controller`() = runTest {
       insertDefaultRules()
 

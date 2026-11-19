@@ -171,7 +171,7 @@ class NotificationDetailsPusherImpl(
       buffer.writeUByte(encodedActions.size.toUByte())
 
       for (action in encodedActions) {
-         buffer.writeUByte(action.action.id)
+         buffer.writeUByte(action.action.watchId())
          buffer.write(action.encodedTitle)
          buffer.writeUByte(0u)
       }
@@ -293,6 +293,12 @@ class NotificationDetailsPusherImpl(
       return encodedActions
    }
 
+   // The top bit tells the watch the action removes the notification from it; the phone masks it off again.
+   private fun Action.watchId(): UByte {
+      val dismisses = this is Action.Dismiss || this is Action.DismissFromWatch
+      return if (dismisses) id or DISMISS_ACTION_ID_BIT else id
+   }
+
    private fun List<Action>.stableCoreActionOrder(): List<Action> {
       return filter { it.isCoreWatchAction() } + filterNot { it.isCoreWatchAction() }
    }
@@ -300,6 +306,7 @@ class NotificationDetailsPusherImpl(
    private fun Action.isCoreWatchAction(): Boolean {
       return when (this) {
          is Action.Dismiss,
+         is Action.DismissFromWatch,
          is Action.Snooze,
          is Action.PauseApp,
          is Action.PauseConversation,
@@ -351,7 +358,7 @@ class NotificationDetailsPusherImpl(
       initialPayloadWithoutText.writeUByte(1u) // Replaced with the final chunk count below.
       initialPayloadWithoutText.writeUByte(encodedActions.size.toUByte())
       for (action in encodedActions) {
-         initialPayloadWithoutText.writeUByte(action.action.id)
+         initialPayloadWithoutText.writeUByte(action.action.watchId())
          initialPayloadWithoutText.write(action.encodedTitle)
          initialPayloadWithoutText.writeUByte(0u)
       }
@@ -495,6 +502,7 @@ private const val PACKET_NOTIFICATION_DETAILS_CONTINUATION = 14
 private const val CONTINUATION_PAYLOAD_HEADER_BYTES = 3
 private const val NOTIFICATION_ICON_SIZE_PX = 32
 private const val MAX_ACTIONS_TO_SEND = 20
+private const val DISMISS_ACTION_ID_BIT: UByte = 0x80u
 private const val MAX_ACTIONS_TEXT_BYTES = 20
 private const val DETAIL_BODY_RESERVE_BYTES = 16
 

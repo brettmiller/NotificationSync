@@ -20,6 +20,8 @@ typedef struct
     uint8_t id;
     char text[MAX_NOTIFICATION_ACTION_TEXT];
     bool voice;
+    /** Picking it removes the notification from the watch (Dismiss, Dismiss from watch). */
+    bool dismisses;
 } Action;
 
 typedef struct

@@ -28,6 +28,7 @@ static uint16_t selected_action_index;
 static uint8_t sent_notification_id;
 static uint8_t sent_action_id;
 static uint8_t sent_menu_id;
+static bool sent_dismisses;
 
 static void send_notification_voice(void);
 static void confirm_action(uint8_t notification_id, uint8_t action_id, uint8_t menu_id, const char* text);
@@ -113,10 +114,8 @@ static void on_sending_finished(const bool success)
         }
         else
         {
-            // Dismiss is always action 0 of the main menu (see the phone's NotificationProcessor).
-            const bool dismissed = sent_menu_id == 0 && sent_action_id == 0;
-            close_current_menu(!dismissed);
-            if (dismissed)
+            close_current_menu(!sent_dismisses);
+            if (sent_dismisses)
             {
                 window_notification_ui_on_dismiss_sent(sent_notification_id);
             }
@@ -479,9 +478,31 @@ static void try_send_action(void* context)
     }
 }
 
+static bool is_dismiss_action(const uint8_t action_id, const uint8_t menu_id)
+{
+    if (menu_id != 0)
+    {
+        return false;
+    }
+
+    bool any_flagged = false;
+    bool flagged = false;
+    for (uint8_t i = 0; i < window_notification_data.num_actions; i++)
+    {
+        any_flagged |= window_notification_data.actions[i].dismisses;
+        if (window_notification_data.actions[i].id == action_id)
+        {
+            flagged = window_notification_data.actions[i].dismisses;
+        }
+    }
+    // An older phone sends no flags; its Dismiss is always action 0.
+    return any_flagged ? flagged : action_id == 0;
+}
+
 static void confirm_action(const uint8_t notification_id, const uint8_t action_id, const uint8_t menu_id, const char* text)
 {
     action_send_in_progress = true;
+    sent_dismisses = is_dismiss_action(action_id, menu_id);
     sent_notification_id = notification_id;
     sent_action_id = action_id;
     sent_menu_id = menu_id;
@@ -614,6 +635,7 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
             window_notification_data.submenu_actions[stored].text[copy] = '\0';
             window_notification_data.submenu_actions[stored].id = i;
             window_notification_data.submenu_actions[stored].voice = voice;
+            window_notification_data.submenu_actions[stored].dismisses = false;
             stored++;
         }
     }

@@ -350,8 +350,9 @@ static size_t parse_actions_and_icon(const uint8_t* data, const size_t data_size
             const size_t copy = length < MAX_NOTIFICATION_ACTION_TEXT - 1 ? length : MAX_NOTIFICATION_ACTION_TEXT - 1;
             memcpy(actions[stored].text, &data[position], copy);
             actions[stored].text[copy] = '\0';
-            actions[stored].id = action_id;
+            actions[stored].id = action_id & 0x7F;
             actions[stored].voice = false;
+            actions[stored].dismisses = (action_id & 0x80) != 0;
             stored++;
         }
         position += length + 1;

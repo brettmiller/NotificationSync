@@ -5,9 +5,25 @@ import androidx.datastore.preferences.core.emptyPreferences
 import app.cash.turbine.test
 import com.matejdro.pebblenotificationcenter.common.test.InMemoryDataStore
 import com.matejdro.pebblenotificationcenter.notification.model.Action
+import com.matejdro.pebblenotificationcenter.rules.FakeRulesRepository
 import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
+import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
+import com.matejdro.pebblenotificationcenter.rules.RuleOption
+import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.set
+import com.matejdro.pebblenotificationcenter.rules.keys.setTo
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
+import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
+import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import dispatch.core.DefaultCoroutineScope
+import dispatch.core.DispatcherProvider
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import si.inova.kotlinova.core.outcome.Outcome
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -17,224 +33,408 @@ import si.inova.kotlinova.core.test.fakes.FakeActivity
 class ActionOrderRepositoryImplTest {
    private val context = FakeActivity()
    private val preferenceStore = InMemoryDataStore(emptyPreferences())
+   private val rulesRepository = FakeRulesRepository()
+   private val defaultScope = DefaultCoroutineScope(object : DispatcherProvider {})
    private lateinit var repo: ActionOrderRepositoryImpl
 
    @BeforeEach
    fun setUp() {
       context.resources.putString(R.string.dismiss, "Dismiss")
-      context.resources.putString(R.string.pause_app, "Pause app")
-      context.resources.putString(R.string.unpause_app, "Unpause app")
-      context.resources.putString(R.string.pause_conversation, "Pause conversation")
-      context.resources.putString(R.string.unpause_conversation, "Unpause conversation")
-      context.resources.putString(R.string.other_actions, "Other actions")
+      context.resources.putString(R.string.dismiss_from_watch, "Dismiss from watch")
+      context.resources.putString(R.string.pause_app, "Mute app for now")
+      context.resources.putString(R.string.unpause_app, "Unmute app")
+      context.resources.putString(R.string.pause_conversation, "Mute updates/thread")
+      context.resources.putString(R.string.unpause_conversation, "Unmute updates/thread")
+      context.resources.putString(R.string.other_actions, "Apps' own actions (Reply, Archive…) go here")
       context.resources.putString(R.string.snooze, "Snooze")
       context.resources.putString(R.string.show_image, "Show image")
-      context.resources.putString(R.string.silence_app, "Silence app")
+      context.resources.putString(R.string.silence_app, "Always mute app")
 
-      repo = ActionOrderRepositoryImpl(context, preferenceStore)
+      repo = ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope)
    }
 
    @Test
-   fun `Start with default actions`() = runTest {
+   fun `Start with default actions, all enabled`() = runTest {
       repo.getList().test {
          runCurrent()
 
          expectMostRecentItem() shouldBe listOf(
-            "Dismiss",
-            "Show image",
-            "Other actions",
-            "Snooze",
-            "Pause app",
-            "Unpause app",
-            "Silence app",
-            "Pause conversation",
-            "Unpause conversation",
+            ActionOrderEntry("dismiss", "Dismiss", enabled = true, canDisable = false),
+            ActionOrderEntry("dismiss_from_watch", "Dismiss from watch", enabled = true, canDisable = true),
+            ActionOrderEntry("show_image", "Show image", enabled = true, canDisable = true),
+            ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
+            ActionOrderEntry("snooze", "Snooze", enabled = true, canDisable = true),
+            ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
+            ActionOrderEntry("silence_app", "Always mute app", enabled = true, canDisable = true),
+            ActionOrderEntry("pause_conversation", "Mute updates/thread", enabled = true, canDisable = true),
          )
       }
    }
 
    @Test
-   fun `Add missing default actions at the end`() = runTest {
+   fun `Migrate stored title list to ids, keeping order`() = runTest {
       preferenceStore.edit { prefs ->
          prefs[GlobalPreferenceKeys.actionOrder] = listOf(
             "Other actions",
-            "Show image",
-            "Pause app",
-            "Unpause app",
-            "Pause conversation",
-            "Unpause conversation",
-         )
-      }
-
-      repo.getList().test {
-         runCurrent()
-
-         expectMostRecentItem() shouldBe listOf(
-            "Other actions",
-            "Show image",
-            "Pause app",
-            "Unpause app",
-            "Pause conversation",
-            "Unpause conversation",
-            "Dismiss",
-            "Snooze",
-            "Silence app",
-         )
-      }
-   }
-
-   @Test
-   fun `Do not remove non-default entries after adding default ones`() = runTest {
-      preferenceStore.edit { prefs ->
-         prefs[GlobalPreferenceKeys.actionOrder] = listOf(
             "Reply",
-            "Other actions",
-            "Snooze",
+            "Unpause app",
             "Show image",
             "Pause app",
-            "Unpause app",
-            "Pause conversation",
-            "Unpause conversation",
+            "Pause convo",
+            "Unpause convo",
+            "Dismiss",
+            "Mute app",
          )
       }
 
+      val expected = listOf(
+         "other",
+         "pause_app",
+         "show_image",
+         "pause_conversation",
+         "dismiss",
+         "dismiss_from_watch",
+         "silence_app",
+         "snooze",
+      )
+
+      repo.getList().first().map { it.id } shouldBe expected
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first().map { it.id } shouldBe expected
+   }
+
+   @Test
+   fun `Every title an action ever had migrates to its id`() = runTest {
+      val oldTitles = mapOf(
+         "Pause app" to "pause_app",
+         "Unpause app" to "pause_app",
+         "Mute for now" to "pause_app",
+         "Mute app for now" to "pause_app",
+         "Unmute app" to "pause_app",
+         "Pause convo" to "pause_conversation",
+         "Unpause convo" to "pause_conversation",
+         "Mute chat for now" to "pause_conversation",
+         "Unmute chat" to "pause_conversation",
+         "Mute updates/thread" to "pause_conversation",
+         "Unmute thread" to "pause_conversation",
+         "Silence app" to "silence_app",
+         "Mute app" to "silence_app",
+      )
+
+      // Translated current strings, so every English title can only resolve through the table of old titles
+      context.resources.putString(R.string.pause_app, "App vorerst stumm")
+      context.resources.putString(R.string.unpause_app, "App laut")
+      context.resources.putString(R.string.pause_conversation, "Updates stumm")
+      context.resources.putString(R.string.unpause_conversation, "Updates laut")
+      context.resources.putString(R.string.silence_app, "App immer stumm")
+
+      for ((title, id) in oldTitles) {
+         val store = InMemoryDataStore(emptyPreferences())
+         store.edit { it[GlobalPreferenceKeys.actionOrder] = listOf(title, "Dismiss") }
+
+         val ids = ActionOrderRepositoryImpl(context, store, rulesRepository, defaultScope).getList().first().map { it.id }
+
+         withClue(title) { ids.take(2) shouldBe listOf(id, "dismiss") }
+      }
+   }
+
+   @Test
+   fun `Do not migrate again when ids are already stored`() = runTest {
+      repo.sort(listOf(Action.TaskerTask("Dismiss", 0u)))
+
+      val stored = preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder]
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first().map { it.id } shouldBe stored
+      stored.contains("tasker:Dismiss") shouldBe true
+   }
+
+   @Test
+   fun `Reorder list items by id`() = runTest {
       repo.getList().test {
          runCurrent()
+         repo.moveOrder("pause_app", 0)
+         runCurrent()
 
-         expectMostRecentItem() shouldBe listOf(
-            "Reply",
-            "Other actions",
-            "Snooze",
-            "Show image",
-            "Pause app",
-            "Unpause app",
-            "Pause conversation",
-            "Unpause conversation",
-            "Dismiss",
-            "Silence app",
+         expectMostRecentItem().map { it.id } shouldBe listOf(
+            "pause_app",
+            "dismiss",
+            "dismiss_from_watch",
+            "show_image",
+            "other",
+            "snooze",
+            "silence_app",
+            "pause_conversation",
          )
       }
    }
 
    @Test
-   fun `Reorder list items up`() = runTest {
-      repo.getList().test {
-         runCurrent()
-         repo.moveOrder("Pause app", 0)
-         runCurrent()
+   fun `Switch an action off and on again`() = runTest {
+      repo.setEnabled("silence_app", false)
+      repo.getList().first().first { it.id == "silence_app" }.enabled shouldBe false
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first()
+         .first { it.id == "silence_app" }.enabled shouldBe false
 
-         expectMostRecentItem() shouldBe listOf(
-            "Pause app",
-            "Dismiss",
-            "Show image",
-            "Other actions",
-            "Snooze",
-            "Unpause app",
-            "Silence app",
-            "Pause conversation",
-            "Unpause conversation",
-         )
-      }
-   }
-
-   @Test
-   fun `Reorder list items down`() = runTest {
-      repo.getList().test {
-         runCurrent()
-         repo.moveOrder("Dismiss", 5)
-         runCurrent()
-
-         expectMostRecentItem() shouldBe listOf(
-            "Show image",
-            "Other actions",
-            "Snooze",
-            "Pause app",
-            "Unpause app",
-            "Dismiss",
-            "Silence app",
-            "Pause conversation",
-            "Unpause conversation",
-         )
-      }
+      repo.setEnabled("silence_app", true)
+      repo.getList().first().first { it.id == "silence_app" }.enabled shouldBe true
    }
 
    @Test
    fun `Sort provided list according to the default order`() = runTest {
       val inputList = listOf(
-         Action.Dismiss("Pause app", 0u),
+         Action.PauseApp("Mute app for now", 0u),
          Action.Dismiss("Dismiss", 1u),
-         Action.Dismiss("Other actions", 2u),
+         Action.Snooze("Snooze", 2u),
       )
 
       repo.sort(inputList) shouldBe listOf(
          Action.Dismiss("Dismiss", 1u),
-         Action.Dismiss("Other actions", 2u),
-         Action.Dismiss("Pause app", 0u),
+         Action.Snooze("Snooze", 2u),
+         Action.PauseApp("Mute app for now", 0u),
       )
    }
 
    @Test
    fun `Sort provided list according to the stored action order`() = runTest {
-      repo.getList().test {
-         runCurrent()
-         cancelAndIgnoreRemainingEvents()
-      }
-
-      repo.moveOrder("Dismiss", 5)
+      repo.getList().first()
+      repo.moveOrder("dismiss", 5)
 
       val inputList = listOf(
-         Action.Dismiss("Pause app", 0u),
+         Action.PauseApp("Mute app for now", 0u),
          Action.Dismiss("Dismiss", 1u),
-         Action.Dismiss("Other actions", 2u),
+         Action.Snooze("Snooze", 2u),
       )
 
       repo.sort(inputList) shouldBe listOf(
-         Action.Dismiss("Other actions", 2u),
-         Action.Dismiss("Pause app", 0u),
+         Action.Snooze("Snooze", 2u),
+         Action.PauseApp("Mute app for now", 0u),
          Action.Dismiss("Dismiss", 1u),
       )
    }
 
    @Test
-   fun `Unknown actions should be sorted according to the 'Other Actions' entry`() = runTest {
-      val inputList = listOf(
-         Action.Dismiss("Pause app", 0u),
-         Action.Dismiss("Dismiss", 1u),
-         Action.Dismiss("Reply", 3u),
+   fun `Sort drops disabled actions, matching pause and unpause to one id`() = runTest {
+      repo.setEnabled("pause_app", false)
+      repo.setEnabled("snooze", false)
+
+      repo.sort(
+         listOf(
+            Action.Dismiss("Dismiss", 0u),
+            Action.Snooze("Snooze", 1u),
+            Action.PauseApp("Unmute app", 2u),
+            Action.SilenceApp("Always mute app", 3u),
+         )
+      ) shouldBe listOf(
+         Action.Dismiss("Dismiss", 0u),
+         Action.SilenceApp("Always mute app", 3u),
       )
 
-      repo.sort(inputList) shouldBe listOf(
-         Action.Dismiss("Dismiss", 1u),
-         Action.Dismiss("Reply", 3u),
-         Action.Dismiss("Pause app", 0u),
-      )
+      repo.sort(listOf(Action.PauseApp("Mute app for now", 2u))) shouldBe emptyList()
    }
 
    @Test
-   fun `Unknown actions should be added to the list after the 'Other Actions' entry`() = runTest {
-      val inputList = listOf(
-         Action.Dismiss("Pause app", 0u),
-         Action.Dismiss("Dismiss", 1u),
-         Action.Dismiss("Reply", 3u),
-      )
-
-      repo.sort(inputList)
-
-      repo.getList().test {
-         runCurrent()
-
-         expectMostRecentItem() shouldBe listOf(
-            "Dismiss",
-            "Show image",
-            "Other actions",
-            "Reply",
-            "Snooze",
-            "Pause app",
-            "Unpause app",
-            "Silence app",
-            "Pause conversation",
-            "Unpause conversation",
+   fun `Dismiss from watch joins a stored order right after Dismiss`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf(
+            "other",
+            "snooze",
+            "dismiss",
+            "show_image",
+            "pause_app",
+            "silence_app",
+            "pause_conversation",
          )
       }
+
+      repo.getList().first().map { it.id } shouldBe listOf(
+         "other",
+         "snooze",
+         "dismiss",
+         "dismiss_from_watch",
+         "show_image",
+         "pause_app",
+         "silence_app",
+         "pause_conversation",
+      )
+   }
+
+   @Test
+   fun `Sort drops Dismiss from watch when switched off`() = runTest {
+      val actions = listOf(Action.Dismiss("Dismiss", 0u), Action.DismissFromWatch("Dismiss from watch", 1u))
+      repo.sort(actions) shouldBe actions
+
+      repo.setEnabled("dismiss_from_watch", false)
+
+      repo.sort(actions) shouldBe listOf(Action.Dismiss("Dismiss", 0u))
+   }
+
+   @Test
+   fun `Sort never drops Dismiss`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("dismiss")
+      }
+
+      repo.sort(listOf(Action.Dismiss("Dismiss", 0u))) shouldBe listOf(Action.Dismiss("Dismiss", 0u))
+   }
+
+   @Test
+   fun `Tasker tasks are learned after the other entry, app actions are not listed`() = runTest {
+      repo.sort(
+         listOf(
+            Action.Native("Archive", Any(), 2u),
+            Action.Reply("Reply", Any(), "key", emptyList(), true, 3u),
+            Action.TaskerTask("Lights", 4u),
+         )
+      )
+
+      repo.getList().first().map { it.id } shouldBe listOf(
+         "dismiss",
+         "dismiss_from_watch",
+         "show_image",
+         "other",
+         "tasker:Lights",
+         "snooze",
+         "pause_app",
+         "silence_app",
+         "pause_conversation",
+      )
+      repo.getList().first().first { it.id == "tasker:Lights" }.title shouldBe "Lights"
+   }
+
+   @Test
+   fun `App actions stay one block at the other entry in the app's order`() = runTest {
+      val intent = Any()
+      repo.moveOrder("other", 0)
+
+      repo.sort(
+         listOf(
+            Action.Dismiss("Dismiss", 0u),
+            Action.Native("Zebra", intent, 1u),
+            Action.TaskerTask("Lights", 2u),
+            Action.Native("Archive", intent, 3u),
+            Action.Snooze("Snooze", 4u),
+         )
+      ) shouldBe listOf(
+         Action.Native("Zebra", intent, 1u),
+         Action.Native("Archive", intent, 3u),
+         Action.TaskerTask("Lights", 2u),
+         Action.Dismiss("Dismiss", 0u),
+         Action.Snooze("Snooze", 4u),
+      )
+   }
+
+   @Test
+   fun `App actions are never dropped, even if switched off before`() = runTest {
+      val intent = Any()
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("dismiss", "other", "app:Archive")
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("app:Archive", "snooze")
+      }
+
+      repo.sort(listOf(Action.Native("Archive", intent, 1u), Action.Snooze("Snooze", 2u))) shouldBe
+         listOf(Action.Native("Archive", intent, 1u))
+   }
+
+   @Test
+   fun `Stored app entries are cleaned up and never listed`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("dismiss", "other", "app:Archive", "snooze")
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("app:Archive", "snooze")
+      }
+
+      repo.getList().first().none { it.id.startsWith("app:") } shouldBe true
+      preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
+
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first()
+         .none { it.id.startsWith("app:") } shouldBe true
+      preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
+   }
+
+   @Test
+   fun `Moving after the migration uses the listed positions`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("Dismiss", "Archive", "Other actions", "Snooze")
+      }
+
+      repo.moveOrder("snooze", 1)
+
+      repo.getList().first().map { it.id }.take(4) shouldBe listOf("dismiss", "snooze", "dismiss_from_watch", "other")
+   }
+
+   @Test
+   fun `Moving past the end puts the action last`() = runTest {
+      repo.moveOrder("dismiss", 99)
+
+      repo.getList().first().last().id shouldBe "dismiss"
+   }
+
+   @Test
+   fun `Without Tasker tasks, every stored app entry is deleted and built-ins keep their order`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("snooze", "app:Archive", "dismiss", "app:Lights", "other")
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("app:Archive", "app:Lights", "snooze")
+      }
+
+      val expected = listOf(
+         "snooze",
+         "dismiss",
+         "dismiss_from_watch",
+         "other",
+         "show_image",
+         "pause_app",
+         "silence_app",
+         "pause_conversation",
+      )
+      repo.getList().first().map { it.id } shouldBe expected
+      preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder] shouldBe expected
+      preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("snooze")
+
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first()
+      preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder] shouldBe expected
+   }
+
+   @Test
+   fun `Tasker task migrated as an app entry becomes a tasker entry in place`() = runTest {
+      val appRule = rulesRepository.insert("Some app")
+      rulesRepository.updateRulePreferences(appRule, RuleOption.taskerTaskActions setTo setOf("Lights"))
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("Lights", "Dismiss", "Archive")
+      }
+
+      repo.getList().first().map { it.id }.take(2) shouldBe listOf("tasker:Lights", "dismiss")
+      preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder].none { it.startsWith("app:") } shouldBe true
+
+      repo.sort(listOf(Action.Dismiss("Dismiss", 0u), Action.TaskerTask("Lights", 1u))) shouldBe listOf(
+         Action.TaskerTask("Lights", 1u),
+         Action.Dismiss("Dismiss", 0u),
+      )
+   }
+
+   @Test
+   fun `Migrated Tasker task from the default rule keeps being switched off and is not duplicated`() = runTest {
+      rulesRepository.updateRulePreferences(RULE_ID_DEFAULT_SETTINGS, RuleOption.taskerTaskActions setTo setOf("Lights"))
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 1
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf("app:Lights", "dismiss", "tasker:Lights", "other")
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("app:Lights")
+      }
+
+      repo.getList().first().map { it.id }.take(4) shouldBe listOf("tasker:Lights", "dismiss", "dismiss_from_watch", "other")
+      preferenceStore.data.first()[GlobalPreferenceKeys.disabledActions] shouldBe setOf("tasker:Lights")
+   }
+
+   @Test
+   fun `Reading the list from a caller without dispatchers does not crash`() = runTest {
+      // The real rules store throws in debug builds when the caller's context has no dispatchers
+      val strictRules = object : RulesRepository by rulesRepository {
+         override fun getAll(): Flow<Outcome<List<RuleMetadata>>> = flow {
+            checkNotNull(currentCoroutineContext()[DispatcherProvider]) { "Dispatchers not provided via coroutine scope." }
+            emitAll(rulesRepository.getAll())
+         }
+      }
+
+      ActionOrderRepositoryImpl(context, preferenceStore, strictRules, defaultScope).getList().first()
    }
 }

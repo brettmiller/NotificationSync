@@ -5,6 +5,7 @@ sealed interface Action {
    val id: UByte
 
    data class Dismiss(override val title: String, override val id: UByte) : Action
+   data class DismissFromWatch(override val title: String, override val id: UByte) : Action
 
    // This is pure kotlin module, so we cannot reference PendingIntent directly.
    // I don't want to change it, so for now we can just use Any and upcast it

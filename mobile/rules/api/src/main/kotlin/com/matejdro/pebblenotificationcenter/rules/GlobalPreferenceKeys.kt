@@ -4,6 +4,7 @@ import com.matejdro.pebblenotificationcenter.rules.keys.BooleanPreferenceKeyWith
 import com.matejdro.pebblenotificationcenter.rules.keys.IntPreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.StringListPreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.StringPreferenceKeyWithDefault
+import com.matejdro.pebblenotificationcenter.rules.keys.StringSetPreferenceKeyWithDefault
 
 object GlobalPreferenceKeys {
    val muteWatch = BooleanPreferenceKeyWithDefault("mute_watch", false)
@@ -25,6 +26,13 @@ object GlobalPreferenceKeys {
       true
    )
    val actionOrder = StringListPreferenceKeyWithDefault("action_order", emptyList())
+   val disabledActions = StringSetPreferenceKeyWithDefault("disabled_actions", emptySet())
+
+   /** Notifications dismissed from the watch only, as "<content hash>:<notification key>". */
+   val dismissedFromWatch = StringSetPreferenceKeyWithDefault("dismissed_from_watch", emptySet())
+
+   /** 0 = [actionOrder] holds display titles, 1 = it holds stable action ids. */
+   val actionOrderVersion = IntPreferenceKeyWithDefault("action_order_version", 0)
 
    val autoCloseSeconds = IntPreferenceKeyWithDefault("auto_close", 600)
    val newNotificationInteractionTimeoutSeconds = IntPreferenceKeyWithDefault(

@@ -5,8 +5,10 @@ package com.matejdro.pebblenotificationcenter.notification
 import android.app.Notification
 import android.content.Context
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import com.matejdro.pebblenotificationcenter.bluetooth.WatchSyncer
 import com.matejdro.pebblenotificationcenter.bluetooth.WatchappOpenController
 import com.matejdro.pebblenotificationcenter.bluetooth.StockNotificationAction
@@ -28,6 +30,7 @@ import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.keys.get
+import com.matejdro.pebblenotificationcenter.rules.keys.set
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -71,6 +74,10 @@ class NotificationProcessor(
 
    // Notifications left off the watch (with the rules they were judged by), so reconciles can skip them cheaply.
    private val hiddenNotifications = ConcurrentHashMap<String, Pair<ParsedNotification, Preferences>>()
+
+   // Copies of notifications dismissed from the watch, so a compact re-post merges the same richer fields before it
+   // is compared. Only since the app started; the saved hashes alone carry dismissals across restarts.
+   private val dismissedFromWatchCopies = ConcurrentHashMap<String, ParsedNotification>()
 
    // Resyncs re-post every active notification (with suppressVibration). Those are not new notifications and
    // must not be written to history again, otherwise history fills with duplicates and the per-app counts on the
@@ -140,11 +147,21 @@ class NotificationProcessor(
       rules: RuleSnapshot? = null,
    ) {
       val previousNotification = notificationIdsByKeys[parsedNotification.key]?.let { notifications[it] }
-      val notification = parsedNotification.withRicherFieldsFrom(previousNotification?.systemData)
+      val notification = parsedNotification.withRicherFieldsFrom(
+         previousNotification?.systemData ?: dismissedFromWatchCopies[parsedNotification.key]
+      )
       val resolvedRules = if (rules != null) {
          ruleResolver.resolveRules(notification, rules)
       } else {
          ruleResolver.resolveRules(notification)
+      }
+      val dismissedHash = dismissedFromWatchHash(notification.key)
+      if (dismissedHash != null) {
+         if (dismissedHash == notification.withRegexesReplaced(resolvedRules.preferences).contentHash()) {
+            // Dismissed from the watch and unchanged: it stays off, with no sync, buzz or pop-up.
+            return
+         }
+         forgetDismissedFromWatch { it != notification.key }
       }
       // Read once, before syncing: a wipe that happens meanwhile must make the next reconcile send this again.
       val mirrorGeneration = watchSyncer.mirrorGeneration
@@ -196,9 +213,10 @@ class NotificationProcessor(
       }
       val pauseStatus = pauseController.computePauseStatus(notification)
 
-      val actions = processActions(notification, pauseStatus, settings)
-
       val regexReplacedParsedNotification = notification.withRegexesReplaced(settings)
+
+      // Built from the stored copy, because a later pause change rebuilds the mute titles from that copy's app name
+      val actions = processActions(regexReplacedParsedNotification, pauseStatus, settings)
 
       val (muteReason, vibrationPattern) = getVibrationPattern(
          previousNotification,
@@ -284,23 +302,28 @@ class NotificationProcessor(
     * `this` is the stored copy (replacements applied), [fresh] a new parse of the same notification.
     */
    private fun ParsedNotification.isSameContentAs(fresh: ParsedNotification, settings: Preferences): Boolean {
-      val replaced = fresh.withRegexesReplaced(settings)
-      return title == replaced.title &&
-         subtitle == replaced.subtitle &&
-         body == replaced.body &&
-         timestamp == replaced.timestamp &&
-         isSilent == replaced.isSilent &&
-         isFilteredByDoNotDisturb == replaced.isFilteredByDoNotDisturb &&
-         isSuspended == replaced.isSuspended &&
-         isOngoing == replaced.isOngoing &&
-         channel == replaced.channel &&
-         shadeSection == replaced.shadeSection &&
-         shadeCategory == replaced.shadeCategory &&
-         groupKey == replaced.groupKey &&
-         (largeImage == null) == (replaced.largeImage == null) &&
-         nativeActions.map { it.text to it.remoteInputResultKey } ==
-         replaced.nativeActions.map { it.text to it.remoteInputResultKey }
+      return contentFields() == fresh.withRegexesReplaced(settings).contentFields()
    }
+
+   private fun ParsedNotification.contentFields(): List<Any?> = listOf(
+      title,
+      subtitle,
+      body,
+      timestamp,
+      isSilent,
+      isFilteredByDoNotDisturb,
+      isSuspended,
+      isOngoing,
+      channel,
+      shadeSection,
+      shadeCategory,
+      groupKey,
+      largeImage == null,
+      nativeActions.map { it.text to it.remoteInputResultKey },
+   )
+
+   // Saved across restarts, so built from toString() (stable between runs) rather than hashCode().
+   private fun ParsedNotification.contentHash(): Int = contentFields().toString().hashCode()
 
    private fun ParsedNotification.withRicherFieldsFrom(previous: ParsedNotification?): ParsedNotification {
       if (previous == null) {
@@ -480,6 +503,7 @@ class NotificationProcessor(
    ): List<Action> {
       val ncActions = buildList {
          add(Action.Dismiss(title = context.getString(R.string.dismiss), id = size.toUByte()))
+         add(Action.DismissFromWatch(title = context.getString(R.string.dismiss_from_watch), id = size.toUByte()))
 
          if (androidVersion >= Build.VERSION_CODES.O) {
             add(Action.Snooze(title = context.getString(R.string.snooze), id = size.toUByte()))
@@ -495,37 +519,24 @@ class NotificationProcessor(
             }
 
             add(
-               Action.PauseApp(
-                  title = if (pauseStatus.app) {
-                     context.getString(R.string.unpause_app)
-                  } else {
-                     context.getString(R.string.pause_app)
-                  },
-                  id = size.toUByte()
-               )
+               Action.PauseApp(title = pauseAppTitle(parsedNotification.title, pauseStatus.app), id = size.toUByte())
             )
             add(
-               Action.PauseConversation(
-                  title = if (pauseStatus.conversation) {
-                     context.getString(R.string.unpause_conversation)
-                  } else {
-                     context.getString(R.string.pause_conversation)
-                  },
-                  id = size.toUByte()
-               )
+               Action.PauseConversation(title = pauseConversationTitle(pauseStatus.conversation), id = size.toUByte())
             )
             if (settings[RuleOption.masterSwitch] != MasterSwitch.MUTE) {
-               add(Action.SilenceApp(title = context.getString(R.string.silence_app), id = size.toUByte()))
+               add(
+                  Action.SilenceApp(
+                     title = titleNamingApp(parsedNotification.title, R.string.silence_app_named, R.string.silence_app),
+                     id = size.toUByte()
+                  )
+               )
             }
          }
       }
 
       val appActions = parsedNotification.nativeActions.mapIndexed { index, action ->
-         val text = if (ncActions.any { it.title == action.text }) {
-            context.getString(R.string.app_suffix, action.text)
-         } else {
-            action.text
-         }
+         val text = appActionTitle(action.text, parsedNotification.title, ncActions)
 
          val id = (ncActions.size + index).toUByte()
 
@@ -559,7 +570,7 @@ class NotificationProcessor(
             if (newPaused != oldNotification.paused) {
                oldNotification.copy(
                   paused = newPaused,
-                  actions = oldNotification.actions.renamePauseActions(newPaused)
+                  actions = oldNotification.actions.renamePauseActions(oldNotification.systemData.title, newPaused)
                )
             } else {
                oldNotification
@@ -576,8 +587,43 @@ class NotificationProcessor(
       }
    }
 
+   override suspend fun dismissFromWatch(bucketId: Int): Boolean {
+      val notification = notifications[bucketId]?.systemData ?: return false
+      val affectedRules = ruleResolver.resolveRules(notification).involvedRules
+      onNotificationDismissed(notification.key)
+      // The stored copy already has the regex replacements applied, like a re-post is compared after them.
+      val entry = "${notification.contentHash()}:${notification.key}"
+      globalPreferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.dismissedFromWatch] += entry
+      }
+      dismissedFromWatchCopies[notification.key] = notification
+      historyInserter.insertHistoryEntry(notification, affectedRules, HideReason.DISMISSED_FROM_WATCH, null)
+      return true
+   }
+
+   private suspend fun dismissedFromWatchHash(key: String): Int? {
+      return globalPreferenceStore.data.first()[GlobalPreferenceKeys.dismissedFromWatch]
+         .firstOrNull { it.dismissedKey() == key }
+         ?.substringBefore(':')
+         ?.toIntOrNull()
+   }
+
+   private suspend fun forgetDismissedFromWatch(keep: (key: String) -> Boolean) {
+      dismissedFromWatchCopies.keys.removeIf { !keep(it) }
+      if (globalPreferenceStore.data.first()[GlobalPreferenceKeys.dismissedFromWatch].all { keep(it.dismissedKey()) }) {
+         return
+      }
+      globalPreferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.dismissedFromWatch] =
+            prefs[GlobalPreferenceKeys.dismissedFromWatch].filterTo(HashSet()) { keep(it.dismissedKey()) }
+      }
+   }
+
+   private fun String.dismissedKey(): String = substringAfter(':')
+
    suspend fun onNotificationDismissed(key: String) {
       appliedSettings.remove(key)
+      forgetDismissedFromWatch { it != key }
       if (lastPopUpByKey.containsKey(key)) {
          removedSincePopUp.add(key)
       }
@@ -613,6 +659,7 @@ class NotificationProcessor(
       for (key in missingKeys) {
          onNotificationDismissed(key)
       }
+      forgetDismissedFromWatch { it in activeKeys }
 
       // The watch mirror is saved, but which notification each entry belongs to is only remembered in memory
       // since the app started. Anything removed while the app wasn't running (an update or restart also removes
@@ -636,6 +683,7 @@ class NotificationProcessor(
       notificationIdsByKeys.clear()
       appliedSettings.clear()
       hiddenNotifications.clear()
+      forgetDismissedFromWatch { false }
 
       watchSyncer.clearAllNotifications()
    }
@@ -686,33 +734,46 @@ class NotificationProcessor(
       watchSyncer.prepareNotificationReadStatus(notification, preferences)
    }
 
-   private fun List<Action>.renamePauseActions(newPausedStatus: PauseStatus): List<Action> = map { action ->
-      when (action) {
-         is Action.PauseApp -> {
-            action.copy(
-               title = if (newPausedStatus.app) {
-                  context.getString(R.string.unpause_app)
-               } else {
-                  context.getString(R.string.pause_app)
-               },
-            )
+   private fun List<Action>.renamePauseActions(appName: String, newPausedStatus: PauseStatus): List<Action> {
+      val renamed = map { action ->
+         when (action) {
+            is Action.PauseApp -> action.copy(title = pauseAppTitle(appName, newPausedStatus.app))
+            is Action.PauseConversation -> action.copy(title = pauseConversationTitle(newPausedStatus.conversation))
+            else -> action
          }
+      }
 
-         is Action.PauseConversation -> {
-            action.copy(
-               title = if (newPausedStatus.conversation) {
-                  context.getString(R.string.unpause_conversation)
-               } else {
-                  context.getString(R.string.pause_conversation)
-               },
-            )
-         }
-
-         else -> {
-            action
+      // A mute title that just changed can now equal one of the app's own actions
+      val ncActions = renamed.filter { it !is Action.Native && it !is Action.Reply }
+      return renamed.map { action ->
+         when (action) {
+            is Action.Native -> action.copy(title = appActionTitle(action.title, appName, ncActions))
+            is Action.Reply -> action.copy(title = appActionTitle(action.title, appName, ncActions))
+            else -> action
          }
       }
    }
+
+   private fun appActionTitle(title: String, appName: String, ncActions: List<Action>): String {
+      if (ncActions.none { it.title == title }) return title
+      return if (appName.isBlank()) {
+         context.getString(R.string.app_suffix, title)
+      } else {
+         context.getString(R.string.app_suffix_named, title, appName)
+      }
+   }
+
+   private fun pauseAppTitle(appName: String, paused: Boolean): String = if (paused) {
+      titleNamingApp(appName, R.string.unpause_app_named, R.string.unpause_app)
+   } else {
+      titleNamingApp(appName, R.string.pause_app_named, R.string.pause_app)
+   }
+
+   private fun pauseConversationTitle(paused: Boolean): String =
+      context.getString(if (paused) R.string.unpause_conversation else R.string.pause_conversation)
+
+   private fun titleNamingApp(appName: String, @StringRes named: Int, @StringRes generic: Int): String =
+      if (appName.isBlank()) context.getString(generic) else context.getString(named, appName)
 }
 
 private const val DIAGNOSTIC_COARSE_NOTIFICATION_ACTIONS_ONLY = false

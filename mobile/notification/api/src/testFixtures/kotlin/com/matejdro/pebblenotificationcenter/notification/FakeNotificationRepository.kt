@@ -42,4 +42,11 @@ class FakeNotificationRepository : NotificationRepository {
    override suspend fun notifyPackagePauseStatusChanged(pkg: String) {
       notifiedPackageStatusesChanged.add(pkg)
    }
+
+   val dismissedFromWatch = ArrayList<Int>()
+
+   override suspend fun dismissFromWatch(bucketId: Int): Boolean {
+      dismissedFromWatch.add(bucketId)
+      return true
+   }
 }
