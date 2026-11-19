@@ -13,6 +13,7 @@ import com.matejdro.pebblenotificationcenter.notification.model.PauseStatus
 import com.matejdro.pebblenotificationcenter.notification.model.ProcessedNotification
 import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
+import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_EXTRA_LARGE
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import dispatch.core.DefaultCoroutineScope
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -503,9 +504,9 @@ class WatchSyncerImplTest {
                   0x58,
                   0,
                   10,
-                  1, // Default text size
-                  1, // Bold sender
-                  1, // Bold message
+                  4, // Text size: Match watch
+                  0, // Unused (was bold sender)
+                  0, // Unused (was bold message)
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
@@ -578,9 +579,9 @@ class WatchSyncerImplTest {
                   0x58,
                   0,
                   10,
-                  1, // Default text size
-                  1, // Bold sender
-                  1, // Bold message
+                  4, // Text size: Match watch
+                  0, // Unused (was bold sender)
+                  0, // Unused (was bold message)
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
@@ -615,9 +616,9 @@ class WatchSyncerImplTest {
                   0x58,
                   0,
                   10,
-                  1, // Default text size
-                  1, // Bold sender
-                  1, // Bold message
+                  4, // Text size: Match watch
+                  0, // Unused (was bold sender)
+                  0, // Unused (was bold message)
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
@@ -686,9 +687,9 @@ class WatchSyncerImplTest {
                   0x04,
                   0,
                   10,
-                  1, // Default text size
-                  1, // Bold sender
-                  1, // Bold message
+                  4, // Text size: Match watch
+                  0, // Unused (was bold sender)
+                  0, // Unused (was bold message)
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications
@@ -867,9 +868,43 @@ class WatchSyncerImplTest {
                   0x58,
                   0,
                   30,
-                  1, // Default text size
-                  1, // Bold sender
-                  1, // Bold message
+                  4, // Text size: Match watch
+                  0, // Unused (was bold sender)
+                  0, // Unused (was bold message)
+                  0, // Light theme
+                  1, // Group into sections
+                  1, // Stack app notifications
+               )
+            )
+         )
+      )
+   }
+
+   @Test
+   fun `Send chosen text size`() = scope.runTest {
+      init(enablePreferences = true)
+      delay(2.seconds)
+
+      preferences.edit {
+         it[GlobalPreferenceKeys.watchTextSize] = WATCH_TEXT_SIZE_EXTRA_LARGE
+      }
+      delay(2.seconds)
+
+      bucketSyncRepository.awaitNextUpdate(0u, emptyList()) shouldBe BucketUpdate(
+         2u,
+         listOf(1u),
+         listOf(
+            Bucket(
+               1u,
+               byteArrayOf(
+                  0b00000100, // Both mutes disabled, defer-new-notifications enabled
+                  0x02,
+                  0x58,
+                  0,
+                  10,
+                  3, // Text size: Extra large
+                  0, // Unused (was bold sender)
+                  0, // Unused (was bold message)
                   0, // Light theme
                   1, // Group into sections
                   1, // Stack app notifications

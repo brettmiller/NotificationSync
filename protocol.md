@@ -206,8 +206,13 @@ Bucket data:
 * Auto close seconds (uint16)
   * 0 means disabled
 * New notification interaction timeout seconds (uint16)
-* Text size (uint8), sender bold (uint8), message bold (uint8), dark theme (uint8)
-* Group into sections (uint8), stack app notifications (uint8)
+* Text size (uint8): 0 = Small, 1 = Medium, 2 = Large, 3 = Extra large (PebbleOS's `PreferredContentSize`),
+  4 = Match watch (the watch uses `preferred_content_size()`). The watch draws with PebbleOS's own fonts for that size.
+* Unused (uint8), always 0. Was "sender bold"; kept so the bytes after it don't move.
+* Unused (uint8), always 0. Was "message bold".
+* Dark mode (uint8): 1 = on
+* Group sections (uint8): 1 = on
+* Stack apps (uint8): 1 = on
 * Auto close seconds when opened manually (uint16), 0 means disabled
 * List flags (uint8)
   * 0x01 - App stacks start open

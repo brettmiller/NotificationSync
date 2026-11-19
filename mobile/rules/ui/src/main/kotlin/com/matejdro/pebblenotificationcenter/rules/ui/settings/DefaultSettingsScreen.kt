@@ -81,6 +81,11 @@ import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
+import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_EXTRA_LARGE
+import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_LARGE
+import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_MATCH_WATCH
+import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_MEDIUM
+import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_SMALL
 import com.matejdro.pebblenotificationcenter.rules.keys.IntListPreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.SetPreference
@@ -334,16 +339,6 @@ private fun DefaultSettingsContent(
             TextSizeRow(
                selected = globalPreferences[GlobalPreferenceKeys.watchTextSize],
                onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchTextSize, it) },
-            )
-            WeightRow(
-               title = "Sender",
-               bold = globalPreferences[GlobalPreferenceKeys.watchSenderBold],
-               onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchSenderBold, it) },
-            )
-            WeightRow(
-               title = "Message",
-               bold = globalPreferences[GlobalPreferenceKeys.watchMessageBold],
-               onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchMessageBold, it) },
             )
             GroupDivider()
             SwitchRow(
@@ -727,59 +722,38 @@ private fun DefaultStateRow(
    )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TextSizeRow(
    selected: Int,
    onSelect: (Int) -> Unit,
 ) {
    val options = listOf(
-      "Small" to MaterialTheme.typography.labelMedium,
-      "Default" to MaterialTheme.typography.labelLarge,
-      "Large" to MaterialTheme.typography.titleMedium,
+      Triple(WATCH_TEXT_SIZE_MATCH_WATCH, "Match watch", MaterialTheme.typography.labelLarge),
+      Triple(WATCH_TEXT_SIZE_SMALL, "Small", MaterialTheme.typography.labelMedium),
+      Triple(WATCH_TEXT_SIZE_MEDIUM, "Medium", MaterialTheme.typography.labelLarge),
+      Triple(WATCH_TEXT_SIZE_LARGE, "Large", MaterialTheme.typography.titleMedium),
+      Triple(WATCH_TEXT_SIZE_EXTRA_LARGE, "Extra large", MaterialTheme.typography.titleLarge),
    )
    ListItem(
       headlineContent = { Text("Text size") },
       supportingContent = {
          Column {
-            Text("How big notification text is on the watch.")
-            Row(
+            Text(
+               "How big notification text is on the watch. Match watch follows the watch's own text size setting."
+            )
+            FlowRow(
                horizontalArrangement = Arrangement.spacedBy(8.dp),
                modifier = Modifier.padding(top = 8.dp),
             ) {
-               options.forEachIndexed { index, (label, style) ->
+               options.forEach { (value, label, style) ->
                   FilterChip(
-                     selected = selected == index,
-                     onClick = { onSelect(index) },
+                     selected = selected == value,
+                     onClick = { onSelect(value) },
                      label = { Text(label, style = style) },
                   )
                }
             }
-         }
-      },
-      colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-   )
-}
-
-@Composable
-private fun WeightRow(
-   title: String,
-   bold: Boolean,
-   onSelect: (Boolean) -> Unit,
-) {
-   ListItem(
-      headlineContent = { Text(title) },
-      trailingContent = {
-         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-               selected = !bold,
-               onClick = { onSelect(false) },
-               label = { Text("Regular") },
-            )
-            FilterChip(
-               selected = bold,
-               onClick = { onSelect(true) },
-               label = { Text("Bold", fontWeight = FontWeight.Bold) },
-            )
          }
       },
       colors = ListItemDefaults.colors(containerColor = Color.Transparent),

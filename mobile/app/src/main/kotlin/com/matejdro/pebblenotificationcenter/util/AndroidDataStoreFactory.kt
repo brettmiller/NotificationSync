@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
+import com.matejdro.pebblenotificationcenter.rules.WatchTextSizeMigration
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import com.matejdro.pebblenotificationcenter.rules.util.DatastoreFactory
 import dev.zacsweers.metro.AppScope
@@ -24,7 +25,10 @@ class AndroidDataStoreFactory(
       scope: CoroutineScope,
       name: String,
    ): DataStore<Preferences> {
-      return PreferenceDataStoreFactory.create(scope = scope, migrations = listOf(ReplyCannedTextsSetToListMigration)) {
+      return PreferenceDataStoreFactory.create(
+         scope = scope,
+         migrations = listOf(ReplyCannedTextsSetToListMigration, WatchTextSizeMigration),
+      ) {
          context.preferencesDataStoreFile(name)
       }
    }

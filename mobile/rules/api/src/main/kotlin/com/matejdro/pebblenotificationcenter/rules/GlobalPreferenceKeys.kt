@@ -42,12 +42,8 @@ object GlobalPreferenceKeys {
    )
    val showMessagingStyleChronologically = BooleanPreferenceKeyWithDefault("show_messaging_style_chronologically", false)
 
-   /** Notification text size on the watch: 0 = small, 1 = default, 2 = large. */
-   val watchTextSize = IntPreferenceKeyWithDefault("watch_text_size", 1)
-
-   /** Sender name and message text weights on the watch. Bold for both is how PebbleOS draws them. */
-   val watchSenderBold = BooleanPreferenceKeyWithDefault("watch_sender_bold", true)
-   val watchMessageBold = BooleanPreferenceKeyWithDefault("watch_message_bold", true)
+   /** Notification text size on the watch, one of the WATCH_TEXT_SIZE_* values. */
+   val watchTextSize = IntPreferenceKeyWithDefault("watch_content_size", WATCH_TEXT_SIZE_MATCH_WATCH)
 
    /** White text on black on the watch, like PebbleOS dark mode. */
    val watchDarkMode = BooleanPreferenceKeyWithDefault("watch_dark_mode", false)

@@ -222,16 +222,26 @@ const char* card_body_text(const NotificationItem* item, const char* body)
     return body;
 }
 
-static uint8_t text_size = CARD_TEXT_SIZE_DEFAULT;
-// Stock PebbleOS: bold sender, bold message.
-static bool sender_bold = true;
-static bool message_bold = true;
+static TextStyle style;
 
-void card_set_text_style(const uint8_t size, const bool bold_sender, const bool bold_message)
+void card_set_text_style(const TextStyle* text_style)
 {
-    text_size = size <= CARD_TEXT_SIZE_LARGE ? size : CARD_TEXT_SIZE_DEFAULT;
-    sender_bold = bold_sender;
-    message_bold = bold_message;
+    style = *text_style;
+}
+
+// The SDK has no key for Gothic 36; PebbleOS firmware ships it under these names. Older firmware may not, and then
+// fonts_get_system_font returns its fallback font, so use 28 instead.
+static GFont gothic_36(const bool bold)
+{
+    static GFont fonts[2];
+    if (fonts[bold] == NULL)
+    {
+        const GFont fallback = fonts_get_system_font("RESOURCE_ID_NOTIFICATION_SYNC_NO_SUCH_FONT");
+        const GFont font = fonts_get_system_font(bold ? "RESOURCE_ID_GOTHIC_36_BOLD" : "RESOURCE_ID_GOTHIC_36");
+        fonts[bold] = font != fallback ? font
+                                       : fonts_get_system_font(bold ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_GOTHIC_28);
+    }
+    return fonts[bold];
 }
 
 GFont card_gothic(const uint8_t points, const bool bold)
@@ -244,6 +254,8 @@ GFont card_gothic(const uint8_t points, const bool bold)
         return fonts_get_system_font(bold ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18);
     case 28:
         return fonts_get_system_font(bold ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_GOTHIC_28);
+    case 36:
+        return gothic_36(bold);
     default:
         return fonts_get_system_font(bold ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_24);
     }
@@ -251,30 +263,28 @@ GFont card_gothic(const uint8_t points, const bool bold)
 
 static GFont header_font(void)
 {
-    static const uint8_t points[] = {14, 18, 24};
-    return card_gothic(points[text_size], sender_bold);
+    return card_gothic(style.card_header_points, true);
 }
 
 static GFont body_font(void)
 {
-    static const uint8_t points[] = {18, 24, 28};
-    return card_gothic(points[text_size], message_bold);
+    return card_gothic(style.card_body_points, style.card_body_bold);
 }
 
 int16_t card_top_bar_height(void)
 {
-    // Large grows the bar to fit 18 pt; Small and Default keep the PebbleOS status bar.
-    return text_size == CARD_TEXT_SIZE_LARGE ? STATUS_BAR_LAYER_HEIGHT + 6 : STATUS_BAR_LAYER_HEIGHT;
+    // 14 pt fits the PebbleOS status bar; larger text grows the bar (18 pt: 6 px, as #16 chose).
+    return style.top_bar_points <= 14 ? STATUS_BAR_LAYER_HEIGHT : STATUS_BAR_LAYER_HEIGHT + style.top_bar_points - 12;
 }
 
 static GFont top_bar_font(void)
 {
-    return card_gothic(text_size == CARD_TEXT_SIZE_LARGE ? 18 : 14, false);
+    return card_gothic(style.top_bar_points, false);
 }
 
 static GFont footer_font(void)
 {
-    return fonts_get_system_font(text_size == CARD_TEXT_SIZE_SMALL ? FONT_KEY_GOTHIC_14 : FONT_KEY_GOTHIC_18);
+    return card_gothic(style.card_footer_points, false);
 }
 
 static int16_t text_height(const char* text, const GFont font, const int16_t width, const GTextOverflowMode mode)
