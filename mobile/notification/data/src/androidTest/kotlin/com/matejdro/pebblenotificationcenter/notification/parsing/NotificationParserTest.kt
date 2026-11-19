@@ -662,6 +662,19 @@ class NotificationParserTest {
    }
 
    @Test
+   fun parseForegroundServiceNotificationAsOngoing() {
+      val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
+         .setContentTitle("Title")
+         .setContentText("Description")
+         .setSmallIcon(0)
+         .setShowWhen(false)
+         .build()
+         .apply { flags = flags or android.app.Notification.FLAG_FOREGROUND_SERVICE or android.app.Notification.FLAG_NO_CLEAR }
+
+      notificationParser.parse(notification.toSbn(), createDefaultSilentChannel())?.isOngoing shouldBe true
+   }
+
+   @Test
    fun parseOngoingNotification() {
       val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
          .setContentTitle("Title")

@@ -108,7 +108,8 @@ class NotificationParser(
          nativeActions = notification.parseActions(),
          channel = channelId,
          channelGroup = channelGroupOf(channel),
-         isOngoing = sbn.isOngoing,
+         // Newer Android lets foreground-service notifications drop FLAG_ONGOING_EVENT; they're still ongoing
+         isOngoing = sbn.isOngoing || (notification.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0,
          groupSummary = NotificationCompat.isGroupSummary(notification),
          category = notification.category,
          localOnly = NotificationCompat.getLocalOnly(notification),
