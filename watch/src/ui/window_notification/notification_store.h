@@ -44,6 +44,9 @@ typedef struct
     uint8_t group;
     /** Same non-zero value for notifications the phone stacks together (same app group), 0 for none. */
     uint8_t stack_id;
+    /** Same for every notification of an app, keys its icon: 0x10000 | the phone's 16-bit hash of the package, or
+     * (older phones, which don't send it) a hash of the app name; 0 when there is neither. */
+    uint32_t app_key;
     char app_name[STORE_APP_NAME_SIZE];
     char title[STORE_TITLE_SIZE];
     char summary[STORE_SUMMARY_SIZE];

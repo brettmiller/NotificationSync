@@ -54,7 +54,7 @@ static void invert_icon(GDrawCommandImage* icon)
     gdraw_command_list_iterate(gdraw_command_image_get_command_list(icon), invert_command, NULL);
 }
 
-void theme_draw_icon(GContext* ctx, GDrawCommandImage* icon, const GPoint origin, const bool highlighted)
+static bool icon_inverted(const bool highlighted)
 {
     // PebbleOS fw/apps/system/notifications.c prv_draw_notification_icon
     bool inverted = dark && !highlighted;
@@ -64,6 +64,12 @@ void theme_draw_icon(GContext* ctx, GDrawCommandImage* icon, const GPoint origin
         inverted = true;
     }
 #endif
+    return inverted;
+}
+
+void theme_draw_icon(GContext* ctx, GDrawCommandImage* icon, const GPoint origin, const bool highlighted)
+{
+    const bool inverted = icon_inverted(highlighted);
     if (inverted)
     {
         invert_icon(icon);
@@ -72,5 +78,33 @@ void theme_draw_icon(GContext* ctx, GDrawCommandImage* icon, const GPoint origin
     if (inverted)
     {
         invert_icon(icon);
+    }
+}
+
+static void invert_palette(GBitmap* icon)
+{
+    // The icon decoder always allocates all 16 entries.
+    GColor* palette = gbitmap_get_palette(icon);
+    for (uint8_t i = 0; i < 16; i++)
+    {
+        palette[i] = swap_black_white(palette[i]);
+    }
+}
+
+void theme_draw_bitmap_icon(GContext* ctx, GBitmap* icon, const GPoint origin, const bool highlighted)
+{
+    // Swapping black and white corrupts a real icon's colours; black and white watches need it to keep it visible.
+    const bool inverted = PBL_IF_BW_ELSE(icon_inverted(highlighted), false);
+    if (inverted)
+    {
+        invert_palette(icon);
+    }
+    // Set, not assign: transparent parts of an icon show the row behind it.
+    graphics_context_set_compositing_mode(ctx, GCompOpSet);
+    graphics_draw_bitmap_in_rect(ctx, icon, (GRect){.origin = origin, .size = gbitmap_get_bounds(icon).size});
+    graphics_context_set_compositing_mode(ctx, GCompOpAssign);
+    if (inverted)
+    {
+        invert_palette(icon);
     }
 }

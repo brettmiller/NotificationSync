@@ -18,6 +18,7 @@ configure<UnMockExtension> {
    keep("android.database.AbstractCursor")
    keep("android.database.CrossProcessCursor")
    keep("android.database.MatrixCursor")
+   keep("android.graphics.Color")
    keep("android.graphics.drawable.Drawable")
    keep("android.graphics.drawable.Icon")
    keep("android.location.Location")

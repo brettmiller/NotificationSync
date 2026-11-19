@@ -51,6 +51,9 @@ object GlobalPreferenceKeys {
    /** White text on black on the watch, like PebbleOS dark mode. */
    val watchDarkMode = BooleanPreferenceKeyWithDefault("watch_dark_mode", false)
 
+   /** Each app's own launcher icon on the watch instead of the stock PebbleOS one. Read by the phone only. */
+   val watchRealAppIcons = BooleanPreferenceKeyWithDefault("watch_real_app_icons", true)
+
    /** Watch list in the phone's sections (Conversations, Notifications, Silent) with headers. */
    val watchGroupSections = BooleanPreferenceKeyWithDefault("watch_group_sections", true)
 

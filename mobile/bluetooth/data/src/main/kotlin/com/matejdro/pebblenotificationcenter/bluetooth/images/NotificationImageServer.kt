@@ -63,51 +63,62 @@ class NotificationImageServer(
          return
       }
 
-      val maxPayload = watchMetadata.watchBufferSize - packetOverhead()
-      val header = byteArrayOf(
-         (image.width shr 8).toByte(),
-         image.width.toByte(),
-         (image.height shr 8).toByte(),
-         image.height.toByte(),
-         image.palette.size.toByte(),
-      ) + image.palette
-
-      var offset = 0
-      var first = true
-      while (first || offset < image.pixels.size) {
-         val room = maxPayload - CHUNK_HEADER_SIZE - (if (first) header.size else 0)
-         val end = (offset + room).coerceAtMost(image.pixels.size)
-         val last = end >= image.pixels.size
-         val flags = (if (first) FLAG_FIRST else 0) or (if (last) FLAG_LAST else 0)
-         val chunk = byteArrayOf(
-            bucketId.toByte(),
-            flags.toByte(),
-            (offset shr 8).toByte(),
-            offset.toByte(),
-         ) + (if (first) header else ByteArray(0)) + image.pixels.copyOfRange(offset, end)
-
-         packetQueue.sendPacket(packet(chunk), priority = PRIORITY_IMAGE)
-         offset = end
-         first = false
-      }
+      packetQueue.sendWatchImage(PACKET_ID, bucketId, image, watchMetadata.watchBufferSize, PRIORITY_IMAGE)
       logcat { "Sent ${image.width}x${image.height} image for $bucketId" }
    }
 
    private suspend fun sendNoImage(bucketId: Int) {
-      packetQueue.sendPacket(
-         packet(byteArrayOf(bucketId.toByte(), FLAG_NO_IMAGE.toByte(), 0, 0)),
-         priority = PRIORITY_IMAGE
-      )
+      packetQueue.sendNoWatchImage(PACKET_ID, bucketId, PRIORITY_IMAGE)
    }
-
-   private fun packet(data: ByteArray) = mapOf(
-      0u to PebbleDictionaryItem.UInt8(16u),
-      1u to PebbleDictionaryItem.Bytes(data),
-   )
-
-   private fun packetOverhead(): Int = packet(ByteArray(0)).sizeInBytes()
 }
 
+/** Sends [image] as chunks of packet [packetId] in the format above, each sized to the watch's buffer. */
+internal suspend fun PacketQueue.sendWatchImage(
+   packetId: UByte,
+   bucketId: Int,
+   image: WatchImage,
+   watchBufferSize: Int,
+   priority: Int,
+) {
+   val maxPayload = watchBufferSize - imagePacket(packetId, ByteArray(0)).sizeInBytes()
+   val header = byteArrayOf(
+      (image.width shr 8).toByte(),
+      image.width.toByte(),
+      (image.height shr 8).toByte(),
+      image.height.toByte(),
+      image.palette.size.toByte(),
+   ) + image.palette
+
+   var offset = 0
+   var first = true
+   while (first || offset < image.pixels.size) {
+      val room = maxPayload - CHUNK_HEADER_SIZE - (if (first) header.size else 0)
+      val end = (offset + room).coerceAtMost(image.pixels.size)
+      val last = end >= image.pixels.size
+      val flags = (if (first) FLAG_FIRST else 0) or (if (last) FLAG_LAST else 0)
+      val chunk = byteArrayOf(
+         bucketId.toByte(),
+         flags.toByte(),
+         (offset shr 8).toByte(),
+         offset.toByte(),
+      ) + (if (first) header else ByteArray(0)) + image.pixels.copyOfRange(offset, end)
+
+      sendPacket(imagePacket(packetId, chunk), priority = priority)
+      offset = end
+      first = false
+   }
+}
+
+internal suspend fun PacketQueue.sendNoWatchImage(packetId: UByte, bucketId: Int, priority: Int) {
+   sendPacket(imagePacket(packetId, byteArrayOf(bucketId.toByte(), FLAG_NO_IMAGE.toByte(), 0, 0)), priority = priority)
+}
+
+private fun imagePacket(packetId: UByte, data: ByteArray) = mapOf(
+   0u to PebbleDictionaryItem.UInt8(packetId),
+   1u to PebbleDictionaryItem.Bytes(data),
+)
+
+private const val PACKET_ID: UByte = 16u
 private const val FLAG_FIRST = 0x01
 private const val FLAG_LAST = 0x02
 private const val FLAG_NO_IMAGE = 0x04

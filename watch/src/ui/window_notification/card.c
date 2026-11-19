@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 
+#include "app_icon.h"
 #include "notification_image.h"
 
 // Round screens centre the text, like PebbleOS.
@@ -350,9 +351,20 @@ void card_measure(const NotificationItem* item, const char* body, const int16_t 
     metrics->total_height = height > PBL_DISPLAY_HEIGHT ? height : PBL_DISPLAY_HEIGHT;
 }
 
-static void draw_icon(GContext* ctx, const uint8_t icon_id, const GRect frame)
+static void draw_icon(GContext* ctx, const NotificationItem* item, const GRect frame)
 {
-    GDrawCommandImage* icon = card_icon_for_id(icon_id);
+    GBitmap* app_icon = app_icon_get(item);
+    if (app_icon != NULL)
+    {
+        GRect icon_rect = {.size = gbitmap_get_bounds(app_icon).size};
+        grect_align(&icon_rect, &frame, GAlignCenter, false);
+        // Set, not assign: transparent parts show the banner. No inversion, like the stock icons here.
+        graphics_context_set_compositing_mode(ctx, GCompOpSet);
+        graphics_draw_bitmap_in_rect(ctx, app_icon, icon_rect);
+        graphics_context_set_compositing_mode(ctx, GCompOpAssign);
+        return;
+    }
+    GDrawCommandImage* icon = card_icon_for_id(item != NULL ? item->icon_id : 0);
     if (icon != NULL)
     {
         GRect icon_rect = {.size = gdraw_command_image_get_bounds_size(icon)};
@@ -429,7 +441,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
 
     if (origin_y + top_height > 0)
     {
-        draw_icon(ctx, item != NULL ? item->icon_id : 0,
+        draw_icon(ctx, item,
                   GRect((width - CARD_ICON_WIDTH) / 2, origin_y + bar_height + CARD_ICON_UPPER_PADDING,
                         CARD_ICON_WIDTH, CARD_ICON_HEIGHT));
     }

@@ -353,6 +353,12 @@ private fun DefaultSettingsContent(
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchDarkMode, it) },
             )
             SwitchRow(
+               title = "Real app icons",
+               description = "Show each app's own icon in the list and on the card, instead of a stock watch icon.",
+               checked = globalPreferences[GlobalPreferenceKeys.watchRealAppIcons],
+               onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchRealAppIcons, it) },
+            )
+            SwitchRow(
                title = stringResource(sharedR.string.setting_messaging_style_chronological),
                description = stringResource(sharedR.string.setting_messaging_style_chronological_description),
                checked = globalPreferences[GlobalPreferenceKeys.showMessagingStyleChronologically],

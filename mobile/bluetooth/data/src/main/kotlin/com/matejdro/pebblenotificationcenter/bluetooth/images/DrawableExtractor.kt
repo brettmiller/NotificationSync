@@ -2,9 +2,13 @@ package com.matejdro.pebblenotificationcenter.bluetooth.images
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.content.pm.PackageManager
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
+import android.os.Build
 import com.matejdro.pebble.bluetooth.WatchMetadata
 import com.matejdro.pebble.bluetooth.common.di.WatchappConnectionScope
 import dev.zacsweers.metro.ContributesBinding
@@ -13,6 +17,9 @@ import dev.zacsweers.metro.Inject
 interface DrawableExtractor {
    fun convertIconDrawableToBitmapBytes(drawable: Drawable, width: Int, height: Int, colorWatch: Boolean): ByteArray
    fun convertIconToBitmapBytes(icon: Icon): ByteArray
+
+   /** The launcher icon of [packageName] at exactly [width] x [height] for the watch, or null if it isn't installed. */
+   fun convertAppIcon(packageName: String, width: Int, height: Int, colorWatch: Boolean): WatchImage?
 }
 
 @Inject
@@ -43,6 +50,35 @@ class DrawableExtractorImpl(
       } else {
          finalImage.encodeMonochromeImageIntoBytes()
       }
+   }
+
+   override fun convertAppIcon(packageName: String, width: Int, height: Int, colorWatch: Boolean): WatchImage? {
+      val drawable = try {
+         context.packageManager.getApplicationIcon(packageName)
+      } catch (_: PackageManager.NameNotFoundException) {
+         return null
+      }
+
+      val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(bitmap)
+      drawable.setBounds(0, 0, width, height)
+      val adaptive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable
+      if (adaptive) {
+         // Unmasked layers fill the square the launcher crops from; cut to a circle below.
+         drawable.background?.draw(canvas)
+         drawable.foreground?.draw(canvas)
+      } else {
+         drawable.draw(canvas)
+      }
+
+      val argb = IntArray(width * height)
+      bitmap.getPixels(argb, 0, width, 0, 0, width, height)
+      bitmap.recycle()
+      // Legacy icons with transparency already have their own shape; a circle would clip it.
+      if (adaptive || argb.all { Color.alpha(it) == OPAQUE }) {
+         WatchImageEncoder.cutToCircle(argb, width, height)
+      }
+      return WatchImageEncoder.encode(argb, width, height, colorWatch, dither = false)
    }
 
    override fun convertIconToBitmapBytes(icon: Icon): ByteArray {
@@ -80,3 +116,5 @@ class DrawableExtractorImpl(
       }
    }
 }
+
+private const val OPAQUE = 255

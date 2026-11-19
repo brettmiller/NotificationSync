@@ -4,8 +4,11 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.matejdro.bucketsync.BucketSyncWatchLoopImpl
 import com.matejdro.bucketsync.FakeBucketSyncRepository
 import com.matejdro.bucketsync.background.FakeBackgroundSyncNotifier
+import com.matejdro.pebblenotificationcenter.bluetooth.images.AppIconServer
+import com.matejdro.pebblenotificationcenter.bluetooth.images.FakeDrawableExtractor
 import com.matejdro.pebblenotificationcenter.bluetooth.images.NoNotificationImages
 import com.matejdro.pebblenotificationcenter.bluetooth.images.NotificationImageServer
+import com.matejdro.pebblenotificationcenter.bluetooth.images.WatchImage
 import com.matejdro.pebble.bluetooth.WatchMetadata
 import com.matejdro.pebble.bluetooth.common.PacketQueue
 import com.matejdro.pebble.bluetooth.common.test.FakePebbleSender
@@ -16,6 +19,8 @@ import com.matejdro.pebblenotificationcenter.common.test.InMemoryDataStore
 import com.matejdro.pebblenotificationcenter.notification.FakeActionHandler
 import com.matejdro.pebblenotificationcenter.notification.FakeNotificationRepository
 import com.matejdro.pebblenotificationcenter.notification.FakeSubmenuActionHandler
+import com.matejdro.pebblenotificationcenter.notification.model.ParsedNotification
+import com.matejdro.pebblenotificationcenter.notification.model.ProcessedNotification
 import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -37,6 +42,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import si.inova.kotlinova.core.test.TestScopeWithDispatcherProvider
 import si.inova.kotlinova.core.test.time.virtualTimeProvider
+import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
 
 class WatchappConnectionImplTest {
@@ -63,6 +69,8 @@ class WatchappConnectionImplTest {
    private val globalPreferences = InMemoryDataStore(emptyPreferences())
 
    private val watchMetadata = WatchMetadata()
+
+   private val drawableExtractor = FakeDrawableExtractor()
 
    private val bucketSyncWatchLoop = BucketSyncWatchLoopImpl(
       scope.backgroundScope,
@@ -93,6 +101,14 @@ class WatchappConnectionImplTest {
          watchMetadata,
          notificationsRepository,
          NoNotificationImages,
+      ),
+      AppIconServer(
+         scope.backgroundScope,
+         packetQueue,
+         watchMetadata,
+         notificationsRepository,
+         globalPreferences,
+         drawableExtractor,
       ),
    )
 
@@ -254,6 +270,30 @@ class WatchappConnectionImplTest {
       notificationDetailsPusher.lastOpenedPreloadRequestId shouldBe 12
       notificationDetailsPusher.lastMaxPacketSize shouldBe 123
       notificationDetailsPusher.lastColorWatch shouldBe true
+   }
+
+   @Test
+   fun `Send app icons after the startup sync`() = scope.runTest {
+      notificationsRepository.putNotification(
+         2,
+         ProcessedNotification(
+            ParsedNotification("k", "com.ynab", "", "", "", Instant.EPOCH),
+            bucketId = 2,
+         ),
+      )
+      drawableExtractor.registerAppIcon(
+         "com.ynab",
+         25,
+         25,
+         colorWatch = false,
+         WatchImage(width = 1, height = 1, palette = byteArrayOf(0xC0.toByte()), pixels = byteArrayOf(0)),
+      )
+
+      receiveStandardHelloPacket()
+      runCurrent()
+
+      sender.sentData.first()[0u] shouldBe PebbleDictionaryItem.UInt8(1u)
+      sender.sentData.last()[0u] shouldBe PebbleDictionaryItem.UInt8(19u)
    }
 
    @Test

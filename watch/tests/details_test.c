@@ -23,8 +23,11 @@ bool send_notification_opened(uint8_t bucket, bool prefetch) { (void)bucket; (vo
 bool send_mark_read(uint8_t bucket, void (*cb)(bool)) { (void)bucket; read_callback=cb; return true; }
 void bluetooth_register_sending_finish(void (*cb)(bool)) { (void)cb; }
 BucketList* bucket_sync_get_bucket_list(void) { return &fake_buckets; }
-uint8_t bucket_sync_get_bucket_size(uint8_t id) { (void)id; return 0; }
-bool bucket_sync_load_bucket_limited(uint8_t id,uint8_t*dst,uint8_t max) { (void)id;(void)dst;(void)max;return false; }
+static uint8_t fake_bucket[256];
+static uint8_t fake_bucket_size;
+uint8_t bucket_sync_get_bucket_size(uint8_t id) { (void)id; return fake_bucket_size; }
+bool bucket_sync_load_bucket_limited(uint8_t id,uint8_t*dst,uint8_t max)
+{ (void)id; if (fake_bucket_size==0 || fake_bucket_size>max) return false; memcpy(dst,fake_bucket,fake_bucket_size); return true; }
 void bucket_sync_set_bucket_list_change_callback(void(*cb)(void)) { (void)cb; }
 void bucket_sync_set_bucket_data_change_callback(void(*cb)(BucketMetadata,void*),void*context) { (void)cb;(void)context; }
 void bucket_sync_register_bucket_deleted_callback(void(*cb)(uint8_t)) { (void)cb; }
@@ -42,8 +45,49 @@ static void reset_fixture(void)
     items[0]=(NotificationItem){.bucket_id=2,.loaded=true,.summary_complete=false};
     strcpy(items[0].summary,"preview");
 }
+// Bucket of a notification: 10 fixed bytes, the package hash when byte 8 has 0x80, then app name, title, summary.
+static NotificationItem parse(const uint8_t* bucket, uint8_t size)
+{
+    memcpy(fake_bucket, bucket, size);
+    fake_bucket_size = size;
+    NotificationItem item;
+    parse_item((BucketMetadata){.id = 2, .flags = SUMMARY_COMPLETE_FLAG}, &item);
+    fake_bucket_size = 0;
+    return item;
+}
+
+static void test_package_hash(void)
+{
+    const uint8_t with_hash[] = {0,0,0,1, 0,0,0,0, 0x80 | 0x01, 0, 0xf6,0xa5, 'Y','N','A','B',0, 'T',0, 'B','o','d','y'};
+    NotificationItem item = parse(with_hash, sizeof(with_hash));
+    assert(item.loaded);
+    assert(item.group == GROUP_CONVERSATIONS);
+    assert(item.app_key == (0x10000u | 0xf6a5));
+    assert(strcmp(item.app_name, "YNAB") == 0 && strcmp(item.title, "T") == 0 && strcmp(item.summary, "Body") == 0);
+
+    // An older phone's bucket: no hash, so the app name keys the icon. Same app name, same key.
+    const uint8_t without_hash[] = {0,0,0,1, 0,0,0,0, 0x01, 0, 'Y','N','A','B',0, 'T',0, 'B','o','d','y'};
+    item = parse(without_hash, sizeof(without_hash));
+    assert(item.loaded);
+    assert(item.group == GROUP_CONVERSATIONS);
+    assert(strcmp(item.app_name, "YNAB") == 0 && strcmp(item.title, "T") == 0 && strcmp(item.summary, "Body") == 0);
+    const uint32_t name_key = item.app_key;
+    assert(name_key != 0 && name_key != (0x10000u | 0xf6a5));
+    assert(parse(without_hash, sizeof(without_hash)).app_key == name_key);
+
+    const uint8_t nameless[] = {0,0,0,1, 0,0,0,0, 0, 0, 0, 'T',0, 'B'};
+    item = parse(nameless, sizeof(nameless));
+    assert(item.loaded && item.app_key == 0);
+
+    // The flag with the hash cut off is not read past the end.
+    const uint8_t cut[] = {0,0,0,1, 0,0,0,0, 0x80, 0, 0xf6};
+    assert(!parse(cut, sizeof(cut)).loaded);
+}
+
 int main(void)
 {
+    test_package_hash();
+
     reset_fixture();
     notification_details_fetcher_fetch(2);
     on_timer(NULL); on_timer(NULL); on_timer(NULL);

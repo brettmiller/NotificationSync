@@ -107,6 +107,21 @@ When user requests an image from the phone, one or more packets 11 will be sent,
 
 When sent, watch should re-send the welcome packet (packet 0) to the phone
 
+### Notification photo (packet 16) and app icon (packet 19)
+
+Answers to the watch's packets 16 and 19, in chunks sized to the watch's buffer. Once the answer to the hello is
+delivered, the phone also sends packet 19 unasked for the newest notification of each of the up to 8 newest apps in the
+list (25x25, behind the notification text), skipping apps without an icon; the watch keeps one for an app it has no icon
+for. One icon transfer at a time: an icon's chunks are never interleaved with another icon's.
+
+* `1` - Chunk (byte array, big endian)
+  * Bucket id the watch asked about (uint8)
+  * Flags (uint8): 0x01 first chunk, 0x02 last chunk, 0x04 no image (nothing else follows)
+  * Offset of this chunk's pixels in the pixel stream (uint16)
+  * First chunk only: width (uint16), height (uint16), palette count (uint8, 1-16), palette (GColor8 bytes;
+    0x00 is transparent)
+  * Pixels: 4 bits per palette index, rows of (width + 1) / 2 bytes, even x in the high nibble
+
 ## Watch -> Phone
 
 ### Watch Welcome (packet 0)
@@ -150,6 +165,15 @@ Sent from the watch when it wants to close. Phone app will open the last app, cl
   * 0 = OFF
   * 1 = ON
 
+### Request a notification photo (packet 16) or app icon (packet 19)
+
+Packet 16 asks for the photo of a notification, packet 19 for the launcher icon of the notification's app. The phone
+answers with the same packet id. Icons come back as "no image" when the Real app icons setting is off.
+
+* `1` - id of the notification bucket (uint8)
+* `2` - Width in pixels (uint16)
+* `3` - Height in pixels (uint16)
+
 # Buckets
 
 Watch can store up to 15 of them, up to 255 bytes each.    
@@ -172,16 +196,24 @@ Bucket flags:
 * 0x01 - When set, notification was not seen by the user yet
 * 0x02 - When set, notification has a pause enabled
 * 0x04 - When set and this notification is present, app should do periodic vibration
+* 0x08 - When set, the notification text in the bucket is the whole text
 
 Bucket data:
 
 * Notification receive timestamp, in unix time (uint32)
-* Title font (uint8)
-* Subtitle font (uint8)
-* Body font (uint8)
-* Notification title (string, up to 20 bytes + null terminator)
-* Notification subtitle (string, up to 20 bytes + null terminator)
-* Notification text (string, up to 249 bytes, depending on how much space was already taken by the title and the subtitle). No null terminator (end of bucket functions as the end of string)
+* Stock icon id (uint8)
+* Colour id (uint8)
+* Photo aspect, height/width in sixteenths, 0 for none (uint8)
+* Photo tag, changes with the photo (uint8)
+* Section (uint8): bits 0-1 shade section (0 alerting, 1 conversation, 2 silent), bits 2-4 Android 16 category
+  (1 suggested, 2 promotions, 3 news, 4 social), bit 7 (0x80) set when the package hash below follows
+* Stack id, same non-zero value for notifications the phone stacks together, 0 for none (uint8)
+* Only when bit 7 of the section byte is set: package hash (uint16), the low 16 bits of the CRC-32 of the package
+  name's UTF-8 bytes. The watch keys app icons by it; for buckets without it (older phones) it uses the app name.
+* App name (string, up to 24 bytes + null terminator)
+* Notification title (string, up to 40 bytes + null terminator)
+* Notification text: as much as fits in the watch's buffer. No null terminator (end of bucket functions as the end of
+  string)
 
 # Non-bucket storage on the watch
 

@@ -48,6 +48,7 @@ class BucketSyncWatchLoopImpl(
       currentlyActiveBuckets: List<UByte>,
       maxActiveBuckets: Int,
       onBucketsChanged: suspend () -> Unit,
+      onInitialSyncDone: suspend () -> Unit,
    ) {
       lastActiveBuckets = currentlyActiveBuckets
       bucketSyncJob?.cancel()
@@ -94,6 +95,8 @@ class BucketSyncWatchLoopImpl(
             watchVersion = initialUpdate.toVersion
             backgroundSyncNotifier.notifyWatchFullySynced(watch.value)
          }
+
+         runFollowUp(onInitialSyncDone)
 
          observeForFutureSyncs(
             watchVersion,
@@ -172,16 +175,19 @@ class BucketSyncWatchLoopImpl(
 
          watchVersion = nextUpdate.toVersion
          backgroundSyncNotifier.notifyWatchFullySynced(watch.value)
-         try {
-            onBucketsChanged()
-         } catch (e: CancellationException) {
-            throw e
-         } catch (e: Exception) {
-            // A failed follow-up (such as the buzz) must not stop later updates from reaching the watch.
-            logcat { "Post-sync step failed: $e" }
-         }
+         runFollowUp(onBucketsChanged)
 
          activeBuckets = nextUpdate.activeBuckets.map { it.toUByte() }
+      }
+   }
+   private suspend fun runFollowUp(step: suspend () -> Unit) {
+      try {
+         step()
+      } catch (e: CancellationException) {
+         throw e
+      } catch (e: Exception) {
+         // A failed follow-up (such as the buzz) must not stop later updates from reaching the watch.
+         logcat { "Post-sync step failed: $e" }
       }
    }
 }

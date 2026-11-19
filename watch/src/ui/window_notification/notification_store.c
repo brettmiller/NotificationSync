@@ -70,6 +70,8 @@ static bool is_hidden(const uint8_t bucket_id)
 static void (*settings_listener)(void) = NULL;
 
 #define SUMMARY_COMPLETE_FLAG 0x08
+// In the section byte: the 16-bit package hash follows the fixed bytes. Older phones never set it.
+#define PACKAGE_HASH_FLAG 0x80
 
 static NotificationDetails* find_details(uint8_t bucket_id);
 static void rebuild_layout(void);
@@ -95,6 +97,21 @@ static size_t bounded_strlen(const uint8_t* data, const size_t start, const size
         length++;
     }
     return length;
+}
+
+static uint32_t hash_app_name(const char* name)
+{
+    if (name[0] == '\0')
+    {
+        return 0;
+    }
+    // djb2; never 0 ("no key").
+    uint32_t hash = 5381;
+    for (const char* c = name; *c != '\0'; c++)
+    {
+        hash = hash * 33 + (uint8_t)*c;
+    }
+    return hash != 0 ? hash : 1;
 }
 
 static void copy_text(char* target, const size_t target_size, const uint8_t* source, const size_t length)
@@ -138,6 +155,17 @@ static void parse_item(const BucketMetadata metadata, NotificationItem* item)
     item->stack_id = data[9];
 
     size_t position = 10;
+    uint32_t package_key = 0;
+    if ((data[8] & PACKAGE_HASH_FLAG) != 0)
+    {
+        if (size < 12)
+        {
+            return;
+        }
+        package_key = 0x10000 | read_uint16_from_byte_array(data, 10);
+        position = 12;
+    }
+
     const size_t app_name_length = bounded_strlen(data, position, size);
     if (position + app_name_length >= size)
     {
@@ -145,6 +173,7 @@ static void parse_item(const BucketMetadata metadata, NotificationItem* item)
     }
     copy_text(item->app_name, sizeof(item->app_name), &data[position], app_name_length);
     position += app_name_length + 1;
+    item->app_key = package_key != 0 ? package_key : hash_app_name(item->app_name);
 
     const size_t title_length = bounded_strlen(data, position, size);
     if (position + title_length > size)
