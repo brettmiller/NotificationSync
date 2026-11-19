@@ -61,6 +61,7 @@ class WatchappConnectionImpl(
    private var welcomeJob: Job? = null
    private var reInitRequestJob: Job? = null
    private var lastWelcomeData: String? = null
+   private var afterSyncJob: Job? = null
 
    init {
       coroutineScope.launch {
@@ -179,6 +180,7 @@ class WatchappConnectionImpl(
 
    private fun processWatchWelcomePacket(data: PebbleDictionary): ReceiveResult {
       helloReceivedAt = System.currentTimeMillis()
+      appIconServer.helloReceivedAt = helloReceivedAt
       // ACK the inbound hello before doing listener recovery or waiting for outbound transfers.
       if (welcomeJob?.isActive == true && data.fingerprint() == lastWelcomeData) {
          // The watch repeated the same hello while the answer is still on its way (slow link). Restarting would
@@ -268,26 +270,35 @@ class WatchappConnectionImpl(
          watchVersion,
          watchMetadata.watchBufferSize,
          onBucketsChanged = { pushVibration() },
-         // Behind the notification text queued below, at the same low priority.
-         onInitialSyncDone = { appIconServer.prefetch() },
+         onInitialSyncDone = { preloadAfterSync(it, phoneLaunchNotificationBucket) },
          currentlyActiveBuckets = activeBuckets,
       )
-      preloadInitialNotificationDetails(phoneLaunchNotificationBucket)
+      preloadOpenedNotificationDetails(phoneLaunchNotificationBucket)
 
       return
    }
 
-   private suspend fun preloadInitialNotificationDetails(phoneLaunchNotificationBucket: Int?) {
-      if (watchMetadata.watchBufferSize <= 0) {
-         return
+   private fun preloadAfterSync(listedBuckets: List<Int>, phoneLaunchNotificationBucket: Int?) {
+      // Launched, so later syncs don't wait for it. The icons of the rows on screen go before the text preload.
+      afterSyncJob?.cancel()
+      afterSyncJob = coroutineScope.launch {
+         appIconServer.prefetch(listedBuckets) { preloadInitialNotificationDetails(phoneLaunchNotificationBucket) }
       }
+   }
 
-      if (phoneLaunchNotificationBucket != null) {
+   private suspend fun preloadOpenedNotificationDetails(phoneLaunchNotificationBucket: Int?) {
+      if (watchMetadata.watchBufferSize > 0 && phoneLaunchNotificationBucket != null) {
          notificationDetailsPusher.preloadOpenedNotificationDetails(
             bucketId = phoneLaunchNotificationBucket,
             maxPacketSize = watchMetadata.watchBufferSize,
             colorWatch = watchMetadata.colorWatch
          )
+      }
+   }
+
+   private suspend fun preloadInitialNotificationDetails(phoneLaunchNotificationBucket: Int?) {
+      if (watchMetadata.watchBufferSize <= 0) {
+         return
       }
 
       notificationRepository.getAllActiveNotifications()

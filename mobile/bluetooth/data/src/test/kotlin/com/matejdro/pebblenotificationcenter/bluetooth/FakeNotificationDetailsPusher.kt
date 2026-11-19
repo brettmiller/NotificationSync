@@ -8,6 +8,7 @@ class FakeNotificationDetailsPusher : NotificationDetailsPusher {
    var lastColorWatch: Boolean? = null
 
    var lastPushWasPrefetch: Boolean? = null
+   var onPreload: (bucketId: Int) -> Unit = {}
 
    override fun pushNotificationDetails(bucketId: Int, maxPacketSize: Int, colorWatch: Boolean, prefetch: Boolean) {
       lastPushRequestId = bucketId
@@ -18,6 +19,7 @@ class FakeNotificationDetailsPusher : NotificationDetailsPusher {
 
    override suspend fun preloadNotificationDetails(bucketId: Int, maxPacketSize: Int, colorWatch: Boolean) {
       lastPreloadRequestId = bucketId
+      onPreload(bucketId)
       lastMaxPacketSize = maxPacketSize
       lastColorWatch = colorWatch
    }

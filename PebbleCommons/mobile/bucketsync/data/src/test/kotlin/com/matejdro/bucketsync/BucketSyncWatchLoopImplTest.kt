@@ -401,16 +401,21 @@ class BucketSyncWatchLoopImplTest {
 
       init()
       var sentWhenCalled = -1
+      var listedBuckets = emptyList<Int>()
       loop.sendFirstPacketAndStartLoop(
          mapOf(0u to PebbleDictionaryItem.UInt8(1u)),
          0u,
          52,
          emptyList(),
-         onInitialSyncDone = { sentWhenCalled = sender.sentPackets.size },
+         onInitialSyncDone = {
+            sentWhenCalled = sender.sentPackets.size
+            listedBuckets = it
+         },
       )
       runCurrent()
 
       sentWhenCalled shouldBe 1
+      listedBuckets shouldBe listOf(1)
    }
 
    @Test

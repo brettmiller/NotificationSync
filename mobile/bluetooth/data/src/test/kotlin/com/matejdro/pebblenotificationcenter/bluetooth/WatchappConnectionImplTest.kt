@@ -273,7 +273,10 @@ class WatchappConnectionImplTest {
    }
 
    @Test
-   fun `Send app icons after the startup sync`() = scope.runTest {
+   fun `Send the app icons of the rows on screen after the startup sync, before the text preload`() = scope.runTest {
+      bucketSyncRepository.updateBucket(2u, byteArrayOf(1))
+      var packetsAtPreload = emptyList<PebbleDictionaryItem?>()
+      notificationDetailsPusher.onPreload = { packetsAtPreload = sender.sentData.map { it[0u] } }
       notificationsRepository.putNotification(
          2,
          ProcessedNotification(
@@ -292,8 +295,7 @@ class WatchappConnectionImplTest {
       receiveStandardHelloPacket()
       runCurrent()
 
-      sender.sentData.first()[0u] shouldBe PebbleDictionaryItem.UInt8(1u)
-      sender.sentData.last()[0u] shouldBe PebbleDictionaryItem.UInt8(19u)
+      packetsAtPreload.shouldContainExactly(PebbleDictionaryItem.UInt8(1u), PebbleDictionaryItem.UInt8(19u))
    }
 
    @Test
