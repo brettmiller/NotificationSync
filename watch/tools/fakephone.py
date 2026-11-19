@@ -95,6 +95,7 @@ class FakePhone:
         self.details_requests = []
         self.image_requests = []
         self.actions_received = []
+        self.group_actions_received = []
         self.ignore_detail_requests = False
         self.detail_chunk_size = None
         self._send_lock = threading.Lock()
@@ -368,6 +369,12 @@ class FakePhone:
         elif packet_id == 8:
             self.connected_to_app = False
             self.stop()
+        elif packet_id == 20:
+            self.group_actions_received.append((data[1], list(bytes(data[2]))))
+            if data[1] in (0, 1):
+                for bucket_id in bytes(data[2]):
+                    self.remove(bucket_id, sync=False)
+                self.sync()
         elif packet_id == 16:
             self.image_requests.append((data[1], data[2], data[3]))
             self.send_image(data[1], data[2], data[3])

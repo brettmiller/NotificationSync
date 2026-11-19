@@ -767,6 +767,40 @@ class WatchSyncerImplTest {
       )
    }
 
+
+   @Test
+   fun `Send which group actions are switched off`() = scope.runTest {
+      init(enablePreferences = true)
+      delay(2.seconds)
+
+      preferences.edit {
+         it[GlobalPreferenceKeys.disabledActions] = setOf("dismiss_from_watch", "pause_app", "silence_app", "snooze")
+      }
+      delay(2.seconds)
+
+      bucketSyncRepository.awaitNextUpdate(0u, emptyList()) shouldBe BucketUpdate(
+         2u,
+         listOf(1u),
+         listOf(
+            Bucket(
+               1u,
+               byteArrayOf(
+                  0b11100100.toByte(), // Three group actions switched off, defer-new-notifications enabled
+                  0x02,
+                  0x58,
+                  0,
+                  10,
+                  1, // Default text size
+                  1, // Bold sender
+                  1, // Bold message
+                  0, // Light theme
+                  1, // Group into sections
+                  1, // Stack app notifications
+               )
+            )
+         )
+      )
+   }
    @Test
    fun `Send updated new notification interaction settings`() = scope.runTest {
       init(enablePreferences = true)

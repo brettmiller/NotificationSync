@@ -13,6 +13,7 @@
 #include "notification_store.h"
 #include "row_text.h"
 #include "touch_gesture.h"
+#include "group_menu.h"
 #include "wrap_navigation.h"
 #include "connection/packets.h"
 #include "commons/connection/bucket_sync.h"
@@ -858,6 +859,32 @@ static void select_click(MenuLayer* layer, MenuIndex* index, void* context)
     (void)context;
     idle_handler_notify_user_interacted();
     activate_row(index->row);
+}
+
+static void select_long_click(MenuLayer* layer, MenuIndex* index, void* context)
+{
+    (void)layer;
+    (void)context;
+    idle_handler_notify_user_interacted();
+    const ListRow* row = notification_store_row(index->row);
+    if (row == NULL || row->kind != ROW_STACK)
+    {
+        return;
+    }
+
+    // A stack's notifications sit next to each other in card order, starting at the row's item.
+    uint8_t buckets[STORE_MAX_ITEMS];
+    uint8_t count = 0;
+    for (uint8_t i = 0; i < row->count; i++)
+    {
+        const NotificationItem* item = notification_store_item(row->item + i);
+        if (item != NULL)
+        {
+            buckets[count++] = item->bucket_id;
+        }
+    }
+    const NotificationItem* first = notification_store_item(row->item);
+    group_menu_show(first != NULL ? first->app_name : "", buckets, count);
 }
 
 // Fetching a message's full text while the list is still moving makes scrolling stutter, so wait until the
@@ -1820,6 +1847,7 @@ static void load_text_size(void)
     notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0,
                                     (config[SETTINGS_FLAGS_INDEX] & SETTINGS_FLAG_NEWEST_SECTION_FIRST) != 0);
     list_wraps = (config[SETTINGS_FLAGS_INDEX] & SETTINGS_WRAP_NAVIGATION_FLAG) != 0;
+    group_menu_set_settings_flags(config[SETTINGS_FLAGS_INDEX]);
     wrap_navigation_set_enabled(list_wraps);
     apply_list_wrap();
     apply_list_colors();
@@ -1853,6 +1881,7 @@ static void window_load(Window* window)
         .get_cell_height = get_cell_height,
         .draw_row = draw_row,
         .select_click = select_click,
+        .select_long_click = select_long_click,
         .selection_changed = selection_changed,
     });
     apply_list_colors();

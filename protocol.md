@@ -174,6 +174,17 @@ answers with the same packet id. Icons come back as "no image" when the Real app
 * `2` - Width in pixels (uint16)
 * `3` - Height in pixels (uint16)
 
+### Group action (packet 20)
+
+Sent when the user long-presses an app stack in the list and picks an action for all of its notifications.
+
+* `1` - Action (uint8)
+  * 0 - Dismiss all (ongoing notifications are skipped)
+  * 1 - Dismiss all from the watch only
+  * 2 - Mute the app for now (leaves an already muted app muted)
+  * 3 - Always mute the app
+* `2` - Bucket ids of the stack's notifications (bytes, one uint8 each)
+
 # Buckets
 
 Watch can store up to 15 of them, up to 255 bytes each.    
@@ -187,6 +198,9 @@ Bucket data:
   * 0x01 - Watch mute on or off
   * 0x02 - Phone mute on or off
   * 0x10 - Newest section first: with sections on, Notifications goes above Conversations when it holds the newest one
+  * 0x20 - "Dismiss from watch" is switched off on the phone: don't offer "Dismiss all from watch" for a stack
+  * 0x40 - The temporary app mute is switched off: don't offer it for a stack
+  * 0x80 - The permanent app mute is switched off: don't offer it for a stack
 * Auto close seconds (uint16)
   * 0 means disabled
 

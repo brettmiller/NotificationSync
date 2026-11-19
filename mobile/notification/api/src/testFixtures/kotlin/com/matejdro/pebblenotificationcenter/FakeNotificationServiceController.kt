@@ -12,6 +12,7 @@ class FakeNotificationServiceController : NotificationServiceController {
 
    var returnValue: Boolean = true
    var lastCancelledNotification: String? = null
+   val cancelledNotifications = ArrayList<String>()
    var lastTriggeredIntent: Any? = null
    var lastTriggeredReplyAction: NativeAction? = null
    var lastSnooze: Pair<String, Duration>? = null
@@ -40,6 +41,7 @@ class FakeNotificationServiceController : NotificationServiceController {
 
    override fun cancelNotification(key: String): Boolean {
       lastCancelledNotification = key
+      cancelledNotifications += key
       return returnValue
    }
 

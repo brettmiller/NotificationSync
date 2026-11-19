@@ -9,6 +9,7 @@ import com.matejdro.pebblenotificationcenter.bluetooth.SubmenuType
 import com.matejdro.pebblenotificationcenter.bluetooth.images.FakeImageSender
 import com.matejdro.pebblenotificationcenter.notification.model.Action
 import com.matejdro.pebblenotificationcenter.notification.model.ParsedNotification
+import com.matejdro.pebblenotificationcenter.notification.model.PauseStatus
 import com.matejdro.pebblenotificationcenter.notification.model.ProcessedNotification
 import com.matejdro.pebblenotificationcenter.rules.FakeRulesRepository
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
@@ -18,6 +19,7 @@ import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import com.matejdro.pebblenotificationcenter.submenus.ReplySubmenuPayload
 import com.matejdro.pebblenotificationcenter.tasker.FakeTaskerTaskStarter
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -503,6 +505,75 @@ class ActionHandlerImplTest {
       preferences[RuleOption.conditionAppPackage] shouldBe "com.example.app"
       preferences[RuleOption.conditionNotificationChannels] shouldBe emptySet()
       preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.MUTE
+   }
+
+   private fun putGroup() {
+      fun put(id: Int, key: String, ongoing: Boolean = false) = repo.putNotification(
+         id,
+         ProcessedNotification(
+            ParsedNotification(key, "com.example.app", "Example App", "", "Hello", Instant.MIN, isOngoing = ongoing),
+            bucketId = id,
+         ),
+      )
+      put(2, "keyA")
+      put(3, "keyB", ongoing = true)
+      put(4, "keyC")
+   }
+
+   @Test
+   fun `Group dismiss cancels every listed notification on the phone except ongoing ones`() = runTest {
+      insertDefaultRules()
+      putGroup()
+
+      handler.handleGroupAction(0, listOf(2, 3, 4)) shouldBe true
+
+      servicecontroller.cancelledNotifications.shouldContainExactly("keyA", "keyC")
+      repo.dismissedFromWatch.shouldBeEmpty()
+   }
+
+   @Test
+   fun `Group dismiss from watch removes every listed notification from the watch only`() = runTest {
+      insertDefaultRules()
+      putGroup()
+
+      handler.handleGroupAction(1, listOf(2, 3, 4, 99)) shouldBe true
+
+      repo.dismissedFromWatch.shouldContainExactly(2, 3, 4)
+      servicecontroller.cancelledNotifications.shouldBeEmpty()
+   }
+
+   @Test
+   fun `Group mute pauses the app once and leaves an already muted app muted`() = runTest {
+      insertDefaultRules()
+      putGroup()
+
+      handler.handleGroupAction(2, listOf(2, 3, 4)) shouldBe true
+      pauseController.toggledAppNotifications.map { it.key }.shouldContainExactly("keyA")
+
+      pauseController.pauseStatuses[repo.getNotification(2)!!.systemData] = PauseStatus(app = true)
+      handler.handleGroupAction(2, listOf(2, 3, 4)) shouldBe true
+      pauseController.toggledAppNotifications.map { it.key }.shouldContainExactly("keyA")
+   }
+
+   @Test
+   fun `Group always mute creates the muted app rule`() = runTest {
+      insertDefaultRules()
+      putGroup()
+
+      handler.handleGroupAction(3, listOf(2, 3, 4)) shouldBe true
+
+      val preferences = rulesRepository.getRulePreferences(2).first()
+      preferences[RuleOption.conditionAppPackage] shouldBe "com.example.app"
+      preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.MUTE
+   }
+
+   @Test
+   fun `Group action with no known notification or an unknown kind fails`() = runTest {
+      insertDefaultRules()
+      putGroup()
+
+      handler.handleGroupAction(0, listOf(98, 99)) shouldBe false
+      handler.handleGroupAction(9, listOf(2)) shouldBe false
    }
 
    @Test

@@ -506,3 +506,17 @@ static void receive_reset_watch_mirror_packet()
     notification_details_fetcher_reset();
     bucket_sync_forget_buckets_from(2);
 }
+
+bool send_group_action(const uint8_t kind, const uint8_t* bucket_ids, const uint8_t count)
+{
+    DictionaryIterator* iterator;
+    if (app_message_outbox_begin(&iterator) != APP_MSG_OK)
+    {
+        return false;
+    }
+    dict_write_uint8(iterator, 0, 20);
+    dict_write_uint8(iterator, 1, kind);
+    dict_write_data(iterator, 2, bucket_ids, count);
+    bluetooth_app_message_outbox_send();
+    return true;
+}

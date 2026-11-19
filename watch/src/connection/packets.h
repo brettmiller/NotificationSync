@@ -13,4 +13,6 @@ bool send_setting(uint8_t id, uint8_t value);
 bool send_image_request(uint8_t bucket_id, uint16_t width, uint16_t height);
 /** Ask the phone for the launcher icon of this notification's app, at exactly this size (packet 19). */
 bool send_app_icon_request(uint8_t bucket_id, uint16_t width, uint16_t height);
+/** One action (see group_actions.h) for every listed notification of an app stack. */
+bool send_group_action(uint8_t kind, const uint8_t* bucket_ids, uint8_t count);
 void packets_init();
