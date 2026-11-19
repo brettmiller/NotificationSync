@@ -626,6 +626,40 @@ class WatchSyncerImplTest {
    }
 
    @Test
+   fun `Send newest section first flag`() = scope.runTest {
+      init(enablePreferences = true)
+      delay(2.seconds)
+
+      preferences.edit {
+         it[GlobalPreferenceKeys.watchNewestSectionFirst] = true
+      }
+      delay(2.seconds)
+
+      bucketSyncRepository.awaitNextUpdate(0u, emptyList()) shouldBe BucketUpdate(
+         2u,
+         listOf(1u),
+         listOf(
+            Bucket(
+               1u,
+               byteArrayOf(
+                  0b00010100, // Newest section first and defer-new-notifications enabled
+                  0x02,
+                  0x58,
+                  0,
+                  10,
+                  1, // Default text size
+                  1, // Bold sender
+                  1, // Bold message
+                  0, // Light theme
+                  1, // Group into sections
+                  1, // Stack app notifications
+               )
+            )
+         )
+      )
+   }
+
+   @Test
    fun `Send updated auto close`() = scope.runTest {
       init(enablePreferences = true)
       delay(2.seconds)

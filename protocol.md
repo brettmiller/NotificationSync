@@ -186,6 +186,7 @@ Bucket data:
 * Flags (uint8)
   * 0x01 - Watch mute on or off
   * 0x02 - Phone mute on or off
+  * 0x10 - Newest section first: with sections on, Notifications goes above Conversations when it holds the newest one
 * Auto close seconds (uint16)
   * 0 means disabled
 
