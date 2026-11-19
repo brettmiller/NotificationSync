@@ -832,7 +832,7 @@ internal fun RuleListScreenPreview() {
             ),
             defaultEnabled = true,
             defaultMasterSwitch = MasterSwitch.SHOW,
-            otherRules = listOf(RuleMetadata(7, "Copy of Default Settings")),
+            otherRules = listOf(RuleMetadata(7, "Copy of Default rule")),
          ),
          appDetailsOutcome = null,
          timeProvider = FakeAndroidTimeProvider(),
