@@ -59,7 +59,6 @@ object RuleOption {
    val muteDndNotifications = BooleanPreferenceKeyWithDefault("mute_dnd_notifications", true)
    val muteIdenticalNotifications = BooleanPreferenceKeyWithDefault("mute_identical_notifications", true)
    val hideOngoingNotifications = BooleanPreferenceKeyWithDefault("hide_ongoing_notifications", true)
-   val hideGroupSummaryNotifications = BooleanPreferenceKeyWithDefault("hide_group_summary_notifications", true)
    val hideLocalOnlyNotifications = BooleanPreferenceKeyWithDefault("hide_local_only_notifications", true)
    val hideMediaNotifications = BooleanPreferenceKeyWithDefault("hide_media_notifications", true)
 

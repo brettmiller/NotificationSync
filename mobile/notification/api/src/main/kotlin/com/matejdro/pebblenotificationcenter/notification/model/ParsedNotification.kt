@@ -43,6 +43,8 @@ data class ParsedNotification(
    val channelGroup: String? = null,
    val isOngoing: Boolean = false,
    val groupSummary: Boolean = false,
+   /** Android's Notification.category (for example Notification.CATEGORY_REMINDER), null when the app set none. */
+   val category: String? = null,
    val localOnly: Boolean = false,
    val media: Boolean = false,
    /**

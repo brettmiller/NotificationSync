@@ -1,5 +1,6 @@
 package com.matejdro.pebblenotificationcenter.notification
 
+import android.app.Notification
 import android.app.createPendingIntent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -898,7 +899,50 @@ class NotificationProcessorTest {
    }
 
    @Test
-   fun `It should not forward received notifications that are a group summary by default`() = runTest {
+   fun `It should forward ongoing reminders by default`() = runTest {
+      val notification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "sTitle",
+         "Body",
+         // 19:18:25 GMT | Sunday, January 4, 2026
+         Instant.ofEpochSecond(1_767_554_305),
+         isOngoing = true,
+         category = Notification.CATEGORY_REMINDER
+      )
+
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.shouldNotBeEmpty()
+   }
+
+   @Test
+   fun `It should forward ongoing reminders when the ongoing filter is disabled`() = runTest {
+      rulesRepository.updateRulePreferences(
+         RULE_ID_DEFAULT_SETTINGS,
+         RuleOption.hideOngoingNotifications setTo false
+      )
+
+      val notification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "sTitle",
+         "Body",
+         // 19:18:25 GMT | Sunday, January 4, 2026
+         Instant.ofEpochSecond(1_767_554_305),
+         isOngoing = true,
+         category = Notification.CATEGORY_REMINDER
+      )
+
+      processor.onNotificationPosted(notification)
+
+      watchSyncer.syncedNotifications.shouldNotBeEmpty()
+   }
+
+   @Test
+   fun `It should not forward received notifications that are a group summary`() = runTest {
       val notification = ParsedNotification(
          "key",
          "com.app",
@@ -917,10 +961,12 @@ class NotificationProcessorTest {
    }
 
    @Test
-   fun `It should forward received notifications that are a group summary when that filter is disabled`() = runTest {
+   fun `It should not forward group summaries even with every filter disabled`() = runTest {
       rulesRepository.updateRulePreferences(
          RULE_ID_DEFAULT_SETTINGS,
-         RuleOption.hideGroupSummaryNotifications setTo false
+         RuleOption.hideOngoingNotifications setTo false,
+         RuleOption.hideLocalOnlyNotifications setTo false,
+         RuleOption.hideMediaNotifications setTo false,
       )
 
       val notification = ParsedNotification(
@@ -936,7 +982,8 @@ class NotificationProcessorTest {
 
       processor.onNotificationPosted(notification)
 
-      watchSyncer.syncedNotifications.shouldNotBeEmpty()
+      watchSyncer.syncedNotifications.shouldBeEmpty()
+      historyInserter.insertedEntries.shouldHaveSize(1).first().hideReason shouldBe HideReason.GROUP_SUMMARY_NOTIFICATION
    }
 
    @Test

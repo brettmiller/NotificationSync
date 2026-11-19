@@ -116,6 +116,7 @@ class NotificationParser(
          channelGroup = channelGroupOf(channel),
          isOngoing = sbn.isOngoing,
          groupSummary = NotificationCompat.isGroupSummary(notification),
+         category = notification.category,
          localOnly = NotificationCompat.getLocalOnly(notification),
          media = notification.extras.containsKey(NotificationCompat.EXTRA_MEDIA_SESSION),
          forceVibrate = sbn.packageName == context.packageName &&

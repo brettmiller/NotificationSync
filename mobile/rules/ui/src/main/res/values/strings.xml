@@ -46,14 +46,9 @@
         previous notification.
     </string>
     <string name="setting_hide_ongoing_notifications">Hide ongoing notifications</string>
-    <string name="setting_hide_ongoing_notifications_description">Hide notifications that represent an ongoing event
-        (such as a file download or a service running in the background).
-    </string>
-    <string name="setting_hide_group_summary_notifications">Hide group summaries</string>
-    <string name="setting_hide_group_summary_notifications_description">Hide notifications that show a summary of other
-        notifications
-        (such as summary of all e-mails). These notifications are usually a duplicate as usually separate notifications
-        for the individual items in the summary are present at the same time.
+    <string name="setting_hide_ongoing_notifications_description">Hides notifications the app marks as ongoing: timers,
+        downloads, navigation, media. Some apps post normal notifications this way; add a rule for that app if one is
+        missing from the watch.
     </string>
     <string name="setting_hide_local_only_notifications">Hide local only notifications</string>
     <string name="setting_hide_local_only_notifications_description">Hide notifications that are marked as local only

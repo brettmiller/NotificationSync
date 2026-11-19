@@ -403,17 +403,11 @@ private fun DefaultSettingsContent(
             GroupDivider()
             SwitchRow(
                title = "Hide ongoing",
-               description = "Leave out timers, downloads and navigation. They update constantly and would keep the " +
-                  "watch busy.",
+               description = "Hides notifications the app marks as ongoing: timers, downloads, navigation, media. " +
+                  "Some apps post normal notifications this way; add a rule for that app if one is missing from " +
+                  "the watch.",
                checked = preferences[RuleOption.hideOngoingNotifications],
                onCheckedChange = { updatePreference(RuleOption.hideOngoingNotifications, it) },
-            )
-            SwitchRow(
-               title = "Hide group summaries",
-               description = "Leave out the \"5 new messages\" summary above a group, since the messages themselves " +
-                  "are already there.",
-               checked = preferences[RuleOption.hideGroupSummaryNotifications],
-               onCheckedChange = { updatePreference(RuleOption.hideGroupSummaryNotifications, it) },
             )
             SwitchRow(
                title = "Hide media",
