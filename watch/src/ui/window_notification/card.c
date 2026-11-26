@@ -353,6 +353,10 @@ static void draw_icon(GContext* ctx, const NotificationItem* item, const GRect f
         graphics_context_set_compositing_mode(ctx, GCompOpAssign);
         return;
     }
+    if (app_icon_awaited(item))
+    {
+        return;
+    }
     GDrawCommandImage* icon = card_icon_for_id(item != NULL ? item->icon_id : 0);
     if (icon != NULL)
     {

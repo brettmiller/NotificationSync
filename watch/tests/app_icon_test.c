@@ -130,6 +130,9 @@ int main(void)
     NotificationItem nameless = item(5, 0);
     assert(app_icon_get(&nameless) == NULL);
     assert(requests == 1);
+    // Both are on their way (mail once ynab's request is done): no stock icon meanwhile. No app key: stock icon.
+    assert(app_icon_awaited(&ynab) && app_icon_awaited(&mail));
+    assert(!app_icon_awaited(&nameless));
 
     // A chunk sequence fills the slot; another notification of the same app uses it without asking.
     const uint8_t first[] = {2, 0x01, 0, 0, 0, 3, 0, 2, 2, 0xC0, 0xFF, 0x01};
@@ -185,9 +188,16 @@ int main(void)
     now += APP_ICON_RETRY_AFTER_S - 1;
     assert(app_icon_get(&ynab) == NULL);
     assert(requests == 1);
+    assert(!app_icon_awaited(&ynab));
     now += 1;
     assert(app_icon_get(&ynab) == NULL);
     assert(requests == 2);
+    // The retry keeps the stock icon, also when a photo cancels it; the next draw retries at once.
+    assert(!app_icon_awaited(&ynab));
+    app_icon_cancel_request();
+    assert(!app_icon_awaited(&ynab));
+    assert(app_icon_get(&ynab) == NULL);
+    assert(requests == 3);
 
     // A transfer that stops arriving times out into a failure, freeing the request for other apps.
     reset();
@@ -195,6 +205,7 @@ int main(void)
     app_icon_receive(first, sizeof(first));
     assert(fire(on_transfer_timeout));
     assert(live_bitmaps == 0);
+    assert(!app_icon_awaited(&ynab));
     app_icon_get(&mail);
     assert(requests == 2 && requested_bucket == 4);
 

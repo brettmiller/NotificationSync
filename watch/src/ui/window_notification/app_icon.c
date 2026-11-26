@@ -214,6 +214,17 @@ GBitmap* app_icon_get(const NotificationItem* item)
     return NULL;
 }
 
+bool app_icon_awaited(const NotificationItem* item)
+{
+    if (item == NULL || item->app_key == 0)
+    {
+        return false;
+    }
+    const IconSlot* slot = find(item->app_key);
+    // No slot: asked once the request in flight is done. A retry of a failed icon keeps showing the stock one.
+    return slot == NULL || (slot->state == IconPending && slot->resolved_at == 0);
+}
+
 /** Key of the app of an icon nobody asked for, if it is in the list and has no slot yet (else 0: not wanted). */
 static uint32_t unasked_key(const uint8_t bucket_id)
 {
@@ -287,6 +298,12 @@ void app_icon_cancel_request(void)
     }
     IconSlot* slot = pending;
     end_request();
+    if (slot->resolved_at != 0)
+    {
+        // A retry of a failed icon (its retry time has passed): keep the stock icon showing; the next draw asks again.
+        slot->state = IconFailed;
+        return;
+    }
     empty_slot(slot);
 }
 

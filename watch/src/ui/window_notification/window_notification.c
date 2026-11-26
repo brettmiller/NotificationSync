@@ -720,7 +720,7 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         grect_align(&icon_rect, &box, GAlignLeft, false);
         theme_draw_bitmap_icon(ctx, app_icon, icon_rect.origin, menu_cell_layer_is_highlighted(cell_layer));
     }
-    else if (icon != NULL)
+    else if (icon != NULL && !app_icon_awaited(item))
     {
         icon_size = gdraw_command_image_get_bounds_size(icon);
         GRect box = bounds;
