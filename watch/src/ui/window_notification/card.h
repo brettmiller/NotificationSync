@@ -52,5 +52,12 @@ void card_set_text_style(const TextStyle* style);
 GFont card_gothic(uint8_t points, bool bold);
 /** Height of the card's top bar (clock and counter); taller than the status bar from Large text size up. */
 int16_t card_top_bar_height(void);
+/**
+ * Height of the coloured header above the sender: on rect one row with the icon at the left and the clock and counter
+ * at the right; on round the top bar and the curved banner with the icon.
+ */
+int16_t card_top_height(void);
+/** The clock and counter pinned at the top in a slim bar of the page colours while the card is scrolled. */
+void card_draw_pinned_bar(GContext* ctx, int16_t width, int16_t counter_index, int16_t counter_total);
 
 void card_format_since(char* buffer, size_t size, time_t timestamp);

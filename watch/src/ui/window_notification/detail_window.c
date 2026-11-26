@@ -10,9 +10,10 @@
 // Scrolling behaviour mirrors PebbleOS src/fw/services/timeline/swap_layer.c (rectangular displays).
 #define SCROLL_PX 48
 #define REPEATING_SCROLL_PX 24
-// A taller top bar pushes the banner down, so scroll and peek grow with it to show the same part of the card.
-#define PEEK_PX (CARD_BANNER_HEIGHT + card_top_bar_height() - STATUS_BAR_LAYER_HEIGHT)
-#define INITIAL_SCROLL_PX PEEK_PX
+// The next card peeks with its whole coloured header row (rect), or its banner as before (round).
+#define PEEK_PX (card_top_height() - PBL_IF_ROUND_ELSE(STATUS_BAR_LAYER_HEIGHT, 0))
+// The first scroll tucks the header exactly under the pinned bar, so the sender sits right below it.
+#define INITIAL_SCROLL_PX (card_top_height() - card_top_bar_height())
 #define FUDGE_PX PEEK_PX
 #define SCROLL_MS 200
 #define SWAP_MS 200
@@ -295,6 +296,9 @@ static void draw_card_arrow(GContext* ctx, const uint8_t bucket, const int16_t c
     }
 }
 
+// The card under the top edge when it is scrolled past its own top: it gets the pinned bar.
+static uint8_t pinned_bucket;
+
 static void draw_card(GContext* ctx, const uint8_t bucket, const int16_t y)
 {
     const NotificationItem* item = notification_store_item_by_bucket(bucket);
@@ -304,6 +308,20 @@ static void draw_card(GContext* ctx, const uint8_t bucket, const int16_t y)
     }
     card_draw(ctx, item, notification_store_body(bucket), metrics_for(bucket), PBL_DISPLAY_WIDTH, y,
               notification_store_index_of(bucket), notification_store_count());
+    if (y < 0 && y + card_height(bucket) > 0)
+    {
+        pinned_bucket = bucket;
+    }
+}
+
+/** Drawn last, over the cards, so text scrolls under it. */
+static void draw_pinned_bar(GContext* ctx)
+{
+    if (pinned_bucket != 0)
+    {
+        card_draw_pinned_bar(ctx, PBL_DISPLAY_WIDTH, notification_store_index_of(pinned_bucket),
+                             notification_store_count());
+    }
 }
 
 static void card_layer_update(Layer* layer, GContext* ctx)
@@ -330,6 +348,7 @@ static void card_layer_update(Layer* layer, GContext* ctx)
     graphics_context_set_fill_color(ctx, theme_bg());
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
+    pinned_bucket = 0;
     if (current_bucket == 0)
     {
         return;
@@ -345,6 +364,7 @@ static void card_layer_update(Layer* layer, GContext* ctx)
         draw_card_arrow(ctx, current_bucket, current_y);
         draw_card(ctx, anim_other_bucket, other_y);
         draw_card_arrow(ctx, anim_other_bucket, other_y);
+        draw_pinned_bar(ctx);
         return;
     }
 
@@ -364,6 +384,7 @@ static void card_layer_update(Layer* layer, GContext* ctx)
         }
     }
     draw_card_arrow(ctx, current_bucket, current_y);
+    draw_pinned_bar(ctx);
 }
 
 

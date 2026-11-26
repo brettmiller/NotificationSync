@@ -13,6 +13,12 @@
 // A few pixels more than stock between the banner and the sender, so the compact layout breathes a little.
 #define HEADER_TOP_GAP 7
 #define CARD_ICON_UPPER_PADDING (((CARD_BANNER_HEIGHT - CARD_ICON_HEIGHT) / 2) + ICON_VERTICAL_OFFSET)
+// Rect header: one coloured row, the icon with a little room above and below.
+#define HEADER_ROW_MIN_HEIGHT (CARD_ICON_HEIGHT + 5)
+#define CLOCK_COUNTER_GAP 6
+// Clock and counter: right of the icon, as close to the edge as the old counter.
+#define CLOCK_LEFT (CARD_MARGIN + CARD_ICON_HEIGHT + 4)
+#define CLOCK_RIGHT_MARGIN 4
 
 static const uint32_t icon_resource_ids[] = {
     RESOURCE_ID_PEBBLEOS_NOTIFICATION_GENERIC,
@@ -281,6 +287,55 @@ static GFont top_bar_font(void)
     return card_gothic(style.top_bar_points, false);
 }
 
+int16_t card_top_height(void)
+{
+    const int16_t bar_height = card_top_bar_height();
+#if PBL_ROUND
+    return bar_height + CARD_BANNER_HEIGHT;
+#else
+    return bar_height > HEADER_ROW_MIN_HEIGHT ? bar_height : HEADER_ROW_MIN_HEIGHT;
+#endif
+}
+
+/** Round: the clock centred. Rect: the clock and the "2/5" counter at the right, the icon having the left. */
+static void draw_clock(GContext* ctx, const int16_t width, const int16_t y, const int16_t height, const GColor color,
+                       const int16_t counter_index, const int16_t counter_total)
+{
+    char time_text[16];
+    clock_copy_time_string(time_text, sizeof(time_text));
+    const GFont font = top_bar_font();
+    graphics_context_set_text_color(ctx, color);
+#if PBL_ROUND
+    (void)counter_index;
+    (void)counter_total;
+    graphics_draw_text(ctx, time_text, font, GRect(0, y, width, height), GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentCenter, NULL);
+#else
+    int16_t right = width - CLOCK_RIGHT_MARGIN;
+    if (counter_total > 1 && counter_index >= 0)
+    {
+        char counter_text[12];
+        snprintf(counter_text, sizeof(counter_text), "%d/%d", counter_index + 1, counter_total);
+        const GRect box = GRect(CLOCK_LEFT, y, right - CLOCK_LEFT, height);
+        graphics_draw_text(ctx, counter_text, font, box, GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
+        right -= graphics_text_layout_get_content_size(counter_text, font, box, GTextOverflowModeTrailingEllipsis,
+                                                       GTextAlignmentRight).w + CLOCK_COUNTER_GAP;
+    }
+    // Never over the icon: if a 12-hour clock and a long count at the largest text don't fit, the clock is cut short.
+    graphics_draw_text(ctx, time_text, font, GRect(CLOCK_LEFT, y, right - CLOCK_LEFT, height),
+                       GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
+#endif
+}
+
+void card_draw_pinned_bar(GContext* ctx, const int16_t width, const int16_t counter_index,
+                          const int16_t counter_total)
+{
+    const int16_t height = card_top_bar_height();
+    graphics_context_set_fill_color(ctx, theme_bg());
+    graphics_fill_rect(ctx, GRect(0, 0, width, height), 0, GCornerNone);
+    draw_clock(ctx, width, 0, height, theme_fg(), counter_index, counter_total);
+}
+
 static GFont footer_font(void)
 {
     return card_gothic(style.card_footer_points, false);
@@ -349,7 +404,7 @@ void card_measure(const NotificationItem* item, const char* body, const int16_t 
         text_height("...", body_font(), text_width, GTextOverflowModeTrailingEllipsis) :
         text_height(footer, footer_font(), text_width, GTextOverflowModeTrailingEllipsis);
 
-    int16_t height = card_top_bar_height() + CARD_BANNER_HEIGHT + HEADER_TOP_GAP;
+    int16_t height = card_top_height() + HEADER_TOP_GAP;
     height += metrics->header_height + 3;
     height += metrics->body_height + 3;
     // PebbleOS: the photo goes below the message text, above the time.
@@ -376,7 +431,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
                const int16_t counter_total)
 {
     const int16_t bar_height = card_top_bar_height();
-    const int16_t top_height = bar_height + CARD_BANNER_HEIGHT;
+    const int16_t top_height = card_top_height();
     const int16_t screen_height = PBL_DISPLAY_HEIGHT;
     if (origin_y >= screen_height || origin_y + metrics->total_height <= 0)
     {
@@ -386,7 +441,8 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
     graphics_context_set_fill_color(ctx, theme_bg());
     graphics_fill_rect(ctx, GRect(0, origin_y, width, metrics->total_height), 0, GCornerNone);
 
-    graphics_context_set_fill_color(ctx, card_color_for_id(item != NULL ? item->color_id : 0));
+    const GColor header_color = card_color_for_id(item != NULL ? item->color_id : 0);
+    graphics_context_set_fill_color(ctx, header_color);
 #if PBL_ROUND
     // PebbleOS round banner: a big circle (radius 140) hanging above the card, so its lower edge is a gentle curve.
     // Drawn row by row so it never spills outside the card's own banner.
@@ -417,31 +473,20 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
     graphics_fill_rect(ctx, GRect(0, origin_y, width, top_height), 0, GCornerNone);
 #endif
 
-    // Clock and counter belong to the status bar of the card at the top; a peeking card only shows its icon.
+    // Clock and counter belong to the card at the top; a peeking card only shows its icon. Once the card scrolls,
+    // the detail window pins them in a slim bar (card_draw_pinned_bar).
     if (origin_y <= 0 && origin_y + top_height > 0)
     {
-        char time_text[16];
-        clock_copy_time_string(time_text, sizeof(time_text));
-        graphics_context_set_text_color(ctx, GColorWhite);
-        graphics_draw_text(ctx, time_text, top_bar_font(),
-                           GRect(0, origin_y, width, bar_height),
-                           GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
-
-        if (PBL_IF_RECT_ELSE(true, false) && counter_total > 1 && counter_index >= 0)
-        {
-            char counter_text[12];
-            snprintf(counter_text, sizeof(counter_text), "%d/%d", counter_index + 1, counter_total);
-            graphics_draw_text(ctx, counter_text, top_bar_font(),
-                               GRect(width - 54, origin_y, 50, bar_height),
-                               GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
-        }
+        draw_clock(ctx, width, origin_y + PBL_IF_ROUND_ELSE(0, (top_height - bar_height) / 2), bar_height,
+                   gcolor_legible_over(header_color), counter_index, counter_total);
     }
 
     if (origin_y + top_height > 0)
     {
         draw_icon(ctx, item != NULL ? item->icon_id : 0,
-                  GRect((width - CARD_ICON_WIDTH) / 2, origin_y + bar_height + CARD_ICON_UPPER_PADDING,
-                        CARD_ICON_WIDTH, CARD_ICON_HEIGHT));
+                  PBL_IF_ROUND_ELSE(GRect((width - CARD_ICON_WIDTH) / 2, origin_y + bar_height + CARD_ICON_UPPER_PADDING,
+                                          CARD_ICON_WIDTH, CARD_ICON_HEIGHT),
+                                    GRect(CARD_MARGIN, origin_y, CARD_ICON_HEIGHT, top_height)));
     }
 
     const int16_t text_width = width - (CARD_MARGIN * 2);
