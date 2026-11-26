@@ -16,10 +16,9 @@
 #define CARD_ICON_UPPER_PADDING (((CARD_BANNER_HEIGHT - CARD_ICON_HEIGHT) / 2) + ICON_VERTICAL_OFFSET)
 // Rect header: one coloured row, the icon with a little room above and below.
 #define HEADER_ROW_MIN_HEIGHT (CARD_ICON_HEIGHT + 5)
-#define CLOCK_COUNTER_GAP 6
-// Clock and counter: right of the icon, as close to the edge as the old counter.
-#define CLOCK_LEFT (CARD_MARGIN + CARD_ICON_HEIGHT + 4)
-#define CLOCK_RIGHT_MARGIN 4
+// Clock at the left edge, counter at the right, the icon centred between them.
+#define CLOCK_EDGE_MARGIN 4
+#define CLOCK_ICON_GAP 2
 
 static const uint32_t icon_resource_ids[] = {
     RESOURCE_ID_PEBBLEOS_NOTIFICATION_GENERIC,
@@ -277,15 +276,27 @@ static GFont body_font(void)
     return card_gothic(style.card_body_points, style.card_body_bold);
 }
 
+static uint8_t top_bar_points(void)
+{
+#if !PBL_ROUND && PBL_DISPLAY_WIDTH <= 144
+    // Past Medium, a 12-hour clock ("12:59 PM") would run into the centred icon on a 144 px screen.
+    const uint8_t medium = text_style(TEXT_SIZE_MEDIUM, false).top_bar_points;
+    return style.top_bar_points < medium ? style.top_bar_points : medium;
+#else
+    return style.top_bar_points;
+#endif
+}
+
 int16_t card_top_bar_height(void)
 {
     // 14 pt fits the PebbleOS status bar; larger text grows the bar (18 pt: 6 px, as #16 chose).
-    return style.top_bar_points <= 14 ? STATUS_BAR_LAYER_HEIGHT : STATUS_BAR_LAYER_HEIGHT + style.top_bar_points - 12;
+    const uint8_t points = top_bar_points();
+    return points <= 14 ? STATUS_BAR_LAYER_HEIGHT : STATUS_BAR_LAYER_HEIGHT + points - 12;
 }
 
 static GFont top_bar_font(void)
 {
-    return card_gothic(style.top_bar_points, false);
+    return card_gothic(top_bar_points(), false);
 }
 
 int16_t card_top_height(void)
@@ -298,7 +309,7 @@ int16_t card_top_height(void)
 #endif
 }
 
-/** Round: the clock centred. Rect: the clock and the "2/5" counter at the right, the icon having the left. */
+/** Round: the clock centred. Rect: the clock left and the "2/5" counter right, clear of the centred icon. */
 static void draw_clock(GContext* ctx, const int16_t width, const int16_t y, const int16_t height, const GColor color,
                        const int16_t counter_index, const int16_t counter_total)
 {
@@ -312,19 +323,18 @@ static void draw_clock(GContext* ctx, const int16_t width, const int16_t y, cons
     graphics_draw_text(ctx, time_text, font, GRect(0, y, width, height), GTextOverflowModeTrailingEllipsis,
                        GTextAlignmentCenter, NULL);
 #else
-    int16_t right = width - CLOCK_RIGHT_MARGIN;
+    const int16_t icon_left = (width - CARD_ICON_WIDTH) / 2;
+    graphics_draw_text(ctx, time_text, font,
+                       GRect(CLOCK_EDGE_MARGIN, y, icon_left - CLOCK_ICON_GAP - CLOCK_EDGE_MARGIN, height),
+                       GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
     if (counter_total > 1 && counter_index >= 0)
     {
         char counter_text[12];
         snprintf(counter_text, sizeof(counter_text), "%d/%d", counter_index + 1, counter_total);
-        const GRect box = GRect(CLOCK_LEFT, y, right - CLOCK_LEFT, height);
-        graphics_draw_text(ctx, counter_text, font, box, GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
-        right -= graphics_text_layout_get_content_size(counter_text, font, box, GTextOverflowModeTrailingEllipsis,
-                                                       GTextAlignmentRight).w + CLOCK_COUNTER_GAP;
+        const int16_t left = icon_left + CARD_ICON_WIDTH + CLOCK_ICON_GAP;
+        graphics_draw_text(ctx, counter_text, font, GRect(left, y, width - CLOCK_EDGE_MARGIN - left, height),
+                           GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
     }
-    // Never over the icon: if a 12-hour clock and a long count at the largest text don't fit, the clock is cut short.
-    graphics_draw_text(ctx, time_text, font, GRect(CLOCK_LEFT, y, right - CLOCK_LEFT, height),
-                       GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
 #endif
 }
 
@@ -508,7 +518,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
         draw_icon(ctx, item,
                   PBL_IF_ROUND_ELSE(GRect((width - CARD_ICON_WIDTH) / 2, origin_y + bar_height + CARD_ICON_UPPER_PADDING,
                                           CARD_ICON_WIDTH, CARD_ICON_HEIGHT),
-                                    GRect(CARD_MARGIN, origin_y, CARD_ICON_HEIGHT, top_height)));
+                                    GRect((width - CARD_ICON_WIDTH) / 2, origin_y, CARD_ICON_WIDTH, top_height)));
     }
 
     const int16_t text_width = width - (CARD_MARGIN * 2);
