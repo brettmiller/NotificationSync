@@ -798,13 +798,14 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
 #endif
 
     GBitmap* app_icon = app_icon_get(item);
-    GDrawCommandImage* icon = card_icon_for_id(item->icon_id);
+    // While the app's own icon is on its way, its spot stays empty.
+    GDrawCommandImage* icon = app_icon == NULL && app_icon_awaited(item) ? NULL : card_icon_for_id(item->icon_id);
     GSize icon_size = GSize(0, 0);
     if (app_icon != NULL)
     {
         icon_size = gbitmap_get_bounds(app_icon).size;
     }
-    else if (icon != NULL && !app_icon_awaited(item))
+    else if (icon != NULL)
     {
         icon_size = gdraw_command_image_get_bounds_size(icon);
     }
