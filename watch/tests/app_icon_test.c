@@ -35,6 +35,7 @@ void gbitmap_destroy(GBitmap* bitmap)
 GRect gbitmap_get_bounds(const GBitmap* bitmap) { return (GRect){.size = bitmap->size}; }
 uint16_t gbitmap_get_bytes_per_row(const GBitmap* bitmap) { return (bitmap->size.w + 1) / 2; }
 uint8_t* gbitmap_get_data(const GBitmap* bitmap) { return (uint8_t*)bitmap->data; }
+GColor* gbitmap_get_palette(const GBitmap* bitmap) { return bitmap->palette; }
 
 static AppTimer timers[4];
 AppTimer* app_timer_register(uint32_t delay, void (*cb)(void*), void* context)
@@ -130,6 +131,9 @@ int main(void)
     NotificationItem nameless = item(5, 0);
     assert(app_icon_get(&nameless) == NULL);
     assert(requests == 1);
+    // Both are on their way (mail once ynab's request is done): no stock icon meanwhile. No app key: stock icon.
+    assert(app_icon_awaited(&ynab) && app_icon_awaited(&mail));
+    assert(!app_icon_awaited(&nameless));
 
     // A chunk sequence fills the slot; another notification of the same app uses it without asking.
     const uint8_t first[] = {2, 0x01, 0, 0, 0, 3, 0, 2, 2, 0xC0, 0xFF, 0x01};
@@ -185,9 +189,16 @@ int main(void)
     now += APP_ICON_RETRY_AFTER_S - 1;
     assert(app_icon_get(&ynab) == NULL);
     assert(requests == 1);
+    assert(!app_icon_awaited(&ynab));
     now += 1;
     assert(app_icon_get(&ynab) == NULL);
     assert(requests == 2);
+    // The retry keeps the stock icon, also when a photo cancels it; the next draw retries at once.
+    assert(!app_icon_awaited(&ynab));
+    app_icon_cancel_request();
+    assert(!app_icon_awaited(&ynab));
+    assert(app_icon_get(&ynab) == NULL);
+    assert(requests == 3);
 
     // A transfer that stops arriving times out into a failure, freeing the request for other apps.
     reset();
@@ -195,6 +206,7 @@ int main(void)
     app_icon_receive(first, sizeof(first));
     assert(fire(on_transfer_timeout));
     assert(live_bitmaps == 0);
+    assert(!app_icon_awaited(&ynab));
     app_icon_get(&mail);
     assert(requests == 2 && requested_bucket == 4);
 
@@ -282,6 +294,23 @@ int main(void)
     reply(2);
     app_icon_receive(mail_last, sizeof(mail_last));
     assert(live_bitmaps == 1 && app_icon_get(&ynab) != NULL && app_icon_get(&mail) == NULL);
+
+    // A 4x4 icon cut to a circle (corners clear, palette entry 1) gets a ring; an uncut square or a rounder cut does not.
+    reset();
+    app_icon_get(&ynab);
+    const uint8_t disc[] = {2, 0x03, 0, 0, 0, 4, 0, 4, 2, 0xC0, 0x00, 0x10, 0x01, 0, 0, 0, 0, 0x10, 0x01};
+    app_icon_receive(disc, sizeof(disc));
+    assert(app_icon_is_disc(app_icon_get(&ynab)));
+    reset();
+    app_icon_get(&ynab);
+    const uint8_t square[] = {2, 0x03, 0, 0, 0, 4, 0, 4, 2, 0xC0, 0x00, 0, 0, 0, 0, 0, 0, 0, 0};
+    app_icon_receive(square, sizeof(square));
+    assert(!app_icon_is_disc(app_icon_get(&ynab)));
+    reset();
+    list(&mail);
+    const uint8_t blob[] = {4, 0x03, 0, 0, 0, 4, 0, 4, 2, 0xC0, 0x00, 0x11, 0x11, 0x10, 0x01, 0x10, 0x01, 0x11, 0x11};
+    app_icon_receive(blob, sizeof(blob));
+    assert(app_icon_get(&mail) != NULL && !app_icon_is_disc(app_icon_get(&mail)));
 
     // Clear frees everything.
     reset();

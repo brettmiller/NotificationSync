@@ -110,7 +110,8 @@ When sent, watch should re-send the welcome packet (packet 0) to the phone
 ### Notification photo (packet 16) and app icon (packet 19)
 
 Answers to the watch's packets 16 and 19, in chunks sized to the watch's buffer. Once the answer to the hello is
-delivered, the phone also sends packet 19 unasked for the newest notification of each of the up to 8 newest apps in the
+delivered (or right after the hello when the watch is already up to date, so it already has those notifications), the
+phone also sends packet 19 unasked for the newest notification of each of the up to 8 newest apps in the
 list (25x25, behind the notification text), skipping apps without an icon; the watch keeps one for an app it has no icon
 for. One icon transfer at a time: an icon's chunks are never interleaved with another icon's.
 

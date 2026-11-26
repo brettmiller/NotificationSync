@@ -804,7 +804,7 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     {
         icon_size = gbitmap_get_bounds(app_icon).size;
     }
-    else if (icon != NULL)
+    else if (icon != NULL && !app_icon_awaited(item))
     {
         icon_size = gdraw_command_image_get_bounds_size(icon);
     }

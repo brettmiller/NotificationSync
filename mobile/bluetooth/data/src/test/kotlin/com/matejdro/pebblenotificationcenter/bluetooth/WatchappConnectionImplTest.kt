@@ -299,6 +299,31 @@ class WatchappConnectionImplTest {
    }
 
    @Test
+   fun `Send the app icons of a watch that is already up to date after the answer to its hello`() = scope.runTest {
+      bucketSyncRepository.updateBucket(2u, byteArrayOf(1))
+      notificationsRepository.putNotification(
+         2,
+         ProcessedNotification(
+            ParsedNotification("k", "com.ynab", "", "", "", Instant.EPOCH),
+            bucketId = 2,
+         ),
+      )
+      drawableExtractor.registerAppIcon(
+         "com.ynab",
+         25,
+         25,
+         colorWatch = false,
+         WatchImage(width = 1, height = 1, palette = byteArrayOf(0xC0.toByte()), pixels = byteArrayOf(0)),
+      )
+
+      receiveStandardHelloPacket(version = 1u, currentlyActiveBuckets = byteArrayOf(2))
+      runCurrent()
+
+      sender.sentData.map { it[0u] }
+         .shouldContainExactly(PebbleDictionaryItem.UInt8(1u), PebbleDictionaryItem.UInt8(19u))
+   }
+
+   @Test
    fun `Do not preload stale notifications while live resync is unavailable`() = scope.runTest {
       notificationServiceController.returnValue = false
       watchappOpenController.setNextWatchappOpenNotificationBucket(12)

@@ -62,6 +62,8 @@ class BucketSyncWatchLoopImpl(
          )
          val watchVersion: UShort
          if (initialUpdate == null) {
+            // The watch already has every bucket it lists, so what follows the sync need not wait for this answer.
+            runFollowUp { onInitialSyncDone(currentlyActiveBuckets.map { it.toInt() }) }
             bucketsyncBuffer.writeUByte(SYNC_STATUS_UP_TO_DATE)
 
             val packet = helloPacketBase + (2u to PebbleDictionaryItem.Bytes(bucketsyncBuffer.readByteArray()))
@@ -94,10 +96,8 @@ class BucketSyncWatchLoopImpl(
 
             watchVersion = initialUpdate.toVersion
             backgroundSyncNotifier.notifyWatchFullySynced(watch.value)
+            runFollowUp { onInitialSyncDone(initialUpdate.activeBuckets.map { it.toInt() }) }
          }
-
-         val listedBuckets = initialUpdate?.activeBuckets?.map { it.toInt() } ?: currentlyActiveBuckets.map { it.toInt() }
-         runFollowUp { onInitialSyncDone(listedBuckets) }
 
          observeForFutureSyncs(
             watchVersion,

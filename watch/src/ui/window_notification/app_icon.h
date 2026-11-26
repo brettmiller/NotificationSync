@@ -16,6 +16,15 @@
 /** The app's icon if it is here, else NULL (draw the stock icon); a miss asks the phone for it. */
 GBitmap* app_icon_get(const NotificationItem* item);
 
+/**
+ * After a NULL app_icon_get: the icon is on its way, so draw nothing rather than a stock icon it would replace. False
+ * once the phone answered "no image" or the request failed (and while that is retried): draw the stock icon.
+ */
+bool app_icon_awaited(const NotificationItem* item);
+
+/** Whether an icon from app_icon_get is a full disc (the circle the phone cuts icons to), so a ring fits around it. */
+bool app_icon_is_disc(const GBitmap* icon);
+
 /** Phone -> watch icon chunk (packet 19, same framing as photos): an answer, or unasked for an app in the list. */
 void app_icon_receive(const uint8_t* data, size_t length);
 
