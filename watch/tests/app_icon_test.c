@@ -35,6 +35,7 @@ void gbitmap_destroy(GBitmap* bitmap)
 GRect gbitmap_get_bounds(const GBitmap* bitmap) { return (GRect){.size = bitmap->size}; }
 uint16_t gbitmap_get_bytes_per_row(const GBitmap* bitmap) { return (bitmap->size.w + 1) / 2; }
 uint8_t* gbitmap_get_data(const GBitmap* bitmap) { return (uint8_t*)bitmap->data; }
+GColor* gbitmap_get_palette(const GBitmap* bitmap) { return bitmap->palette; }
 
 static AppTimer timers[4];
 AppTimer* app_timer_register(uint32_t delay, void (*cb)(void*), void* context)
@@ -293,6 +294,23 @@ int main(void)
     reply(2);
     app_icon_receive(mail_last, sizeof(mail_last));
     assert(live_bitmaps == 1 && app_icon_get(&ynab) != NULL && app_icon_get(&mail) == NULL);
+
+    // A 4x4 icon cut to a circle (corners clear, palette entry 1) gets a ring; an uncut square or a rounder cut does not.
+    reset();
+    app_icon_get(&ynab);
+    const uint8_t disc[] = {2, 0x03, 0, 0, 0, 4, 0, 4, 2, 0xC0, 0x00, 0x10, 0x01, 0, 0, 0, 0, 0x10, 0x01};
+    app_icon_receive(disc, sizeof(disc));
+    assert(app_icon_is_disc(app_icon_get(&ynab)));
+    reset();
+    app_icon_get(&ynab);
+    const uint8_t square[] = {2, 0x03, 0, 0, 0, 4, 0, 4, 2, 0xC0, 0x00, 0, 0, 0, 0, 0, 0, 0, 0};
+    app_icon_receive(square, sizeof(square));
+    assert(!app_icon_is_disc(app_icon_get(&ynab)));
+    reset();
+    list(&mail);
+    const uint8_t blob[] = {4, 0x03, 0, 0, 0, 4, 0, 4, 2, 0xC0, 0x00, 0x11, 0x11, 0x10, 0x01, 0x10, 0x01, 0x11, 0x11};
+    app_icon_receive(blob, sizeof(blob));
+    assert(app_icon_get(&mail) != NULL && !app_icon_is_disc(app_icon_get(&mail)));
 
     // Clear frees everything.
     reset();

@@ -23,6 +23,7 @@ typedef struct
     uint32_t key;
     IconState state;
     GBitmap* bitmap;
+    bool disc;
     uint32_t last_used;
     /** When it failed. */
     time_t resolved_at;
@@ -83,11 +84,41 @@ static void notify(void)
     }
 }
 
+/**
+ * Every pixel inside the circle inscribed in the icon opaque and every one outside clear: the phone's cut
+ * (WatchImageEncoder.cutToCircle, same pixel-centre test). Legacy icons with a shape of their own are left uncut.
+ */
+static bool is_disc(const GBitmap* icon)
+{
+    const GSize size = gbitmap_get_bounds(icon).size;
+    const int32_t diameter = size.w < size.h ? size.w : size.h;
+    const GColor* palette = gbitmap_get_palette(icon);
+    const uint8_t* data = gbitmap_get_data(icon);
+    const uint16_t row = gbitmap_get_bytes_per_row(icon);
+    for (int16_t y = 0; y < size.h; y++)
+    {
+        for (int16_t x = 0; x < size.w; x++)
+        {
+            const uint8_t byte = data[y * row + x / 2];
+            const uint8_t index = x % 2 == 0 ? byte >> 4 : byte & 0x0F;
+            const bool opaque = (palette[index].argb & 0xC0) != 0;
+            const int32_t dx = 2 * x + 1 - size.w;
+            const int32_t dy = 2 * y + 1 - size.h;
+            if (opaque != (dx * dx + dy * dy <= diameter * diameter))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 static void resolve(const IconState state)
 {
     IconSlot* slot = pending;
     if (state == IconReady)
     {
+        slot->disc = is_disc(incoming);
         slot->bitmap = incoming;
         incoming = NULL;
     }
@@ -240,7 +271,8 @@ static void store_unasked(const uint32_t key)
 {
     IconSlot* slot = victim();
     empty_slot(slot);
-    *slot = (IconSlot){.key = key, .state = IconReady, .bitmap = incoming, .last_used = ++use_clock};
+    *slot = (IconSlot){
+        .key = key, .state = IconReady, .bitmap = incoming, .disc = is_disc(incoming), .last_used = ++use_clock};
     incoming = NULL;
     notify();
 }
@@ -288,6 +320,18 @@ void app_icon_receive(const uint8_t* data, const size_t length)
     case IMAGE_CHUNK_IGNORED:
         break;
     }
+}
+
+bool app_icon_is_disc(const GBitmap* icon)
+{
+    for (int i = 0; i < APP_ICON_SLOTS; i++)
+    {
+        if (slots[i].bitmap == icon)
+        {
+            return slots[i].disc;
+        }
+    }
+    return false;
 }
 
 void app_icon_cancel_request(void)

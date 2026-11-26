@@ -29,3 +29,4 @@ void gbitmap_destroy(GBitmap*);
 GRect gbitmap_get_bounds(const GBitmap*);
 uint16_t gbitmap_get_bytes_per_row(const GBitmap*);
 uint8_t* gbitmap_get_data(const GBitmap*);
+GColor* gbitmap_get_palette(const GBitmap*);

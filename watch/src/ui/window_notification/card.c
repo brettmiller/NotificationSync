@@ -347,6 +347,12 @@ static void draw_icon(GContext* ctx, const NotificationItem* item, const GRect f
     {
         GRect icon_rect = {.size = gbitmap_get_bounds(app_icon).size};
         grect_align(&icon_rect, &frame, GAlignCenter, false);
+        if (app_icon_is_disc(app_icon))
+        {
+            // So an icon in the banner's own colour keeps its outline.
+            graphics_context_set_stroke_color(ctx, gcolor_legible_over(card_color_for_id(item->color_id)));
+            graphics_draw_circle(ctx, grect_center_point(&icon_rect), icon_rect.size.w / 2 + 1);
+        }
         // Set, not assign: transparent parts show the banner. No inversion, like the stock icons here.
         graphics_context_set_compositing_mode(ctx, GCompOpSet);
         graphics_draw_bitmap_in_rect(ctx, app_icon, icon_rect);
