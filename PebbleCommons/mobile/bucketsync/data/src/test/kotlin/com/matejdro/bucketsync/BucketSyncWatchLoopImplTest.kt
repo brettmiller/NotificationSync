@@ -419,19 +419,27 @@ class BucketSyncWatchLoopImplTest {
    }
 
    @Test
-   fun `Run the initial sync callback when the watch is already up to date`() = scope.runTest {
+   fun `Run the initial sync callback before the answer when the watch is already up to date`() = scope.runTest {
+      bucketSyncRepository.updateBucket(1u, byteArrayOf(1))
+
       init()
-      var called = false
+      var sentWhenCalled = -1
+      var listedBuckets = emptyList<Int>()
       loop.sendFirstPacketAndStartLoop(
          mapOf(0u to PebbleDictionaryItem.UInt8(1u)),
-         0u,
+         1u,
          52,
-         emptyList(),
-         onInitialSyncDone = { called = true },
+         listOf(1u),
+         onInitialSyncDone = {
+            sentWhenCalled = sender.sentPackets.size
+            listedBuckets = it
+         },
       )
       runCurrent()
 
-      called shouldBe true
+      sentWhenCalled shouldBe 0
+      listedBuckets shouldBe listOf(1)
+      sender.sentPackets.size shouldBe 1
    }
 
    @Test
