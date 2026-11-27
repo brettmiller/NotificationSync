@@ -205,19 +205,39 @@ static int16_t card_height(const uint8_t bucket)
     return metrics_for(bucket)->total_height;
 }
 
+/**
+ * Scroll offset that leaves no line cut through just under the pinned bar: the line there starts right under the
+ * bar (after: it is scrolled fully under it instead).
+ */
+static int16_t line_aligned(const uint8_t bucket, const int16_t target, const bool after)
+{
+    const int16_t bar = card_top_bar_height();
+    return card_line_edge(metrics_for(bucket), target + bar, after) - bar;
+}
+
+static int16_t max_scroll_of(const uint8_t bucket, const bool peek)
+{
+    int16_t max = card_height(bucket) - PBL_DISPLAY_HEIGHT;
+    if (peek)
+    {
+        max += PEEK_PX;
+    }
+    if (max <= 0)
+    {
+        return 0;
+    }
+    // With a peek, go past the cut line (the peek grows a little); without one the bottom padding absorbs going back.
+    return line_aligned(bucket, max, peek);
+}
+
 static int16_t max_scroll(void)
 {
     if (current_bucket == 0)
     {
         return 0;
     }
-    int16_t max = card_height(current_bucket) - PBL_DISPLAY_HEIGHT;
     // A partial card has no end yet, so it never reveals the next card underneath it.
-    if (neighbor(1) != NULL && !current_is_partial())
-    {
-        max += PEEK_PX;
-    }
-    return max > 0 ? max : 0;
+    return max_scroll_of(current_bucket, neighbor(1) != NULL && !current_is_partial());
 }
 
 static void refresh_decorations(void)
@@ -650,20 +670,13 @@ static bool swap_at(const int8_t direction, const bool to_top, const uint16_t sp
 
     // Swap up: previous card slides in from above. Normally it lands scrolled to its end with the current
     // card peeking below it (stock behaviour); a double click lands on its top instead.
-    const int16_t target_height = card_height(target->bucket_id);
-    int16_t distance;
-    if (to_top)
-    {
-        distance = target_height + offset;
-    }
-    else
-    {
-        distance = PBL_DISPLAY_HEIGHT - PEEK_PX + offset;
-    }
+    const int16_t landing =
+        to_top ? 0 : max_scroll_of(target->bucket_id, !notification_store_is_partial(target->bucket_id));
+    const int16_t distance = card_height(target->bucket_id) + offset - landing;
     if (!start_animation(AnimSwapUp, 0, distance, speed_px_s ? hold_swap_duration(distance) : SWAP_MS,
                          AnimationCurveEaseOut))
     {
-        settle_on(target->bucket_id, to_top ? 0 : target_height - PBL_DISPLAY_HEIGHT + PEEK_PX);
+        settle_on(target->bucket_id, landing);
     }
     return true;
 }
@@ -734,7 +747,8 @@ static void attempt_scroll(const int8_t direction, const bool repeating)
         }
         else
         {
-            scroll_to(offset - (repeating ? REPEATING_SCROLL_PX : SCROLL_PX), repeating);
+            scroll_to(line_aligned(current_bucket, offset - (repeating ? REPEATING_SCROLL_PX : SCROLL_PX), false),
+                      repeating);
         }
         return;
     }
@@ -763,7 +777,8 @@ static void attempt_scroll(const int8_t direction, const bool repeating)
     }
     else
     {
-        scroll_to(offset + (repeating ? REPEATING_SCROLL_PX : SCROLL_PX), repeating);
+        scroll_to(line_aligned(current_bucket, offset + (repeating ? REPEATING_SCROLL_PX : SCROLL_PX), false),
+                  repeating);
     }
 }
 
@@ -898,6 +913,7 @@ static void hold_release(void)
     {
         target = hold_press_target;
     }
+    target = line_aligned(current_bucket, target, direction > 0);
     const int16_t max = max_scroll();
     target = target < 0 ? 0 : (target > max ? max : target);
     if (target != offset)

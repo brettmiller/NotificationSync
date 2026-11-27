@@ -60,4 +60,10 @@ int16_t card_top_height(void);
 /** The clock and counter pinned at the top in a slim bar of the page colours while the card is scrolled. */
 void card_draw_pinned_bar(GContext* ctx, int16_t width, int16_t counter_index, int16_t counter_total);
 
+/**
+ * Card y of the blank just above (after: below) the sender or message line that y cuts through; y itself when it
+ * cuts no line.
+ */
+int16_t card_line_edge(const CardMetrics* metrics, int16_t y, bool after);
+
 void card_format_since(char* buffer, size_t size, time_t timestamp);
