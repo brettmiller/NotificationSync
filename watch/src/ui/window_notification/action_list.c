@@ -37,8 +37,15 @@ static uint16_t sent_index;
 static uint16_t main_opener_index;
 // Only the answer to an action the user chose may open a submenu; Back or leaving the menu cancels that.
 static bool submenu_expected;
+// A submenu opened from another submenu (Mute & hide, then Hide channel) goes back to that one.
+static uint8_t parent_menu_id;
+static uint16_t parent_opener_index;
+static uint8_t main_opener_action_id;
+// Row selected when the awaited submenu appears: the opener when Back asked the phone for a menu again.
+static uint16_t submenu_row;
 
 static void send_notification_voice(void);
+static void show_selected_row(void);
 static void confirm_action(uint8_t notification_id, uint8_t action_id, uint8_t menu_id, const char* text);
 
 static uint16_t get_num_actions(void)
@@ -89,6 +96,15 @@ static bool go_up_a_level(void)
         return false;
     }
 
+    if (parent_menu_id != 0)
+    {
+        // The phone forgets a menu once one of its items is picked: ask for it again by re-running its opener.
+        confirm_action(window_notification_data.currently_selected_bucket, main_opener_action_id, 0, NULL);
+        sent_index = main_opener_index;
+        submenu_row = parent_opener_index;
+        return true;
+    }
+
     window_notification_data.currently_displayed_menu_id = 0;
     selected_action_index = main_opener_index;
     return true;
@@ -105,9 +121,9 @@ static void on_sending_finished(const bool success)
             window_notification_data.open_menu_on_success = 0;
             if (inline_action_layer != NULL)
             {
-                selected_action_index = 0;
+                selected_action_index = submenu_row;
                 scroll_offset = 0;
-                layer_mark_dirty(inline_action_layer);
+                show_selected_row();
                 return;
             }
 
@@ -558,6 +574,7 @@ static void confirm_action(const uint8_t notification_id, const uint8_t action_i
     sent_menu_id = menu_id;
     sent_index = selected_action_index;
     submenu_expected = true;
+    submenu_row = 0;
     action_has_text = text != NULL;
     if (action_has_text)
     {
@@ -636,7 +653,13 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
     if (sent_menu_id == 0)
     {
         main_opener_index = sent_index;
+        main_opener_action_id = sent_action_id;
     }
+    else
+    {
+        parent_opener_index = sent_index;
+    }
+    parent_menu_id = sent_menu_id;
 
     const uint8_t menu_id = data[1];
     const uint8_t num_actions = data[2];
@@ -680,5 +703,10 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
     {
         window_notification_data.currently_displayed_menu_id = menu_id;
         window_notification_action_list_show();
+        if (inline_action_layer != NULL)
+        {
+            selected_action_index = submenu_row;
+            show_selected_row();
+        }
     }
 }
