@@ -87,7 +87,8 @@ static void forget_pending_submenu(void)
     window_notification_data.open_menu_on_success = 0;
 }
 
-/** Back from a submenu shows the main menu again, on the row that opened it. False on the main menu. */
+/** Back from a submenu shows the main menu again (the drawn menu on the row that opened it; the SDK can't pick
+ * the system menu's row, so that one opens on its first). False on the main menu. */
 static bool go_up_a_level(void)
 {
     forget_pending_submenu();
@@ -122,7 +123,6 @@ static void on_action_menu_closed(ActionMenu* menu, const ActionMenuItem* perfor
             window_notification_action_list_show();
             return;
         }
-        selected_action_index = 0;
         window_notification_ui_on_menu_closed();
     }
 }
@@ -136,9 +136,9 @@ static void on_sending_finished(const bool success)
         {
             window_notification_data.currently_displayed_menu_id = window_notification_data.open_menu_on_success;
             window_notification_data.open_menu_on_success = 0;
-            selected_action_index = 0;
             if (inline_action_layer != NULL)
             {
+                selected_action_index = 0;
                 layer_mark_dirty(inline_action_layer);
                 return;
             }
@@ -185,7 +185,6 @@ static void action_selected(ActionMenu* menu, const ActionMenuItem* item, void* 
         vibes_double_pulse();
         return;
     }
-    selected_action_index = data - action_data;
 
     if (data->voice)
     {
@@ -198,25 +197,6 @@ static void action_selected(ActionMenu* menu, const ActionMenuItem* item, void* 
     }
 
     confirm_action(window_notification_data.currently_selected_bucket, data->action_id, data->menu_id, NULL);
-}
-
-// shortcut: the SDK has no setter for the row an ActionMenuLevel opens on. This is the head of the firmware's
-// struct (the same in Pebble 4.x and PebbleOS); the counts are checked first, so a different layout is left alone.
-typedef struct
-{
-    void* parent_level;
-    uint16_t max_items;
-    uint16_t num_items;
-    unsigned default_selected_item;
-} ActionMenuLevelHead;
-
-static void select_level_row(ActionMenuLevel* level, const uint16_t count, const uint16_t row)
-{
-    ActionMenuLevelHead* head = (ActionMenuLevelHead*)level;
-    if (row < count && head->max_items == count && head->num_items == count)
-    {
-        head->default_selected_item = row;
-    }
 }
 
 static bool should_use_menu_layer_actions(void)
@@ -421,8 +401,6 @@ void window_notification_action_list_show()
             return;
         }
     }
-
-    select_level_row(root_level, num_actions, selected_action_index);
 
     ActionMenuConfig config = {
         .root_level = root_level,
@@ -703,7 +681,6 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
     else
     {
         window_notification_data.currently_displayed_menu_id = menu_id;
-        selected_action_index = 0;
         window_notification_action_list_show();
     }
 }
