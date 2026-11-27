@@ -153,6 +153,7 @@ On the **Actions** screen:
 - Hold the handle on the left of a row and drag to move it.
 - Use the switch on a row to hide that action from the watch.
 - **Dismiss** and **App actions go here** can't be switched off.
+- The mute and hide actions move together as **Mute & hide**; each can still be switched off on its own.
 - **App actions go here** is a placeholder for the app's own actions (Reply, Mark as read, Archive, Open on phone and so on) and your Tasker tasks. Each of those is added to the list just after the placeholder the first time you see it, and can then be moved or switched off on its own.
 
 ### Advanced
@@ -323,6 +324,10 @@ Which actions appear, and in what order, is set in **Settings → Actions → Ac
 | **Mute for now** / **Unmute app** | Stop buzzing for this app until its notifications are cleared, or until you pick Unmute app. |
 | **Mute app** | Mute this app permanently: it sets the app to Muted on the Rules tab. Only shown while the app isn't muted already. |
 | **Mute chat for now** / **Unmute chat** | Like Mute for now, but just for this chat. |
+| **Mute channel** / **Unmute channel** | Mute the notification's channel (named in brackets) permanently, or undo it. Only for apps that use channels. |
+| **Hide channel** | Keep the notification's channel off the watch for good, after you confirm on the watch. Undo it on the Rules tab. |
+
+When more than one of the mute and hide actions is switched on, they are grouped under one **Mute & hide** item; actions marked with ▸ open a submenu.
 
 ### Pop-ups
 
