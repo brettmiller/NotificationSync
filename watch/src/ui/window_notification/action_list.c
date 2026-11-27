@@ -32,6 +32,11 @@ static uint8_t sent_notification_id;
 static uint8_t sent_action_id;
 static uint8_t sent_menu_id;
 static bool sent_dismisses;
+static uint16_t sent_index;
+// Row of the main menu that opened the submenu on screen, so Back returns to it.
+static uint16_t main_opener_index;
+// Only the answer to an action the user chose may open a submenu; Back or leaving the menu cancels that.
+static bool submenu_expected;
 
 static void send_notification_voice(void);
 static void confirm_action(uint8_t notification_id, uint8_t action_id, uint8_t menu_id, const char* text);
@@ -67,6 +72,26 @@ static void close_current_menu(void)
     layer_destroy(inline_action_layer);
     inline_action_layer = NULL;
     window_notification_ui_on_menu_closed();
+}
+
+static void forget_pending_submenu(void)
+{
+    submenu_expected = false;
+    window_notification_data.open_menu_on_success = 0;
+}
+
+/** Back from a submenu shows the main menu again, on the row that opened it. False on the main menu. */
+static bool go_up_a_level(void)
+{
+    forget_pending_submenu();
+    if (window_notification_data.currently_displayed_menu_id == 0 || action_send_in_progress)
+    {
+        return false;
+    }
+
+    window_notification_data.currently_displayed_menu_id = 0;
+    selected_action_index = main_opener_index;
+    return true;
 }
 
 static void on_sending_finished(const bool success)
@@ -301,6 +326,7 @@ void window_notification_action_list_deinit()
         action_retry_timer = NULL;
         action_send_in_progress = false;
     }
+    forget_pending_submenu();
     close_current_menu();
 
     active_voice_action_valid = false;
@@ -337,7 +363,19 @@ void window_notification_action_list_show()
 
 void window_notification_action_list_hide()
 {
+    forget_pending_submenu();
     close_current_menu();
+}
+
+void window_notification_action_list_back()
+{
+    if (inline_action_layer != NULL && go_up_a_level())
+    {
+        scroll_offset = 0;
+        show_selected_row();
+        return;
+    }
+    window_notification_action_list_hide();
 }
 
 static void move_selection(const bool up)
@@ -435,7 +473,7 @@ static void menu_tap(const GPoint point, void* context)
 static void menu_swipe_back(void* context)
 {
     (void)context;
-    close_current_menu();
+    window_notification_action_list_back();
 }
 
 bool window_notification_action_list_handle_touch(const TouchEvent* event)
@@ -518,6 +556,8 @@ static void confirm_action(const uint8_t notification_id, const uint8_t action_i
     sent_notification_id = notification_id;
     sent_action_id = action_id;
     sent_menu_id = menu_id;
+    sent_index = selected_action_index;
+    submenu_expected = true;
     action_has_text = text != NULL;
     if (action_has_text)
     {
@@ -588,9 +628,14 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
     }
 
     const uint8_t target_bucket = data[0];
-    if (window_notification_data.currently_selected_bucket != target_bucket)
+    if (window_notification_data.currently_selected_bucket != target_bucket || !submenu_expected)
     {
         return;
+    }
+    submenu_expected = false;
+    if (sent_menu_id == 0)
+    {
+        main_opener_index = sent_index;
     }
 
     const uint8_t menu_id = data[1];
