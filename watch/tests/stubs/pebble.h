@@ -23,6 +23,7 @@ typedef struct { GPoint origin; GSize size; } GRect;
 #define GSize(w, h) ((GSize){(w), (h)})
 typedef union { uint8_t argb; } GColor;
 typedef struct GBitmap GBitmap;
+typedef struct GContext GContext;
 typedef enum { GBitmapFormat4BitPalette = 4 } GBitmapFormat;
 GBitmap* gbitmap_create_blank_with_palette(GSize, GBitmapFormat, GColor*, bool);
 void gbitmap_destroy(GBitmap*);
