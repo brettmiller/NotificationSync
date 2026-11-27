@@ -771,8 +771,9 @@ static void attempt_scroll(const int8_t direction, const bool repeating)
     {
         scroll_to(max, repeating);
     }
-    else if (offset == 0)
+    else if (offset == 0 && INITIAL_SCROLL_PX > 0)
     {
+        // At the largest sizes the bar is as tall as the header, so there is nothing to tuck.
         scroll_to(INITIAL_SCROLL_PX, repeating);
     }
     else
