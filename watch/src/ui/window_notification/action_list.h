@@ -6,6 +6,8 @@ void window_notification_action_list_deinit();
 
 void window_notification_action_list_show();
 void window_notification_action_list_hide();
+/** Back: from a submenu to the menu above it, from the main menu out of the menu. */
+void window_notification_action_list_back();
 
 void window_notification_action_list_move_up();
 void window_notification_action_list_move_down();

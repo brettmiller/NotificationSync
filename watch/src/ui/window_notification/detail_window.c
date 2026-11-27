@@ -1092,7 +1092,7 @@ static void back_handler(ClickRecognizerRef recognizer, void* context)
 
     if (window_notification_data.menu_displayed)
     {
-        window_notification_action_list_hide();
+        window_notification_action_list_back();
         return;
     }
     cancel_actions_wait();
