@@ -157,7 +157,8 @@ class NotificationDetailsPusherImpl(
       val buffer = Buffer()
       buffer.writeUByte(bucketId.toUByte())
 
-      val sortedActions = actionOrderRepository.sort(actions)
+      // An id that needs the flag bits can't be sent back unambiguously (it would come back as another action)
+      val sortedActions = actionOrderRepository.sort(actions).filter { it.id < SUBMENU_ACTION_ID_BIT }
       val bodyReserveBytes = if (bodyText.isNotEmpty()) {
          DETAIL_BODY_RESERVE_BYTES
       } else {
@@ -290,10 +291,16 @@ class NotificationDetailsPusherImpl(
       return encodedActions
    }
 
-   // The top bit tells the watch the action removes the notification from it; the phone masks it off again.
+   // The top bits tell the watch the action removes the notification from it or opens a submenu; the phone masks
+   // them off again.
    private fun Action.watchId(): UByte {
       val dismisses = this is Action.Dismiss || this is Action.DismissFromWatch
-      return if (dismisses) id or DISMISS_ACTION_ID_BIT else id
+      val opensSubmenu = this is Action.Snooze || this is Action.MuteMenu
+      return when {
+         dismisses -> id or DISMISS_ACTION_ID_BIT
+         opensSubmenu -> id or SUBMENU_ACTION_ID_BIT
+         else -> id
+      }
    }
 
    private fun List<Action>.stableCoreActionOrder(): List<Action> {
@@ -308,6 +315,9 @@ class NotificationDetailsPusherImpl(
          is Action.PauseApp,
          is Action.PauseConversation,
          is Action.SilenceApp,
+         is Action.MuteChannel,
+         is Action.HideChannel,
+         is Action.MuteMenu,
          is Action.ShowImage,
          -> true
 
@@ -500,6 +510,7 @@ private const val CONTINUATION_PAYLOAD_HEADER_BYTES = 3
 private const val NOTIFICATION_ICON_SIZE_PX = 32
 private const val MAX_ACTIONS_TO_SEND = 20
 private const val DISMISS_ACTION_ID_BIT: UByte = 0x80u
+private const val SUBMENU_ACTION_ID_BIT: UByte = 0x40u
 private const val MAX_ACTIONS_TEXT_BYTES = 40
 private const val DETAIL_BODY_RESERVE_BYTES = 16
 

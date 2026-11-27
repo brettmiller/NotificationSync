@@ -59,6 +59,7 @@ class NotificationProcessor(
    private val historyInserter: HistoryInserter,
    private val phoneStateDetector: PhoneStateDetector,
    private val defaultScope: DefaultCoroutineScope,
+   private val serviceController: NotificationServiceController,
    @AndroidVersion
    private val androidVersion: Int,
 ) : NotificationRepository {
@@ -216,7 +217,9 @@ class NotificationProcessor(
       val regexReplacedParsedNotification = notification.withRegexesReplaced(settings)
 
       // Built from the stored copy, because a later pause change rebuilds the mute titles from that copy's app name
-      val actions = processActions(regexReplacedParsedNotification, pauseStatus, settings)
+      val channelMuted = settings[RuleOption.masterSwitch] == MasterSwitch.MUTE &&
+         resolvedRules.masterSwitchRule == MasterSwitchRule.Channel
+      val actions = processActions(regexReplacedParsedNotification, pauseStatus, settings, channelMuted)
 
       val (muteReason, vibrationPattern) = getVibrationPattern(
          previousNotification,
@@ -508,6 +511,7 @@ class NotificationProcessor(
       parsedNotification: ParsedNotification,
       pauseStatus: PauseStatus,
       settings: Preferences,
+      channelMuted: Boolean,
    ): List<Action> {
       val ncActions = buildList {
          add(Action.Dismiss(title = context.getString(R.string.dismiss), id = size.toUByte()))
@@ -540,6 +544,18 @@ class NotificationProcessor(
                   )
                )
             }
+            val channel = parsedNotification.channel
+            if (channel != null) {
+               val name = serviceController.getNotificationChannels(parsedNotification.pkg)
+                  .firstOrNull { it.id == channel }
+                  ?.title
+                  ?.ifBlank { null }
+                  ?: channel
+               val muteTitle = if (channelMuted) R.string.unmute_channel_named else R.string.mute_channel_named
+               add(Action.MuteChannel(context.getString(muteTitle, name), size.toUByte(), channel, name, channelMuted))
+               add(Action.HideChannel(context.getString(R.string.hide_channel_named, name), size.toUByte(), channel, name))
+            }
+            add(Action.MuteMenu(title = context.getString(R.string.mute_menu), id = size.toUByte()))
          }
       }
 

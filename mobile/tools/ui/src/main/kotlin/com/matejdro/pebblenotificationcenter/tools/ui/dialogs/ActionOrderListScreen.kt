@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -130,8 +131,20 @@ private fun ActionOrderListScreenContent(
 private fun ActionRow(
    entry: ActionOrderEntry,
    setEnabled: (id: String, enabled: Boolean) -> Unit,
-   modifier: Modifier,
+   modifier: Modifier = Modifier,
+   showDragHandle: Boolean = true,
 ) {
+   if (entry.members.isNotEmpty()) {
+      // A fixed group: it moves as one, its actions are only switched on and off
+      Column(modifier) {
+         ActionRow(entry.copy(members = emptyList()), setEnabled)
+         for (member in entry.members) {
+            ActionRow(member, setEnabled, Modifier.padding(start = 16.dp), showDragHandle = false)
+         }
+      }
+      return
+   }
+
    Row(
       modifier
          .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
@@ -164,11 +177,16 @@ private fun ActionRow(
          )
       }
 
-      Icon(
-         painterResource(R.drawable.drag_handle),
-         contentDescription = stringResource(R.string.action_drag_handle, entry.title),
-         modifier = Modifier.padding(start = 8.dp),
-      )
+      if (showDragHandle) {
+         Icon(
+            painterResource(R.drawable.drag_handle),
+            contentDescription = stringResource(R.string.action_drag_handle, entry.title),
+            modifier = Modifier.padding(start = 8.dp),
+         )
+      } else {
+         // Keeps the switches lined up with the rows that have a handle
+         Spacer(Modifier.padding(start = 8.dp).size(24.dp))
+      }
    }
 }
 
@@ -182,8 +200,17 @@ internal fun ActionOrderListScreenPreview() {
             listOf(
                ActionOrderEntry("dismiss", "Dismiss", enabled = true, canDisable = false),
                ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
-               ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
-               ActionOrderEntry("silence_app", "Always mute app", enabled = false, canDisable = true),
+               ActionOrderEntry(
+                  "mute_menu",
+                  "Mute & hide",
+                  enabled = true,
+                  canDisable = false,
+                  members = listOf(
+                     ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
+                     ActionOrderEntry("mute_channel", "Mute channel", enabled = true, canDisable = true),
+                     ActionOrderEntry("silence_app", "Always mute app", enabled = false, canDisable = true),
+                  ),
+               ),
             ),
             { },
             { _, _ -> },

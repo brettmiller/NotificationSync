@@ -47,6 +47,8 @@ class ActionHandlerImplTest {
 
    private val taskerTaskStarter = FakeTaskerTaskStarter()
 
+   private val actionOrderRepository = FakeActionOrderRepository()
+
    private val handler = ActionHandlerImpl(
       repo,
       servicecontroller,
@@ -57,6 +59,7 @@ class ActionHandlerImplTest {
       pauseController,
       imageSender,
       taskerTaskStarter,
+      actionOrderRepository,
    )
 
    @BeforeEach
@@ -743,6 +746,85 @@ class ActionHandlerImplTest {
 
       handler.handleAction(2, 0) shouldBe true
       taskerTaskStarter.startedTasks.shouldContainExactly("TheTask")
+   }
+
+   @Test
+   fun `Mute channel creates a muted channel rule and re-checks the notifications`() = runTest {
+      insertDefaultRules()
+      putChannelNotification(Action.MuteChannel("Mute channel (Chats)", 0u, "chat", "Chats", muted = false))
+
+      handler.handleAction(2, 0) shouldBe true
+
+      val preferences = rulesRepository.getRulePreferences(2).first()
+      preferences[RuleOption.conditionAppPackage] shouldBe "com.example.app"
+      preferences[RuleOption.conditionNotificationChannels] shouldBe setOf("chat")
+      preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.MUTE
+      rulesRepository.getAll().first().data.orEmpty().first { it.id == 2 }.name shouldBe "Example App: Chats"
+      servicecontroller.resyncActiveNotificationsCalled shouldBe true
+   }
+
+   @Test
+   fun `Unmute channel deletes a channel rule that only muted`() = runTest {
+      insertDefaultRules()
+      putChannelNotification(Action.MuteChannel("Mute channel (Chats)", 0u, "chat", "Chats", muted = false))
+      handler.handleAction(2, 0)
+      putChannelNotification(Action.MuteChannel("Unmute channel (Chats)", 0u, "chat", "Chats", muted = true))
+
+      handler.handleAction(2, 0) shouldBe true
+
+      rulesRepository.getAll().first().data.orEmpty().map { it.id } shouldBe listOf(1)
+   }
+
+   @Test
+   fun `Hide channel only asks for confirmation, Cancel first`() = runTest {
+      insertDefaultRules()
+      resources.putString(R.string.cancel, "Cancel")
+      resources.putString(R.string.hide_channel_confirm) { "Yes, hide ‘${it.elementAt(0)}’" }
+      val hide = Action.HideChannel("Hide channel (Chats)", 0u, "chat", "Chats")
+      putChannelNotification(hide)
+
+      handler.handleAction(2, 0) shouldBe true
+
+      submenuController.sentMenus.toMap() shouldBe mapOf(
+         FakeSubmenuController.MenuItemKey(2u, SubmenuType.HIDE_CHANNEL_CONFIRM) to listOf(
+            SubmenuItem("Cancel", Unit),
+            SubmenuItem("Yes, hide ‘Chats’", hide),
+         )
+      )
+      rulesRepository.getAll().first().data.orEmpty().map { it.id } shouldBe listOf(1)
+   }
+
+   @Test
+   fun `Mute menu lists the enabled mute actions with their ids`() = runTest {
+      insertDefaultRules()
+      actionOrderRepository.setEnabled("Always mute app", false)
+      putChannelNotification(
+         Action.Dismiss("Dismiss", 0u),
+         Action.PauseApp("Mute app for now", 1u),
+         Action.MuteChannel("Mute channel (Chats)", 2u, "chat", "Chats", muted = false),
+         Action.SilenceApp("Always mute app", 3u),
+         Action.MuteMenu("Mute & hide", 4u),
+      )
+
+      handler.handleAction(2, 4) shouldBe true
+
+      submenuController.sentMenus.toMap() shouldBe mapOf(
+         FakeSubmenuController.MenuItemKey(2u, SubmenuType.MUTE_MENU) to listOf(
+            SubmenuItem("Mute app for now", 1.toUByte()),
+            SubmenuItem("Mute channel (Chats)", 2.toUByte()),
+         )
+      )
+   }
+
+   private fun putChannelNotification(vararg actions: Action) {
+      repo.putNotification(
+         2,
+         ProcessedNotification(
+            ParsedNotification("key", "com.example.app", "Example App", "", "Hello", Instant.MIN, channel = "chat"),
+            actions = actions.toList(),
+            bucketId = 2,
+         ),
+      )
    }
 
    private suspend fun insertDefaultRules() {

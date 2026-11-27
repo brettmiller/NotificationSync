@@ -21,7 +21,8 @@ interface ActionOrderRepository {
    /**
     * Sort the provided list with the order of the actions in this repository, dropping disabled actions
     * (Dismiss and apps' own actions are never dropped). Apps' own actions stay one block at the "other" entry,
-    * in the app's order.
+    * in the app's order. The enabled mute actions are replaced by the list's "Mute & hide" menu when there is more
+    * than one of them.
     */
    suspend fun sort(list: List<Action>): List<Action>
 }
@@ -31,4 +32,6 @@ data class ActionOrderEntry(
    val title: String,
    val enabled: Boolean,
    val canDisable: Boolean,
+   /** The actions shown inside this entry in a fixed order; they move with it and are switched off one by one. */
+   val members: List<ActionOrderEntry> = emptyList(),
 )

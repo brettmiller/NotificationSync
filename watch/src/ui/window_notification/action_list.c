@@ -138,6 +138,9 @@ static void select_action_data(const MenuActionData data)
 #endif
 #define ROW_PADDING 4
 #define ROW_MIN_HEIGHT 28
+// Round watches draw the caret in the inset beside the centred text; rectangular ones take it from the text's width.
+#define CARET_X(width) PBL_IF_ROUND_ELSE((width) - TEXT_INSET + 8, (width) - 8)
+#define CARET_SPACE PBL_IF_ROUND_ELSE(0, 12)
 
 static GFont row_font(void)
 {
@@ -149,16 +152,17 @@ static int16_t rows_viewport_height(void)
     return layer_get_bounds(inline_action_layer).size.h - ROWS_TOP - ROWS_BOTTOM_MARGIN;
 }
 
-static int16_t row_text_width(void)
+static int16_t row_text_width(const Action* action)
 {
-    return layer_get_bounds(inline_action_layer).size.w - 2 * TEXT_INSET;
+    return layer_get_bounds(inline_action_layer).size.w - 2 * TEXT_INSET - (action->opens_menu ? CARET_SPACE : 0);
 }
 
 /** Rows are as tall as their title needs: long titles wrap instead of being cut off. */
 static int16_t row_height(const uint16_t index)
 {
-    const GSize size = graphics_text_layout_get_content_size(get_actions()[index].text, row_font(),
-                                                             GRect(0, 0, row_text_width(), 1000),
+    const Action* action = &get_actions()[index];
+    const GSize size = graphics_text_layout_get_content_size(action->text, row_font(),
+                                                             GRect(0, 0, row_text_width(action), 1000),
                                                              GTextOverflowModeWordWrap, ROW_ALIGNMENT);
     const int16_t height = size.h + ROW_PADDING;
     return height < ROW_MIN_HEIGHT ? ROW_MIN_HEIGHT : height;
@@ -212,24 +216,27 @@ static void inline_action_layer_update(Layer* layer, GContext* ctx)
             continue;
         }
 
-        if (action_index == selected_action_index)
+        const bool selected = action_index == selected_action_index;
+        if (selected)
         {
             graphics_context_set_fill_color(ctx, theme_fg());
             graphics_fill_rect(ctx, row, 0, GCornerNone);
-            graphics_context_set_text_color(ctx, theme_bg());
         }
-        else
-        {
-            graphics_context_set_text_color(ctx, theme_fg());
-        }
+        const GColor text_color = selected ? theme_bg() : theme_fg();
+        graphics_context_set_text_color(ctx, text_color);
 
         graphics_draw_text(ctx,
                            actions[action_index].text,
                            row_font(),
-                           GRect(TEXT_INSET, row.origin.y - 2, row_text_width(), row.size.h),
+                           GRect(TEXT_INSET, row.origin.y - 2, row_text_width(&actions[action_index]), row.size.h),
                            GTextOverflowModeWordWrap,
                            ROW_ALIGNMENT,
                            NULL);
+        if (actions[action_index].opens_menu)
+        {
+            graphics_context_set_fill_color(ctx, text_color);
+            window_notification_draw_caret(ctx, GPoint(CARET_X(bounds.size.w), row.origin.y + row.size.h / 2), false);
+        }
     }
 
     // Rows scroll underneath the title (and, on round watches, the strip below the rows).
@@ -614,6 +621,7 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
             window_notification_data.submenu_actions[stored].id = i;
             window_notification_data.submenu_actions[stored].voice = voice;
             window_notification_data.submenu_actions[stored].dismisses = false;
+            window_notification_data.submenu_actions[stored].opens_menu = false;
             stored++;
         }
     }

@@ -205,7 +205,7 @@ class NotificationDetailsPusherImplTest {
                   65, 49, 0, // A1 & null
                   0x81.toByte(), // Action ID 1 with the dismiss bit
                   65, 50, 0, // A2 & null
-                  2, // Action ID 2
+                  0x42, // Action ID 2 with the submenu bit
                   65, 51, 0, // A2 & null
 
                   0, 0, // No image
@@ -295,6 +295,30 @@ class NotificationDetailsPusherImplTest {
    }
 
    @Test
+   fun `Only Snooze and the mute menu are flagged as opening a submenu`() = scope.runTest {
+      setup()
+
+      notificationRepository.putNotification(
+         12,
+         ProcessedNotification(
+            ParsedNotification("", "", "", "", "Hello", Instant.MIN),
+            actions = listOf(
+               Action.Snooze("Snooze", 0u),
+               Action.MuteMenu("Mute & hide", 1u),
+               Action.PauseApp("Mute app for now", 2u),
+               Action.HideChannel("Hide channel (Chat)", 3u, "chat", "Chat"),
+               Action.TaskerTask("Lights", 4u),
+            )
+         ),
+      )
+      notificationDetailsPusher.pushNotificationDetails(bucketId = 12, maxPacketSize = 1000, colorWatch = false)
+
+      runCurrent()
+
+      payloadActionIds(sender.sentData.single().requireBytes(1u)) shouldBe listOf(0x40, 0x41, 2, 3, 4)
+   }
+
+   @Test
    fun `Trim action text length`() = scope.runTest {
       setup()
 
@@ -326,7 +350,7 @@ class NotificationDetailsPusherImplTest {
                   12, // Notification id
 
                   1, // 1 action
-                  0, // Action ID
+                  0x40, // Action ID with the submenu bit
                ) +
                   // 37 'a' characters, followed by the ...
                   ByteArray(37) { 'a'.code.toByte() } +
@@ -739,9 +763,9 @@ class NotificationDetailsPusherImplTest {
                   12, // Notification id
 
                   3, // 3 actions
-                  1, 65, 50, 0, // ID, A2, null
-                  2, 65, 51, 0, // ID, A3, null
-                  0, 65, 49, 0, // ID, A1, null
+                  0x41, 65, 50, 0, // ID with the submenu bit, A2, null
+                  0x42, 65, 51, 0, // ID with the submenu bit, A3, null
+                  0x40, 65, 49, 0, // ID with the submenu bit, A1, null
 
                   0, 0, // No image
 

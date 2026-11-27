@@ -8,11 +8,14 @@ import com.matejdro.pebblenotificationcenter.bluetooth.SubmenuItem
 import com.matejdro.pebblenotificationcenter.bluetooth.SubmenuType
 import com.matejdro.pebblenotificationcenter.bluetooth.images.ImageSender
 import com.matejdro.pebblenotificationcenter.notification.model.Action
+import com.matejdro.pebblenotificationcenter.notification.model.isInMuteMenu
 import com.matejdro.pebblenotificationcenter.notification.model.ProcessedNotification
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import com.matejdro.pebblenotificationcenter.rules.clearMasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.setAppRule
+import com.matejdro.pebblenotificationcenter.rules.setChannelRule
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.submenus.ReplySubmenuPayload
 import com.matejdro.pebblenotificationcenter.tasker.TaskerTaskStarter
@@ -33,6 +36,7 @@ class ActionHandlerImpl(
    private val pauseController: PauseController,
    private val imageSender: ImageSender,
    private val taskerTaskStarter: TaskerTaskStarter,
+   private val actionOrderRepository: ActionOrderRepository,
 ) : ActionHandler {
    override suspend fun handleAction(notificationId: Int, actionId: Int): Boolean {
       val notification = notificationRepository.getNotification(notificationId)
@@ -41,7 +45,6 @@ class ActionHandlerImpl(
          return false
       }
 
-      // The top bit only tells the watch that the action dismisses; it is not part of the id.
       val action = notification.actions.firstOrNull { it.id == (actionId and ACTION_ID_MASK).toUByte() }
       if (action == null) {
          logcat { "Got action for unknown actionIndex: $actionId, notification has ${notification.actions.size} actions..." }
@@ -114,6 +117,27 @@ class ActionHandlerImpl(
             silenceApp(notification)
          }
 
+         is Action.MuteChannel -> {
+            toggleChannelMute(notification, action)
+         }
+
+         is Action.HideChannel -> {
+            // Cancel comes first, so a second press of Select doesn't hide the channel
+            submenuController.showSubmenuOnTheWatch(
+               notification.bucketId.toUByte(),
+               SubmenuType.HIDE_CHANNEL_CONFIRM,
+               listOf(
+                  SubmenuItem(resources.getString(R.string.cancel), Unit),
+                  SubmenuItem(resources.getString(R.string.hide_channel_confirm, action.channelName), action),
+               )
+            )
+            true
+         }
+
+         is Action.MuteMenu -> {
+            showMuteMenu(notification)
+         }
+
          is Action.Snooze -> {
             handleSnoozeAction(notification)
          }
@@ -177,6 +201,30 @@ class ActionHandlerImpl(
       return true
    }
 
+   private suspend fun toggleChannelMute(notification: ProcessedNotification, action: Action.MuteChannel): Boolean {
+      val pkg = notification.systemData.pkg
+      if (action.muted) {
+         rulesRepository.clearMasterSwitch(pkg, channelId = action.channelId)
+      } else {
+         val appName = notification.systemData.title.ifBlank { pkg }
+         rulesRepository.setChannelRule(pkg, "$appName: ${action.channelName}", action.channelId, MasterSwitch.MUTE)
+      }
+      // Rule changes are not watched: re-check the notifications so the title flips and the mute applies
+      serviceController.resyncActiveNotifications()
+      return true
+   }
+
+   private suspend fun showMuteMenu(notification: ProcessedNotification): Boolean {
+      val members = actionOrderRepository.sort(notification.actions.filterNot { it is Action.MuteMenu })
+         .filter { it.isInMuteMenu() }
+      submenuController.showSubmenuOnTheWatch(
+         notification.bucketId.toUByte(),
+         SubmenuType.MUTE_MENU,
+         members.map { SubmenuItem(it.title, it.id) }
+      )
+      return true
+   }
+
    private suspend fun handleSnoozeAction(notification: ProcessedNotification): Boolean {
       val preferences = ruleResolver.resolveRules(notification.systemData).preferences
 
@@ -203,7 +251,8 @@ class ActionHandlerImpl(
    }
 }
 
-private const val ACTION_ID_MASK = 0x7F
+// The top bits only tell the watch that the action dismisses or opens a submenu; they are not part of the id.
+private const val ACTION_ID_MASK = 0x3F
 
 // Same numbers as the watch's group_actions.h
 private const val GROUP_ACTION_DISMISS = 0

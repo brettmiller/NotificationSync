@@ -436,7 +436,7 @@ static int16_t get_cell_height(MenuLayer* layer, MenuIndex* index, void* context
 }
 
 /** A small triangle: pointing down when open, right when closed. */
-static void draw_caret(GContext* ctx, const GPoint center, const bool open)
+void window_notification_draw_caret(GContext* ctx, const GPoint center, const bool open)
 {
     GPoint points[3];
     if (open)
@@ -502,7 +502,7 @@ static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect 
     const int16_t left = 8 + indent;
 #endif
     const int16_t text_top = (bounds.size.h - text_height) / 2;
-    draw_caret(ctx, GPoint(left + 4, bounds.size.h / 2), row->expanded);
+    window_notification_draw_caret(ctx, GPoint(left + 4, bounds.size.h / 2), row->expanded);
     graphics_draw_text(ctx, text, font, GRect(left + 14, text_top, bounds.size.w - left - 20, text_height),
                        GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
@@ -903,7 +903,7 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         graphics_draw_text(ctx, count, font, GRect(right - 26, middle - 10, 16, 18), GTextOverflowModeFill,
                            GTextAlignmentRight, NULL);
         graphics_context_set_fill_color(ctx, highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg());
-        draw_caret(ctx, GPoint(right - 4, middle), false);
+        window_notification_draw_caret(ctx, GPoint(right - 4, middle), false);
     }
 }
 

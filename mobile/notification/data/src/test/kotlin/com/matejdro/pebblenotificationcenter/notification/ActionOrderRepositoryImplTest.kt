@@ -49,6 +49,9 @@ class ActionOrderRepositoryImplTest {
       context.resources.putString(R.string.snooze, "Snooze")
       context.resources.putString(R.string.show_image, "Show image")
       context.resources.putString(R.string.silence_app, "Always mute app")
+      context.resources.putString(R.string.mute_channel, "Mute channel")
+      context.resources.putString(R.string.hide_channel, "Hide channel")
+      context.resources.putString(R.string.mute_menu, "Mute & hide")
 
       repo = ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope)
    }
@@ -64,9 +67,19 @@ class ActionOrderRepositoryImplTest {
             ActionOrderEntry("show_image", "Show image", enabled = true, canDisable = true),
             ActionOrderEntry("other", "Apps' own actions (Reply, Archive…) go here", enabled = true, canDisable = false),
             ActionOrderEntry("snooze", "Snooze", enabled = true, canDisable = true),
-            ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
-            ActionOrderEntry("silence_app", "Always mute app", enabled = true, canDisable = true),
-            ActionOrderEntry("pause_conversation", "Mute updates/thread", enabled = true, canDisable = true),
+            ActionOrderEntry(
+               "mute_menu",
+               "Mute & hide",
+               enabled = true,
+               canDisable = false,
+               members = listOf(
+                  ActionOrderEntry("pause_app", "Mute app for now", enabled = true, canDisable = true),
+                  ActionOrderEntry("pause_conversation", "Mute updates/thread", enabled = true, canDisable = true),
+                  ActionOrderEntry("mute_channel", "Mute channel", enabled = true, canDisable = true),
+                  ActionOrderEntry("hide_channel", "Hide channel", enabled = true, canDisable = true),
+                  ActionOrderEntry("silence_app", "Always mute app", enabled = true, canDisable = true),
+               ),
+            ),
          )
       }
    }
@@ -89,12 +102,10 @@ class ActionOrderRepositoryImplTest {
 
       val expected = listOf(
          "other",
-         "pause_app",
+         "mute_menu",
          "show_image",
-         "pause_conversation",
          "dismiss",
          "dismiss_from_watch",
-         "silence_app",
          "snooze",
       )
 
@@ -104,20 +115,21 @@ class ActionOrderRepositoryImplTest {
 
    @Test
    fun `Every title an action ever had migrates to its id`() = runTest {
-      val oldTitles = mapOf(
-         "Pause app" to "pause_app",
-         "Unpause app" to "pause_app",
-         "Mute for now" to "pause_app",
-         "Mute app for now" to "pause_app",
-         "Unmute app" to "pause_app",
-         "Pause convo" to "pause_conversation",
-         "Unpause convo" to "pause_conversation",
-         "Mute chat for now" to "pause_conversation",
-         "Unmute chat" to "pause_conversation",
-         "Mute updates/thread" to "pause_conversation",
-         "Unmute thread" to "pause_conversation",
-         "Silence app" to "silence_app",
-         "Mute app" to "silence_app",
+      // All of them are in the mute menu now; a title that didn't resolve would be dropped and the menu put last
+      val oldTitles = listOf(
+         "Pause app",
+         "Unpause app",
+         "Mute for now",
+         "Mute app for now",
+         "Unmute app",
+         "Pause convo",
+         "Unpause convo",
+         "Mute chat for now",
+         "Unmute chat",
+         "Mute updates/thread",
+         "Unmute thread",
+         "Silence app",
+         "Mute app",
       )
 
       // Translated current strings, so every English title can only resolve through the table of old titles
@@ -127,13 +139,13 @@ class ActionOrderRepositoryImplTest {
       context.resources.putString(R.string.unpause_conversation, "Updates laut")
       context.resources.putString(R.string.silence_app, "App immer stumm")
 
-      for ((title, id) in oldTitles) {
+      for (title in oldTitles) {
          val store = InMemoryDataStore(emptyPreferences())
          store.edit { it[GlobalPreferenceKeys.actionOrder] = listOf(title, "Dismiss") }
 
          val ids = ActionOrderRepositoryImpl(context, store, rulesRepository, defaultScope).getList().first().map { it.id }
 
-         withClue(title) { ids.take(2) shouldBe listOf(id, "dismiss") }
+         withClue(title) { ids.take(2) shouldBe listOf("mute_menu", "dismiss") }
       }
    }
 
@@ -150,18 +162,16 @@ class ActionOrderRepositoryImplTest {
    fun `Reorder list items by id`() = runTest {
       repo.getList().test {
          runCurrent()
-         repo.moveOrder("pause_app", 0)
+         repo.moveOrder("mute_menu", 0)
          runCurrent()
 
          expectMostRecentItem().map { it.id } shouldBe listOf(
-            "pause_app",
+            "mute_menu",
             "dismiss",
             "dismiss_from_watch",
             "show_image",
             "other",
             "snooze",
-            "silence_app",
-            "pause_conversation",
          )
       }
    }
@@ -169,12 +179,86 @@ class ActionOrderRepositoryImplTest {
    @Test
    fun `Switch an action off and on again`() = runTest {
       repo.setEnabled("silence_app", false)
-      repo.getList().first().first { it.id == "silence_app" }.enabled shouldBe false
-      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList().first()
-         .first { it.id == "silence_app" }.enabled shouldBe false
+      repo.getList().first().silenceApp().enabled shouldBe false
+      ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope).getList()
+         .first()
+         .silenceApp()
+         .enabled shouldBe false
 
       repo.setEnabled("silence_app", true)
-      repo.getList().first().first { it.id == "silence_app" }.enabled shouldBe true
+      repo.getList().first().silenceApp().enabled shouldBe true
+   }
+
+   private fun List<ActionOrderEntry>.silenceApp() = first { it.id == "mute_menu" }.members.first { it.id == "silence_app" }
+
+   @Test
+   fun `Mute actions stored apart become one mute menu entry where the first of them was`() = runTest {
+      preferenceStore.edit { prefs ->
+         prefs[GlobalPreferenceKeys.actionOrderVersion] = 2
+         prefs[GlobalPreferenceKeys.actionOrder] = listOf(
+            "dismiss",
+            "silence_app",
+            "other",
+            "pause_app",
+            "snooze",
+            "pause_conversation",
+            "show_image",
+            "dismiss_from_watch",
+         )
+         prefs[GlobalPreferenceKeys.disabledActions] = setOf("pause_app")
+      }
+
+      repo.getList().first().map { it.id } shouldBe
+         listOf("dismiss", "mute_menu", "other", "snooze", "show_image", "dismiss_from_watch")
+      repo.getList().first().first { it.id == "mute_menu" }.members.first { it.id == "pause_app" }.enabled shouldBe false
+   }
+
+   @Test
+   fun `Mute menu replaces its enabled actions at the mute entry's place, in the menu's fixed order`() = runTest {
+      repo.moveOrder("mute_menu", 0)
+      repo.setEnabled("pause_conversation", false)
+
+      repo.sort(
+         listOf(
+            Action.Dismiss("Dismiss", 0u),
+            Action.SilenceApp("Always mute app", 1u),
+            Action.PauseConversation("Mute updates/thread", 2u),
+            Action.PauseApp("Mute app for now", 3u),
+            Action.MuteMenu("Mute & hide", 4u),
+         )
+      ) shouldBe listOf(
+         Action.MuteMenu("Mute & hide", 4u),
+         Action.Dismiss("Dismiss", 0u),
+      )
+
+      repo.sort(
+         listOf(
+            Action.SilenceApp("Always mute app", 1u),
+            Action.HideChannel("Hide channel (Chat)", 2u, "chat", "Chat"),
+            Action.PauseApp("Mute app for now", 3u),
+         )
+      ) shouldBe listOf(
+         Action.PauseApp("Mute app for now", 3u),
+         Action.HideChannel("Hide channel (Chat)", 2u, "chat", "Chat"),
+         Action.SilenceApp("Always mute app", 1u),
+      )
+   }
+
+   @Test
+   fun `With only one mute action enabled it is shown directly, without the menu`() = runTest {
+      repo.setEnabled("pause_app", false)
+
+      repo.sort(
+         listOf(
+            Action.Dismiss("Dismiss", 0u),
+            Action.PauseApp("Mute app for now", 1u),
+            Action.SilenceApp("Always mute app", 2u),
+            Action.MuteMenu("Mute & hide", 3u),
+         )
+      ) shouldBe listOf(
+         Action.Dismiss("Dismiss", 0u),
+         Action.SilenceApp("Always mute app", 2u),
+      )
    }
 
    @Test
@@ -251,9 +335,7 @@ class ActionOrderRepositoryImplTest {
          "dismiss",
          "dismiss_from_watch",
          "show_image",
-         "pause_app",
-         "silence_app",
-         "pause_conversation",
+         "mute_menu",
       )
    }
 
@@ -293,9 +375,7 @@ class ActionOrderRepositoryImplTest {
          "other",
          "tasker:Lights",
          "snooze",
-         "pause_app",
-         "silence_app",
-         "pause_conversation",
+         "mute_menu",
       )
       repo.getList().first().first { it.id == "tasker:Lights" }.title shouldBe "Lights"
    }
@@ -383,9 +463,7 @@ class ActionOrderRepositoryImplTest {
          "dismiss_from_watch",
          "other",
          "show_image",
-         "pause_app",
-         "silence_app",
-         "pause_conversation",
+         "mute_menu",
       )
       repo.getList().first().map { it.id } shouldBe expected
       preferenceStore.data.first()[GlobalPreferenceKeys.actionOrder] shouldBe expected

@@ -9,6 +9,10 @@ enum class SubmenuType {
    REPLY_ANSWERS,
 
    SNOOZE,
+
+   MUTE_MENU,
+
+   HIDE_CHANNEL_CONFIRM,
 }
 
 data class SubmenuItem<T>(val text: String, val payload: T, val voiceInput: Boolean = false)

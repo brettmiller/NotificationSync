@@ -25,9 +25,12 @@ typedef struct
 {
     uint8_t id;
     char text[MAX_NOTIFICATION_ACTION_TEXT];
-    bool voice;
+    // Bit fields: one byte for all three, in every stored copy of an action list.
+    bool voice : 1;
     /** Picking it removes the notification from the watch (Dismiss, Dismiss from watch). */
-    bool dismisses;
+    bool dismisses : 1;
+    /** Picking it opens a submenu (Snooze, Mute & hide). */
+    bool opens_menu : 1;
 } Action;
 
 /** Stores a title; one that does not fit is cut at a character boundary and ends in "...". */
