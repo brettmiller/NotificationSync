@@ -446,7 +446,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
     {
         if (y < screen_height && y + metrics->footer_height > 0)
         {
-            graphics_context_set_text_color(ctx, theme_secondary());
+            graphics_context_set_text_color(ctx, theme_fg());
             graphics_draw_text(ctx, "...", body_font(), GRect(CARD_MARGIN, y, text_width, metrics->footer_height + 4),
                                GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
         }

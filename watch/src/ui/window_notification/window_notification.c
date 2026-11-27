@@ -457,9 +457,10 @@ static void draw_caret(GContext* ctx, const GPoint center, const bool open)
 static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect bounds, const ListRow* row)
 {
     const bool highlighted = menu_cell_layer_is_highlighted(cell_layer);
-    const GColor color = highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_secondary();
+    const GColor color = highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg();
     graphics_context_set_text_color(ctx, color);
-    graphics_context_set_fill_color(ctx, color);
+    // Grey reads too faintly for text; only the caret keeps it.
+    graphics_context_set_fill_color(ctx, highlighted ? color : theme_secondary());
 
     char text[48];
     const char* name = row->kind == ROW_STACK
