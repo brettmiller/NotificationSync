@@ -1,6 +1,7 @@
 package com.matejdro.pebblenotificationcenter.notification
 
 import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannel
+import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannelGroup
 import kotlin.time.Duration
 
 interface NotificationServiceController {
@@ -12,4 +13,5 @@ interface NotificationServiceController {
    fun triggerAction(pendingIntent: Any): Boolean
    fun triggerReplyAction(pendingIntent: Any, remoteInputKey: String, text: String): Boolean
    fun getNotificationChannels(pkg: String): List<LightNotificationChannel>
+   fun getNotificationChannelGroups(pkg: String): List<LightNotificationChannelGroup>
 }

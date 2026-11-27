@@ -61,14 +61,8 @@ class RuleDetailsScreen(
       val stateOutcome = viewModel.uiState.collectAsState()
 
       val renameDialog = renameDialog(navigator, { viewModel.renameRule(it) })
-      val copyDialog = copyDialog(navigator, { viewModel.copyRule(it) })
       val addRegexDialog = addRegexDialog(navigator, viewModel::addRegex)
       val editRegexDialog = editRegexDialog(navigator, viewModel::editRegex)
-
-      val appPickerDialog = appPickingDialog(
-         navigator,
-         { pkg, channels -> viewModel.changeTargetApp(pkg, channels) },
-      )
 
       var showDeleteConfirmation by remember { mutableStateOf(false) }
       if (showDeleteConfirmation) {
@@ -94,14 +88,8 @@ class RuleDetailsScreen(
             rename = {
                renameDialog.trigger(state.ruleMetadata.name)
             },
-            copy = {
-               copyDialog.trigger(state.ruleMetadata.name)
-            },
             delete = {
                showDeleteConfirmation = true
-            },
-            changeTargetApp = {
-               appPickerDialog.trigger(true)
             },
             setPreference = SetPreference { prefKey, value ->
                @Suppress("UNCHECKED_CAST")
@@ -134,8 +122,6 @@ private fun RuleDetailsScreenContent(
    navigator: Navigator,
    delete: () -> Unit,
    rename: () -> Unit,
-   copy: () -> Unit,
-   changeTargetApp: () -> Unit,
    setPreference: SetPreference,
    changeRegex: (index: Int, whitelist: Boolean) -> Unit,
    addRegex: (whitelist: Boolean) -> Unit,
@@ -170,18 +156,16 @@ private fun RuleDetailsScreenContent(
                   Icon(painterResource(R.drawable.ic_rename), contentDescription = stringResource(R.string.rename_rule))
                }
 
-               IconButton(onClick = copy) {
-                  Icon(painterResource(R.drawable.ic_copy), contentDescription = stringResource(R.string.copy_rule))
-               }
-
-               IconButton(onClick = delete) {
-                  Icon(painterResource(sharedR.drawable.ic_delete), contentDescription = stringResource(R.string.delete_rule))
+               if (!state.appWide) {
+                  IconButton(onClick = delete) {
+                     Icon(painterResource(sharedR.drawable.ic_delete), contentDescription = stringResource(R.string.delete_rule))
+                  }
                }
             }
          }
       )
 
-      Conditions(state, changeTargetApp, changeRegex, addRegex)
+      Conditions(state, changeRegex, addRegex)
 
       HorizontalDivider(color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 16.dp))
 
@@ -197,8 +181,6 @@ internal fun RuleDetailsScreenContentPreview() {
       RuleDetailsScreenContent(
          state = RuleDetailsScreenState(RuleMetadata(2, "Test Rule"), emptyPreferences()),
          windowSizeClass = WindowWidthSizeClass.Compact,
-         {},
-         {},
          {},
          {},
          {},

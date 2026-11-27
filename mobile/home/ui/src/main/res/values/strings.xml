@@ -8,7 +8,7 @@
     <string name="continue_to_the_app">Continue to the app</string>
     <string name="onboarding_title">Welcome to Notification Sync</string>
     <string name="onboarding_intro">Notification Sync mirrors your phone\'s notifications on your Pebble. It works in the background, so it asks for everything it needs now. Each step is optional, but notifications only reach the watch once Notification Access and Pebble App Access are on.</string>
-    <string name="rules">Notifications</string>
+    <string name="rules">Rules</string>
     <string name="settings">Settings</string>
     <string name="history">History</string>
     <string name="permission_notification_access_title">Notification access</string>

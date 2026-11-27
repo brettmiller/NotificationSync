@@ -105,7 +105,7 @@ private fun NavigationBarContent(
 
          NavigationBarItem(
             selected = selectedScreenKey is RuleListScreenKey,
-            onClick = { navigate(ReplaceTabContentWith(RuleListScreenKey)) },
+            onClick = { navigate(ReplaceTabContentWith(RuleListScreenKey())) },
             icon = { Icon(painter = painterResource(id = sharedR.drawable.rule), contentDescription = null) },
             label = { Text(stringResource(R.string.rules)) }
          )
@@ -144,7 +144,7 @@ private fun NavigationRailContent(
 
          NavigationRailItem(
             selected = selectedScreenKey is RuleListScreenKey,
-            onClick = { navigate(ReplaceTabContentWith(RuleListScreenKey)) },
+            onClick = { navigate(ReplaceTabContentWith(RuleListScreenKey())) },
             icon = { Icon(painter = painterResource(id = sharedR.drawable.rule), contentDescription = null) },
             label = { Text(stringResource(R.string.rules)) }
          )
@@ -212,7 +212,7 @@ internal fun HomeTabletPreview() {
                      .background(Color.Red)
                )
             },
-            RuleListScreenKey,
+            RuleListScreenKey(),
          ),
          navigate = {},
       )

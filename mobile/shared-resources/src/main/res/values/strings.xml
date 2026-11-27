@@ -10,4 +10,10 @@
     <string name="setting_mute_watch_description">No buzzing on the watch at all. Notifications still arrive in the list.</string>
     <string name="setting_mute_phone">Mute phone</string>
     <string name="setting_mute_phone_description">While the watch is connected, the phone stays silent, so only your wrist buzzes.</string>
+    <string name="setting_action_order">Action order</string>
+    <string name="setting_action_order_description">Choose which actions come first on the watch, so the ones you use most are one press away.</string>
+    <string name="setting_messaging_style_chronological">Oldest message first</string>
+    <string name="setting_messaging_style_chronological_description">Show chats in reading order. Off puts the newest message on top, so there\'s less scrolling.</string>
+    <string name="setting_notify_on_reconnect">Catch up after reconnecting</string>
+    <string name="setting_notify_on_reconnect_description">If notifications arrived while the watch was disconnected, show them when it reconnects, so nothing slips by.</string>
 </resources>

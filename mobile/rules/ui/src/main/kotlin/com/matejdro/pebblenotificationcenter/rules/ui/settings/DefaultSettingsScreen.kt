@@ -1,4 +1,4 @@
-@file:Suppress("MagicNumber", "MaxLineLength", "MultipleEmitters")
+@file:Suppress("MagicNumber", "MaxLineLength", "MultipleEmitters", "TooManyFunctions")
 
 package com.matejdro.pebblenotificationcenter.rules.ui.settings
 
@@ -61,13 +61,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.airbnb.android.showkase.annotation.ShowkaseComposable
 import com.matejdro.pebblenotificationcenter.navigation.instructions.OpenScreenOrReplaceExistingType
+import com.matejdro.pebblenotificationcenter.navigation.keys.ActionOrderListScreenKey
 import com.matejdro.pebblenotificationcenter.navigation.keys.DefaultSettingsScreenKey
 import com.matejdro.pebblenotificationcenter.navigation.keys.RuleDetailsScreenKey
 import com.matejdro.pebblenotificationcenter.navigation.keys.TaskerTaskSetScreenKey
@@ -88,10 +92,14 @@ import com.matejdro.pebblenotificationcenter.rules.ui.dialogs.RegexReplacementSe
 import com.matejdro.pebblenotificationcenter.rules.ui.dialogs.StringListScreenKey
 import com.matejdro.pebblenotificationcenter.rules.ui.dialogs.VibrationPatternScreenKey
 import com.matejdro.pebblenotificationcenter.ui.components.ProgressErrorSuccessScaffold
+import com.matejdro.pebblenotificationcenter.ui.debugging.FullScreenPreviews
+import com.matejdro.pebblenotificationcenter.ui.debugging.PreviewTheme
 import si.inova.kotlinova.compose.result.ResultKey
+import si.inova.kotlinova.navigation.instructions.navigateTo
 import si.inova.kotlinova.navigation.navigator.Navigator
 import si.inova.kotlinova.navigation.screens.InjectNavigationScreen
 import si.inova.kotlinova.navigation.screens.Screen
+import com.matejdro.pebblenotificationcenter.sharedresources.R as sharedR
 
 @InjectNavigationScreen
 class DefaultSettingsScreen(
@@ -119,6 +127,8 @@ class DefaultSettingsScreen(
                viewModel.updateGlobalPreference(prefKey as PreferenceKeyWithDefault<Any?>, value)
             },
             resetWatchMirror = viewModel::resetWatchMirror,
+            isExpanded = it.expandedSections::contains,
+            toggleSection = viewModel::toggleSection,
          )
       }
    }
@@ -132,6 +142,8 @@ private fun DefaultSettingsContent(
    updatePreference: SetPreference,
    updateGlobalPreference: SetPreference,
    resetWatchMirror: () -> Unit,
+   isExpanded: (SettingsSection) -> Boolean,
+   toggleSection: (SettingsSection) -> Unit,
 ) {
    val replyDialog = stringListDialog(
       navigator = navigator,
@@ -165,7 +177,6 @@ private fun DefaultSettingsContent(
 
    val popUp = globalPreferences[GlobalPreferenceKeys.popUpOnWatch]
    val deferEnabled = globalPreferences[GlobalPreferenceKeys.deferNewNotificationsWhileInteracting]
-   var advancedOpen by rememberSaveable { mutableStateOf(false) }
 
    LazyColumn(
       modifier = Modifier.fillMaxSize(),
@@ -189,7 +200,25 @@ private fun DefaultSettingsContent(
       }
 
       item {
-         SettingsGroup("Alerts", "How the watch tells you about new notifications") {
+         SettingsGroup(
+            title = "Alerts",
+            subtitle = "How the watch tells you about new notifications",
+            expanded = isExpanded(SettingsSection.ALERTS),
+            onToggle = { toggleSection(SettingsSection.ALERTS) },
+         ) {
+            SwitchRow(
+               title = stringResource(sharedR.string.setting_mute_watch),
+               description = stringResource(sharedR.string.setting_mute_watch_description),
+               checked = globalPreferences[GlobalPreferenceKeys.muteWatch],
+               onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.muteWatch, it) },
+            )
+            SwitchRow(
+               title = stringResource(sharedR.string.setting_mute_phone),
+               description = stringResource(sharedR.string.setting_mute_phone_description),
+               checked = globalPreferences[GlobalPreferenceKeys.mutePhone],
+               onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.mutePhone, it) },
+            )
+            GroupDivider()
             SwitchRow(
                title = "Pop up on the watch",
                description = "Buzz and open new notifications on the watch. Turn off to keep a quiet mirror only, " +
@@ -259,6 +288,13 @@ private fun DefaultSettingsContent(
                      updateGlobalPreference(GlobalPreferenceKeys.skipNotificationsWhenPhoneUnlocked, it)
                   },
                )
+               NumberRow(
+                  title = "Auto-close",
+                  description = "Close a popped-up notification after this long, so the watch goes back to your watchface.",
+                  value = globalPreferences[GlobalPreferenceKeys.autoCloseSeconds],
+                  enabled = popUp,
+                  onValueChange = { updateGlobalPreference(GlobalPreferenceKeys.autoCloseSeconds, it) },
+               )
             }
             GroupDivider()
             SwitchRow(
@@ -279,11 +315,22 @@ private fun DefaultSettingsContent(
                checked = preferences[RuleOption.muteIdenticalNotifications],
                onCheckedChange = { updatePreference(RuleOption.muteIdenticalNotifications, it) },
             )
+            SwitchRow(
+               title = stringResource(sharedR.string.setting_notify_on_reconnect),
+               description = stringResource(sharedR.string.setting_notify_on_reconnect_description),
+               checked = globalPreferences[GlobalPreferenceKeys.notifyOnReconnect],
+               onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.notifyOnReconnect, it) },
+            )
          }
       }
 
       item {
-         SettingsGroup("Look", "How notifications appear on the watch") {
+         SettingsGroup(
+            title = "Look",
+            subtitle = "How notifications appear on the watch",
+            expanded = isExpanded(SettingsSection.LOOK),
+            onToggle = { toggleSection(SettingsSection.LOOK) },
+         ) {
             TextSizeRow(
                selected = globalPreferences[GlobalPreferenceKeys.watchTextSize],
                onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchTextSize, it) },
@@ -305,18 +352,25 @@ private fun DefaultSettingsContent(
                checked = globalPreferences[GlobalPreferenceKeys.watchDarkMode],
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchDarkMode, it) },
             )
-            NumberRow(
-               title = "Auto-close",
-               description = "Close a popped-up notification after this long, so the watch goes back to your watchface.",
-               value = globalPreferences[GlobalPreferenceKeys.autoCloseSeconds],
-               onValueChange = { updateGlobalPreference(GlobalPreferenceKeys.autoCloseSeconds, it) },
+            SwitchRow(
+               title = stringResource(sharedR.string.setting_messaging_style_chronological),
+               description = stringResource(sharedR.string.setting_messaging_style_chronological_description),
+               checked = globalPreferences[GlobalPreferenceKeys.showMessagingStyleChronologically],
+               onCheckedChange = {
+                  updateGlobalPreference(GlobalPreferenceKeys.showMessagingStyleChronologically, it)
+               },
             )
          }
       }
 
       item {
          val grouped = globalPreferences[GlobalPreferenceKeys.watchGroupSections]
-         SettingsGroup("Organize", "How the list on the watch is laid out") {
+         SettingsGroup(
+            title = "Organize",
+            subtitle = "How the list on the watch is laid out",
+            expanded = isExpanded(SettingsSection.ORGANIZE),
+            onToggle = { toggleSection(SettingsSection.ORGANIZE) },
+         ) {
             SwitchRow(
                title = "Group like the phone",
                description = "Sections with headers you can open and close, so quiet clutter stays out of the way. " +
@@ -343,7 +397,12 @@ private fun DefaultSettingsContent(
       }
 
       item {
-         SettingsGroup("What's mirrored", "Which phone notifications reach the watch") {
+         SettingsGroup(
+            title = "What's mirrored",
+            subtitle = "Which phone notifications reach the watch",
+            expanded = isExpanded(SettingsSection.MIRRORED),
+            onToggle = { toggleSection(SettingsSection.MIRRORED) },
+         ) {
             DefaultStateRow(
                selected = preferences[RuleOption.masterSwitch],
                onSelect = { updatePreference(RuleOption.masterSwitch, it) },
@@ -380,7 +439,12 @@ private fun DefaultSettingsContent(
       }
 
       item {
-         SettingsGroup("Actions", "What you can do from the watch") {
+         SettingsGroup(
+            title = "Actions",
+            subtitle = "What you can do from the watch",
+            expanded = isExpanded(SettingsSection.ACTIONS),
+            onToggle = { toggleSection(SettingsSection.ACTIONS) },
+         ) {
             ValueRow(
                title = "Quick replies",
                description = "Ready-made replies, so you don't have to dictate.",
@@ -401,6 +465,12 @@ private fun DefaultSettingsContent(
                value = summarizeList(preferences[RuleOption.taskerTaskActions].toList()),
                onClick = { taskerDialog.trigger(preferences[RuleOption.taskerTaskActions]) },
             )
+            ValueRow(
+               title = stringResource(sharedR.string.setting_action_order),
+               description = stringResource(sharedR.string.setting_action_order_description),
+               value = null,
+               onClick = { navigator.navigateTo(ActionOrderListScreenKey) },
+            )
          }
       }
 
@@ -408,8 +478,8 @@ private fun DefaultSettingsContent(
          SettingsGroup(
             title = "Advanced",
             subtitle = "Rarely needed",
-            expanded = advancedOpen,
-            onToggle = { advancedOpen = !advancedOpen },
+            expanded = isExpanded(SettingsSection.ADVANCED),
+            onToggle = { toggleSection(SettingsSection.ADVANCED) },
          ) {
             ValueRow(
                title = "Text replacements",
@@ -425,8 +495,8 @@ private fun DefaultSettingsContent(
                onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.stockPebbleOsNotifications, it) },
             )
             ValueRow(
-               title = "Rule editor",
-               description = "Every option for the default rule, including fonts and lower-level transforms.",
+               title = "Edit default rule",
+               description = "Every option for the default rule, including ones not on this screen.",
                value = null,
                onClick = {
                   navigator.navigate(OpenScreenOrReplaceExistingType(RuleDetailsScreenKey(RULE_ID_DEFAULT_SETTINGS)))
@@ -474,9 +544,9 @@ private const val DISABLED_ALPHA = 0.45f
 @Composable
 private fun SettingsGroup(
    title: String,
-   subtitle: String? = null,
-   expanded: Boolean = true,
-   onToggle: (() -> Unit)? = null,
+   subtitle: String?,
+   expanded: Boolean,
+   onToggle: () -> Unit,
    content: @Composable ColumnScope.() -> Unit,
 ) {
    Card(
@@ -487,7 +557,11 @@ private fun SettingsGroup(
          verticalAlignment = Alignment.CenterVertically,
          modifier = Modifier
             .fillMaxWidth()
-            .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
+            .semantics {
+               heading()
+               stateDescription = if (expanded) "Expanded" else "Collapsed"
+            }
+            .clickable(onClick = onToggle)
             .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = if (expanded) 6.dp else 18.dp),
       ) {
          Column(Modifier.weight(1f)) {
@@ -506,21 +580,19 @@ private fun SettingsGroup(
                )
             }
          }
-         if (onToggle != null) {
-            val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
-            val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
-            Canvas(
-               Modifier
-                  .size(24.dp)
-                  .rotate(rotation)
-            ) {
-               val path = Path().apply {
-                  moveTo(size.width * 0.25f, size.height * 0.38f)
-                  lineTo(size.width * 0.5f, size.height * 0.63f)
-                  lineTo(size.width * 0.75f, size.height * 0.38f)
-               }
-               drawPath(path, chevronColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+         val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+         val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
+         Canvas(
+            Modifier
+               .size(24.dp)
+               .rotate(rotation)
+         ) {
+            val path = Path().apply {
+               moveTo(size.width * 0.25f, size.height * 0.38f)
+               lineTo(size.width * 0.5f, size.height * 0.63f)
+               lineTo(size.width * 0.75f, size.height * 0.38f)
             }
+            drawPath(path, chevronColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
          }
       }
       AnimatedVisibility(visible = expanded) {
@@ -831,3 +903,33 @@ private data class CoreVibrationPattern(
    val name: String,
    val pattern: String,
 )
+
+@FullScreenPreviews
+@ShowkaseComposable(group = "test")
+@Composable
+internal fun DefaultSettingsCollapsedPreview() {
+   DefaultSettingsPreview(expanded = null)
+}
+
+@FullScreenPreviews
+@ShowkaseComposable(group = "test")
+@Composable
+internal fun DefaultSettingsAlertsExpandedPreview() {
+   DefaultSettingsPreview(expanded = SettingsSection.ALERTS)
+}
+
+@Composable
+private fun DefaultSettingsPreview(expanded: SettingsSection?) {
+   PreviewTheme {
+      DefaultSettingsContent(
+         preferences = emptyPreferences(),
+         globalPreferences = emptyPreferences(),
+         navigator = {},
+         updatePreference = SetPreference { _, _ -> },
+         updateGlobalPreference = SetPreference { _, _ -> },
+         resetWatchMirror = {},
+         isExpanded = { it == expanded },
+         toggleSection = {},
+      )
+   }
+}

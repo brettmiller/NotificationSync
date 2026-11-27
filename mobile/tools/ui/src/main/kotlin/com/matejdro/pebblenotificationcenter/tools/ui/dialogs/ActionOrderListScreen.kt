@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.airbnb.android.showkase.annotation.ShowkaseComposable
+import com.matejdro.pebblenotificationcenter.navigation.keys.ActionOrderListScreenKey
 import com.matejdro.pebblenotificationcenter.notification.ActionOrderEntry
 import com.matejdro.pebblenotificationcenter.notification.ActionOrderRepository
 import com.matejdro.pebblenotificationcenter.tools.ui.R
@@ -34,11 +35,8 @@ import com.matejdro.pebblenotificationcenter.ui.debugging.FullScreenPreviews
 import com.matejdro.pebblenotificationcenter.ui.debugging.PreviewTheme
 import com.matejdro.pebblenotificationcenter.ui.lists.ReorderableListContainer
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import si.inova.kotlinova.navigation.instructions.goBack
 import si.inova.kotlinova.navigation.navigator.Navigator
-import si.inova.kotlinova.navigation.screenkeys.DialogKey
-import si.inova.kotlinova.navigation.screenkeys.ScreenKey
 import si.inova.kotlinova.navigation.screens.InjectNavigationScreen
 import si.inova.kotlinova.navigation.screens.Screen
 import com.matejdro.pebblenotificationcenter.sharedresources.R as sharedR
@@ -79,7 +77,7 @@ private fun ActionOrderListScreenContent(
 ) {
    AlertDialogInnerContent(
       title = {
-         Text(text = stringResource(R.string.setting_action_order))
+         Text(text = stringResource(sharedR.string.setting_action_order))
       },
       confirmButton = {
          TextButton(
@@ -194,6 +192,3 @@ internal fun ActionOrderListScreenPreview() {
       }
    }
 }
-
-@Serializable
-data object ActionOrderListScreenKey : ScreenKey(), DialogKey

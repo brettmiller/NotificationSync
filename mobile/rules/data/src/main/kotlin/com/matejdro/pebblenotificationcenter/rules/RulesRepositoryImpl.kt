@@ -9,6 +9,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferencePair
+import com.matejdro.pebblenotificationcenter.rules.keys.remove
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import com.matejdro.pebblenotificationcenter.rules.sqldelight.generated.DbRuleQueries
 import com.matejdro.pebblenotificationcenter.rules.util.DatastoreFactory
@@ -44,7 +45,10 @@ class RulesRepositoryImpl(
          val list = query.awaitAsList()
 
          if (list.isEmpty()) {
-            insert("Default Settings")
+            insert(DEFAULT_RULE_NAME)
+         } else if (list.any { it.id == RULE_ID_DEFAULT_SETTINGS.toLong() && it.name == OLD_DEFAULT_RULE_NAME }) {
+            // Older installs stored this name; a name the user picked is left alone
+            queries.update(DEFAULT_RULE_NAME, RULE_ID_DEFAULT_SETTINGS.toLong())
          }
 
          Outcome.Success(list.map { it.toRuleMetadata() })
@@ -60,7 +64,9 @@ class RulesRepositoryImpl(
    override suspend fun insert(name: String) = withDefault<Int> {
       queries.transactionWithResult {
          queries.insert(name)
-         queries.lastInsertRowId().executeAsOne().toInt()
+         val id = queries.lastInsertRowId().executeAsOne().toInt()
+         renumber(queries.selectAll().executeAsList().map { it.id })
+         id
       }
    }
 
@@ -70,19 +76,26 @@ class RulesRepositoryImpl(
 
    override suspend fun delete(id: Int) = withDefault<Unit> {
       require(id > RULE_ID_DEFAULT_SETTINGS) { "Default rule cannot be deleted" }
-      queries.delete(id.toLong())
+      queries.transaction {
+         queries.delete(id.toLong())
+         renumber(queries.selectAll().executeAsList().map { it.id })
+      }
       getDataStore(id).updateData { emptyPreferences() }
    }
 
    override suspend fun reorder(id: Int, toIndex: Int) = withDefault<Unit> {
       require(id > RULE_ID_DEFAULT_SETTINGS && toIndex > 0) { "Default rule cannot be reordered" }
-      val rule = queries.selectSingle(id.toLong()).executeAsOne()
-
-      if (rule.sortOrder > toIndex) {
-         queries.reorderUpwards(fromIndex = rule.sortOrder, toIndex = toIndex.toLong(), id = id.toLong())
-      } else {
-         queries.reorderDownwards(toIndex = toIndex.toLong(), fromIndex = rule.sortOrder, id = id.toLong())
+      queries.transaction {
+         val ids = queries.selectAll().executeAsList().map { it.id }.toMutableList()
+         require(ids.remove(id.toLong())) { "Rule $id does not exist" }
+         ids.add(toIndex.coerceAtMost(ids.size), id.toLong())
+         renumber(ids)
       }
+   }
+
+   // Rewriting every position (rather than shifting a range) also repairs duplicates left by older versions.
+   private fun renumber(orderedIds: List<Long>) {
+      orderedIds.forEachIndexed { index, ruleId -> queries.setSortOrder(index.toLong(), ruleId) }
    }
 
    override fun getRulePreferences(id: Int): Flow<Preferences> {
@@ -100,6 +113,14 @@ class RulesRepositoryImpl(
          for ((key, value) in preferencesToSet) {
             @Suppress("UNCHECKED_CAST")
             mutablePrefs[key as PreferenceKeyWithDefault<Any?>] = value
+         }
+      }
+   }
+
+   override suspend fun removeRulePreferences(id: Int, vararg keys: PreferenceKeyWithDefault<*>) {
+      getDataStore(id).edit { mutablePrefs ->
+         for (key in keys) {
+            mutablePrefs.remove(key)
          }
       }
    }
@@ -124,3 +145,6 @@ class RulesRepositoryImpl(
       return newRuleId
    }
 }
+
+private const val DEFAULT_RULE_NAME = "Default rule"
+private const val OLD_DEFAULT_RULE_NAME = "Default Settings"

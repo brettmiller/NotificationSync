@@ -16,6 +16,7 @@ import androidx.annotation.RequiresApi
 import com.matejdro.pebblenotificationcenter.notification.NotificationService
 import com.matejdro.pebblenotificationcenter.notification.NotificationServiceController
 import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannel
+import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannelGroup
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -191,7 +192,24 @@ class NotificationServiceControllerImpl(private val context: Context) : Notifica
 
       return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
          service.getNotificationChannels(pkg, Process.myUserHandle()).orEmpty().map {
-            LightNotificationChannel(id = it.id, title = it.name.toString())
+            LightNotificationChannel(
+               id = it.id,
+               title = it.name.toString(),
+               groupId = it.group,
+               description = it.description?.takeIf { description -> description.isNotBlank() },
+            )
+         }
+      } else {
+         emptyList()
+      }
+   }
+
+   override fun getNotificationChannelGroups(pkg: String): List<LightNotificationChannelGroup> {
+      val service = NotificationService.instance ?: return emptyList()
+
+      return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+         service.getNotificationChannelGroups(pkg, Process.myUserHandle()).orEmpty().map {
+            LightNotificationChannelGroup(id = it.id, title = it.name?.toString().orEmpty())
          }
       } else {
          emptyList()

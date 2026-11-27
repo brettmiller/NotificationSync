@@ -7,9 +7,11 @@ import androidx.datastore.preferences.core.edit
 import com.matejdro.pebblenotificationcenter.bluetooth.WatchMirrorResetter
 import com.matejdro.pebblenotificationcenter.common.logging.ActionLogger
 import com.matejdro.pebblenotificationcenter.navigation.keys.DefaultSettingsScreenKey
+import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
+import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.set
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import dev.zacsweers.metro.Inject
@@ -47,7 +49,10 @@ class DefaultSettingsViewModel(
                rulesRepository.getRulePreferences(RULE_ID_DEFAULT_SETTINGS),
                preferenceStore.data
             ) { rulePreferences, globalPreferences ->
-               Outcome.Success(DefaultSettingsState(rulePreferences, globalPreferences))
+               val expandedSections = SettingsSection.entries.filterTo(mutableSetOf()) {
+                  globalPreferences[GlobalPreferenceKeys.settingsSectionExpanded(it.id)]
+               }
+               Outcome.Success(DefaultSettingsState(rulePreferences, globalPreferences, expandedSections))
             }
          )
       }
@@ -65,6 +70,14 @@ class DefaultSettingsViewModel(
       }
    }
 
+   fun toggleSection(section: SettingsSection) = resources.launchWithExceptionReporting {
+      actionLogger.logAction { "DefaultSettingsViewModel.toggleSection($section)" }
+      val key = GlobalPreferenceKeys.settingsSectionExpanded(section.id)
+      preferenceStore.edit {
+         it[key] = !it[key]
+      }
+   }
+
    fun resetWatchMirror() = resources.launchWithExceptionReporting {
       actionLogger.logAction { "DefaultSettingsViewModel.resetWatchMirror()" }
       watchMirrorResetter.resetWatchMirror()
@@ -75,4 +88,15 @@ class DefaultSettingsViewModel(
 data class DefaultSettingsState(
    val preferences: Preferences,
    val globalPreferences: Preferences,
+   val expandedSections: Set<SettingsSection>,
 )
+
+/** [id] is persisted, so it must never change. */
+enum class SettingsSection(val id: String) {
+   ALERTS("alerts"),
+   LOOK("look"),
+   ORGANIZE("organize"),
+   MIRRORED("mirrored"),
+   ACTIONS("actions"),
+   ADVANCED("advanced"),
+}

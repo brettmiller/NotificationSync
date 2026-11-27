@@ -1,6 +1,7 @@
 package com.matejdro.pebblenotificationcenter.rules
 
 import androidx.datastore.preferences.core.Preferences
+import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferencePair
 import kotlinx.coroutines.flow.Flow
 import si.inova.kotlinova.core.outcome.Outcome
@@ -18,6 +19,8 @@ interface RulesRepository {
    fun getRulePreferences(id: Int): Flow<Preferences>
 
    suspend fun updateRulePreferences(id: Int, vararg preferencesToSet: PreferencePair<*>)
+
+   suspend fun removeRulePreferences(id: Int, vararg keys: PreferenceKeyWithDefault<*>)
 }
 
 const val RULE_ID_DEFAULT_SETTINGS = 1

@@ -84,7 +84,7 @@ class OnboardingScreen(
             navigator.navigate(
                ReplaceBackstack(
                   HomeScreenKey,
-                  RuleListScreenKey,
+                  RuleListScreenKey(),
                )
             )
          },

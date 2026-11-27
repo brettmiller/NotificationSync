@@ -12,6 +12,8 @@ import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import com.matejdro.pebblenotificationcenter.rules.findAppWideRule
+import com.matejdro.pebblenotificationcenter.rules.isAppWideRule
 import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -29,7 +32,6 @@ import si.inova.kotlinova.core.outcome.CoroutineResourceManager
 import si.inova.kotlinova.core.outcome.Outcome
 import si.inova.kotlinova.core.outcome.mapDataSuspend
 import si.inova.kotlinova.navigation.instructions.goBack
-import si.inova.kotlinova.navigation.instructions.replaceTopWith
 import si.inova.kotlinova.navigation.navigator.Navigator
 import si.inova.kotlinova.navigation.services.ContributesScopedService
 import si.inova.kotlinova.navigation.services.SingleScreenViewModel
@@ -86,13 +88,24 @@ class RuleDetailsViewModel(
                      }
                   }.orEmpty()
 
+                  val targetChannelGroupNames = channelGroupNames(
+                     targetAppPackage,
+                     preferences[RuleOption.conditionNotificationChannelGroups],
+                  )
+
+                  val isTheAppWideRule = isTheAppWideRule(preferences)
+
                   RuleDetailsScreenState(
                      ruleMetadata = requireNotNull(rule) { "Rule should not be null here, it was checked above" },
                      preferences = preferences,
                      targetAppName = targetAppName,
                      targetChannelNames = targetChannelNames,
+                     targetChannelGroupNames = targetChannelGroupNames,
                      whitelistRegexes = preferences[RuleOption.conditionWhitelistRegexes].toList(),
-                     blacklistRegexes = preferences[RuleOption.conditionBlacklistRegexes].toList()
+                     blacklistRegexes = preferences[RuleOption.conditionBlacklistRegexes].toList(),
+                     appLocked = targetAppPackage != null,
+                     filter = isTheAppWideRule == false,
+                     appWide = isTheAppWideRule == true,
                   )
                }
             }
@@ -100,8 +113,17 @@ class RuleDetailsViewModel(
       }
    }
 
+   /** Null unless the rule is an app's app-wide rule or one of its filters; otherwise whether it's the app-wide one. */
+   private suspend fun isTheAppWideRule(preferences: Preferences): Boolean? {
+      val packageName = preferences[RuleOption.conditionAppPackage] ?: return null
+      if (!preferences.isAppWideRule()) return null
+      return rulesRepository.findAppWideRule(packageName) == key.id
+   }
+
    fun deleteRule(largeScreen: Boolean) = resources.launchWithExceptionReporting {
       actionLogger.logAction { "RuleDetailsViewModel.deleteRule()" }
+      // Removing the app-wide rule would let a filter still waiting for its regex take its place.
+      if (uiState.value.data?.appWide == true) return@launchWithExceptionReporting
 
       rulesRepository.delete(key.id)
       if (!largeScreen) {
@@ -121,16 +143,11 @@ class RuleDetailsViewModel(
       rulesRepository.updateRulePreferences(this@RuleDetailsViewModel.key.id, key setTo value)
    }
 
-   fun changeTargetApp(appPkg: String, channelIds: List<String>) = resources.launchWithExceptionReporting {
-      actionLogger.logAction { "RuleDetailsViewModel.changeTargetApp(appPkg = $appPkg, channelIds = $channelIds)" }
+   private suspend fun channelGroupNames(pkg: String?, groupIds: Set<String>): List<String> {
+      if (pkg == null || groupIds.isEmpty()) return emptyList()
 
-      val nullableAppPkg = appPkg.takeIf(String::isNotBlank)
-
-      rulesRepository.updateRulePreferences(
-         this@RuleDetailsViewModel.key.id,
-         RuleOption.conditionAppPackage setTo nullableAppPkg,
-         RuleOption.conditionNotificationChannels setTo channelIds.toSet()
-      )
+      val allGroups = withDefault { notificationServiceController.getNotificationChannelGroups(pkg) }
+      return groupIds.map { id -> allGroups.firstOrNull { it.id == id }?.title ?: id }
    }
 
    fun addRegex(whitelist: Boolean, regex: String) = resources.launchWithExceptionReporting {
@@ -155,13 +172,6 @@ class RuleDetailsViewModel(
       }
    }
 
-   fun copyRule(newName: String) = resources.launchResourceControlTask(_uiState) {
-      actionLogger.logAction { "RuleDetailsViewModel.copyRule(newName = $newName)" }
-
-      val newId = rulesRepository.copyRule(key.id, newName)
-      navigator.replaceTopWith(RuleDetailsScreenKey(newId))
-   }
-
    private suspend fun updateRegexes(whitelist: Boolean, update: (List<String>) -> List<String>) {
       val data = uiState.value.data ?: return
       val existingValue = if (whitelist) data.whitelistRegexes else data.blacklistRegexes
@@ -178,6 +188,13 @@ data class RuleDetailsScreenState(
    val preferences: Preferences,
    val targetAppName: String? = null,
    val targetChannelNames: List<String> = emptyList(),
+   val targetChannelGroupNames: List<String> = emptyList(),
    val whitelistRegexes: List<String> = emptyList(),
    val blacklistRegexes: List<String> = emptyList(),
+   /** Tied to an app (app-wide, group, channel or filter rule), so the app can't be changed here. */
+   val appLocked: Boolean = false,
+   /** One of an app's text filters, the only app-tied rule whose regexes are edited here. */
+   val filter: Boolean = false,
+   /** The app's own rule; set back to the default from the Rules tab, not deleted. */
+   val appWide: Boolean = false,
 )

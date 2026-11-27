@@ -471,6 +471,38 @@ class NotificationParserTest {
    }
 
    @Test
+   fun parseChannelGroupFromTheChannel() {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+         throw AssumptionViolatedException("Notification Channels are not supported pre-O")
+      }
+
+      val channel = NotificationChannel("TEST_CHANNEL", "Test", NotificationManager.IMPORTANCE_LOW).apply {
+         group = "HIGH_PRIORITY"
+      }
+
+      val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
+         .setContentTitle("Title")
+         .setContentText("Description")
+         .setSmallIcon(0)
+         .setShowWhen(false)
+         .build()
+
+      notificationParser.parse(notification.toSbn(), channel).shouldNotBeNull().channelGroup shouldBe "HIGH_PRIORITY"
+   }
+
+   @Test
+   fun channelGroupIsNullWhenTheChannelHasNoGroup() {
+      val notification = NotificationCompat.Builder(context, "TEST_CHANNEL")
+         .setContentTitle("Title")
+         .setContentText("Description")
+         .setSmallIcon(0)
+         .setShowWhen(false)
+         .build()
+
+      notificationParser.parse(notification.toSbn(), createDefaultSilentChannel()).shouldNotBeNull().channelGroup shouldBe null
+   }
+
+   @Test
    fun parseNotificationWithNoisyChannel() {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
          throw AssumptionViolatedException("Notification Channels are not supported pre-O")

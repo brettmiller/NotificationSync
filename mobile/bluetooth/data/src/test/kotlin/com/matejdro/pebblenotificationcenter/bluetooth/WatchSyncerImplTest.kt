@@ -512,6 +512,42 @@ class WatchSyncerImplTest {
    }
 
    @Test
+   fun `Settings section open state is not sent to the watch`() = scope.runTest {
+      init(enablePreferences = true)
+      delay(2.seconds)
+
+      preferences.edit {
+         for (id in listOf("alerts", "look", "organize", "mirrored", "actions", "advanced")) {
+            it[GlobalPreferenceKeys.settingsSectionExpanded(id)] = true
+         }
+      }
+      delay(2.seconds)
+
+      bucketSyncRepository.awaitNextUpdate(0u, emptyList()) shouldBe BucketUpdate(
+         1u,
+         listOf(1u),
+         listOf(
+            Bucket(
+               1u,
+               byteArrayOf(
+                  0b00000100, // Both mutes off, defer-new-notifications on
+                  0x02,
+                  0x58,
+                  0,
+                  10,
+                  1, // Default text size
+                  1, // Bold sender
+                  1, // Bold message
+                  0, // Light theme
+                  1, // Group into sections
+                  1, // Stack app notifications
+               )
+            )
+         )
+      )
+   }
+
+   @Test
    fun `Send updated mute watch preference`() = scope.runTest {
       init(enablePreferences = true)
       delay(2.seconds)

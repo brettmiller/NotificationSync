@@ -3,6 +3,7 @@ package com.matejdro.pebblenotificationcenter.rules
 import com.matejdro.pebblenotificationcenter.rules.keys.BooleanPreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.IntPreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.StringListPreferenceKeyWithDefault
+import com.matejdro.pebblenotificationcenter.rules.keys.StringPreferenceKeyWithDefault
 import com.matejdro.pebblenotificationcenter.rules.keys.StringSetPreferenceKeyWithDefault
 
 object GlobalPreferenceKeys {
@@ -72,4 +73,12 @@ object GlobalPreferenceKeys {
    val popUpOnWatch = BooleanPreferenceKeyWithDefault("pop_up_on_watch", true)
 
    val notifyOnReconnect = BooleanPreferenceKeyWithDefault("notify_on_reconnect", true)
+
+   /** Phone-only UI state: the Rules list's sort and filter chips, stored by their persisted names. */
+   val ruleListSort = StringPreferenceKeyWithDefault("rule_list_sort", "recent")
+   val ruleListFilter = StringPreferenceKeyWithDefault("rule_list_filter", "all")
+
+   /** Phone-only UI state: whether a Settings section is open. Keyed by a stable id, not its title. */
+   fun settingsSectionExpanded(sectionId: String) =
+      BooleanPreferenceKeyWithDefault("settings_section_expanded_$sectionId", false)
 }

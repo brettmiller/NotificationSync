@@ -6,18 +6,13 @@
     <string name="delete_condition">Delete condition</string>
     <string name="delete_confirmation_text">Are you sure you want to delete the rule \'%1$s\'? This CANNOT BE UNDONE.</string>
     <string name="rename_rule">Rename rule</string>
-    <string name="select_the_app">Select the app</string>
-    <string name="filter">Filter</string>
-    <string name="any_app">Any app</string>
-    <string name="affected_channels">Affected Channels</string>
-    <string name="select_all">Select all</string>
-    <string name="change_target_app">Change target app</string>
     <string name="no_conditions">Below settings apply to all notifications</string>
     <string name="conditions_header">Below settings only apply to the notifications that match ALL of the following:</string>
     <string name="conditions">Conditions</string>
     <string name="app_condition_prefix">"• Originating app is "</string>
     <string name="single_channel_condition_prefix">"• Originating channel is "</string>
     <string name="multi_channel_condition_prefix">"• Originating channel is one of "</string>
+    <string name="channel_group_condition_prefix">"• Channel group is one of "</string>
     <string name="setting_master_switch_description_suffix">\n\nMaster switch for all notifications matched by this rule\n\n •
         Show = Show
         notifications normally\n • Mute = Show notifications in the app, but do not popup or vibrate the watch\n • Hide = Hide
@@ -32,8 +27,6 @@
     <string name="blacklist_regex_condition_prefix">"• Notification does not contain "</string>
     <string name="enter_regular_expression">Enter regular expression</string>
     <string name="edit_regular_expression">Edit regular expression</string>
-    <string name="name_of_the_copied_rule">Name of the copied rule</string>
-    <string name="copy_rule">Copy rule</string>
     <string name="create_a_blank_rule">Create a blank rule</string>
     <string name="hide_an_app">Hide an app</string>
     <string name="mute_an_app">Mute an app</string>
@@ -107,7 +100,7 @@
         received.
     </string>
     <string name="actions">Actions</string>
-    <string name="notifications">Notifications</string>
+    <string name="rules">Rules</string>
     <string name="quick_replies">Quick replies</string>
     <string name="quick_replies_description">Preset messages for notification replies on the watch.</string>
     <string name="always_send_notifications">Default for new apps</string>
@@ -144,6 +137,10 @@
     <string name="direct_setting">Direct setting</string>
     <string name="using_default_setting">Using default setting</string>
     <string name="using_app_setting">Using app setting</string>
+    <string name="using_group_setting">Using group setting</string>
+    <string name="group_setting_mixed">Mixed: some notification types differ</string>
+    <string name="other_channels">Other</string>
+    <string name="channel_removed">No longer offered by the app</string>
     <string name="no_notification_types">No notification types found yet.</string>
     <string name="notification_settings_title">Settings</string>
     <string name="phone_filters">Phone filters</string>
@@ -176,4 +173,16 @@
     <string name="reset">Reset</string>
     <string name="reset_watch_mirror">Reset watch mirror</string>
     <string name="reset_watch_mirror_description">Clear Notification Sync\'s watch-side notification cache and rebuild it from Android\'s current notification shade.</string>
+    <string name="filter_needs_regex">Add a regex below. Without one, this filter applies to every notification from the app.</string>
+    <string name="advanced_app_rule">Advanced…</string>
+    <string name="advanced_app_rule_description">Every option for this app, such as vibration and actions</string>
+    <string name="add_filter">Add filter…</string>
+    <string name="add_filter_description">Act on this app\'s notifications whose text matches a pattern</string>
+    <string name="filter_name_optional">Name (optional)</string>
+    <string name="filter_exclude_matches">Match notifications that do not contain it</string>
+    <string name="filters">Filters</string>
+    <string name="edit_rule_named">Edit %1$s</string>
+    <string name="delete_rule_named">Delete %1$s</string>
+    <string name="other_rules">Other rules</string>
+    <string name="other_rules_description">Rules not tied to an app, such as old copies</string>
 </resources>

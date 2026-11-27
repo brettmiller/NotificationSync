@@ -721,4 +721,140 @@ class RuleResolverTest {
       val resolvedRules = resolver.resolveRules(notification)
       resolvedRules.involvedRules.shouldBeEmpty()
    }
+
+   @Test
+   fun `Group rule applies to a notification in that group`() = runTest {
+      insertAppAndGroupRules()
+
+      resolver.resolveRules(groupedNotification(group = "high")).preferences[RuleOption.masterSwitch] shouldBe
+         MasterSwitch.MUTE
+   }
+
+   @Test
+   fun `Group rule does not apply to a notification outside that group`() = runTest {
+      insertAppAndGroupRules()
+
+      resolver.resolveRules(groupedNotification(group = "low")).preferences[RuleOption.masterSwitch] shouldBe
+         MasterSwitch.SHOW
+      resolver.resolveRules(groupedNotification(group = null)).preferences[RuleOption.masterSwitch] shouldBe
+         MasterSwitch.SHOW
+   }
+
+   @Test
+   fun `Channel rule placed after a group rule overrides it`() = runTest {
+      insertAppAndGroupRules()
+      rulesRepository.insert("Channel")
+      rulesRepository.updateRulePreferences(
+         4,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannels setTo setOf("immediately"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE
+      )
+
+      resolver.resolveRules(groupedNotification(group = "high")).preferences[RuleOption.masterSwitch] shouldBe
+         MasterSwitch.HIDE
+   }
+
+   @Test
+   fun `Rule with both groups and channels requires both to match`() = runTest {
+      insertAppAndGroupRules()
+      rulesRepository.updateRulePreferences(
+         3,
+         RuleOption.conditionNotificationChannels setTo setOf("immediately"),
+      )
+
+      resolver.resolveRules(groupedNotification(group = "high")).preferences[RuleOption.masterSwitch] shouldBe
+         MasterSwitch.MUTE
+      resolver.resolveRules(groupedNotification(group = "high", channel = "later"))
+         .preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.SHOW
+      resolver.resolveRules(groupedNotification(group = "low")).preferences[RuleOption.masterSwitch] shouldBe
+         MasterSwitch.SHOW
+   }
+
+   @Test
+   fun `The deciding master switch rule is the last matching rule that sets one`() = runTest {
+      insertAppAndGroupRules()
+
+      resolver.resolveRules(groupedNotification(group = "high")).masterSwitchRule shouldBe MasterSwitchRule.ChannelGroup
+      resolver.resolveRules(groupedNotification(group = "low")).masterSwitchRule shouldBe MasterSwitchRule.App
+      resolver.resolveRules(groupedNotification(group = "low").copy(pkg = "com.other")).masterSwitchRule shouldBe
+         MasterSwitchRule.Default
+
+      rulesRepository.insert("Channel")
+      rulesRepository.updateRulePreferences(
+         4,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannels setTo setOf("immediately"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE
+      )
+      resolver.resolveRules(groupedNotification(group = "high")).masterSwitchRule shouldBe MasterSwitchRule.Channel
+   }
+
+   @Test
+   fun `A later rule that doesn't set the master switch doesn't decide it`() = runTest {
+      insertAppAndGroupRules()
+      rulesRepository.insert("Vibration only")
+      rulesRepository.updateRulePreferences(
+         4,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannels setTo setOf("immediately"),
+         RuleOption.vibrationPattern setTo "100",
+      )
+
+      resolver.resolveRules(groupedNotification(group = "high")).masterSwitchRule shouldBe MasterSwitchRule.ChannelGroup
+   }
+
+   @Test
+   fun `Rules with other conditions decide the master switch by name`() = runTest {
+      insertAppAndGroupRules()
+      rulesRepository.insert("Two channels")
+      rulesRepository.insert("Spam filter")
+      rulesRepository.updateRulePreferences(
+         4,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannels setTo setOf("immediately", "later"),
+         RuleOption.masterSwitch setTo MasterSwitch.MUTE
+      )
+
+      resolver.resolveRules(groupedNotification(group = null)).masterSwitchRule shouldBe
+         MasterSwitchRule.Named("Two channels")
+
+      rulesRepository.updateRulePreferences(
+         5,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionWhitelistRegexes setTo setOf("Title"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE
+      )
+      resolver.resolveRules(groupedNotification(group = null)).masterSwitchRule shouldBe
+         MasterSwitchRule.Named("Spam filter")
+   }
+
+   private suspend fun insertAppAndGroupRules() {
+      rulesRepository.insert("Default Rule")
+      rulesRepository.insert("App")
+      rulesRepository.insert("Group")
+      rulesRepository.updateRulePreferences(RULE_ID_DEFAULT_SETTINGS, RuleOption.masterSwitch setTo MasterSwitch.HIDE)
+      rulesRepository.updateRulePreferences(
+         2,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.masterSwitch setTo MasterSwitch.SHOW
+      )
+      rulesRepository.updateRulePreferences(
+         3,
+         RuleOption.conditionAppPackage setTo "com.app",
+         RuleOption.conditionNotificationChannelGroups setTo setOf("high"),
+         RuleOption.masterSwitch setTo MasterSwitch.MUTE
+      )
+   }
+
+   private fun groupedNotification(group: String?, channel: String = "immediately") = ParsedNotification(
+      "key",
+      "com.app",
+      "Title",
+      "sTitle",
+      "Body",
+      Instant.ofEpochSecond(1_767_554_305),
+      channel = channel,
+      channelGroup = group,
+   )
 }

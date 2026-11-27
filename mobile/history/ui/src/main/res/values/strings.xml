@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="active_rules">Active rules:</string>
-    <string name="default_rule">Default Settings</string>
+    <string name="default_rule">Default rule</string>
     <string name="history_notification_muted">Notification was shown, but muted. Reason: %1$s</string>
     <string name="history_notification_hidden">Notification was not shown. Reason: %1$s</string>
     <string name="history_notification_shown">Notification was shown on the watch normally</string>
+    <string name="history_channel">Channel: %1$s</string>
+    <string name="history_group">Group: %1$s</string>
+    <string name="create_rule">Create a rule</string>
+    <string name="silence_channel">Mute this channel</string>
+    <string name="hide_channel">Hide this channel</string>
+    <string name="silence_group">Mute this group</string>
+    <string name="hide_group">Hide this group</string>
+    <string name="silence_app">Mute this app</string>
+    <string name="hide_app">Hide this app</string>
+    <string name="confirm_mute_channel">Mute channel ‘%1$s’?</string>
+    <string name="confirm_hide_channel">Hide channel ‘%1$s’?</string>
+    <string name="confirm_unmute_channel">Unmute channel ‘%1$s’?</string>
+    <string name="confirm_unhide_channel">Unhide channel ‘%1$s’?</string>
+    <string name="confirm_mute_group">Mute group ‘%1$s’?</string>
+    <string name="confirm_hide_group">Hide group ‘%1$s’?</string>
+    <string name="confirm_unmute_group">Unmute group ‘%1$s’?</string>
+    <string name="confirm_unhide_group">Unhide group ‘%1$s’?</string>
+    <string name="confirm_mute_app">Mute %1$s?</string>
+    <string name="confirm_hide_app">Hide %1$s?</string>
+    <string name="confirm_unmute_app">Unmute %1$s?</string>
+    <string name="confirm_unhide_app">Unhide %1$s?</string>
 </resources>

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,11 +25,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,19 +46,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.airbnb.android.showkase.annotation.ShowkaseComposable
 import com.matejdro.pebblenotificationcenter.navigation.keys.OnboardingKey
 import com.matejdro.pebblenotificationcenter.navigation.keys.ToolsScreenKey
-import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
-import com.matejdro.pebblenotificationcenter.rules.keys.PreferenceKeyWithDefault
-import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.tools.ui.debug.TestAppLook
 import com.matejdro.pebblenotificationcenter.tools.ui.debug.TestNotifications
 import com.matejdro.pebblenotificationcenter.tools.ui.debug.TestType
-import com.matejdro.pebblenotificationcenter.tools.ui.dialogs.ActionOrderListScreenKey
 import com.matejdro.pebblenotificationcenter.ui.components.ErrorAlertDialog
 import com.matejdro.pebblenotificationcenter.ui.components.ProgressErrorSuccessScaffold
 import com.matejdro.pebblenotificationcenter.ui.debugging.FullScreenPreviews
@@ -75,7 +65,6 @@ import si.inova.kotlinova.navigation.instructions.navigateTo
 import si.inova.kotlinova.navigation.navigator.Navigator
 import si.inova.kotlinova.navigation.screens.InjectNavigationScreen
 import si.inova.kotlinova.navigation.screens.Screen
-import com.matejdro.pebblenotificationcenter.sharedresources.R as sharedR
 
 @InjectNavigationScreen
 @ContributesScreenBinding
@@ -100,13 +89,6 @@ class ToolsScreen(
             openPermissions = { navigator.navigateTo(OnboardingKey) },
             startLogSaving = viewModel::getLogs,
             notifyLogIntentSent = viewModel::resetLog,
-            openActionOrderDialog = {
-               navigator.navigateTo(ActionOrderListScreenKey)
-            },
-            updatePreference = { prefKey, value ->
-               @Suppress("UNCHECKED_CAST")
-               viewModel.updatePreference(prefKey as PreferenceKeyWithDefault<Any?>, value)
-            }
          )
       }
    }
@@ -119,8 +101,6 @@ private fun ToolsScreenContent(
    openPermissions: () -> Unit,
    startLogSaving: () -> Unit,
    notifyLogIntentSent: () -> Unit,
-   openActionOrderDialog: () -> Unit,
-   updatePreference: (PreferenceKeyWithDefault<*>, Any?) -> Unit,
 ) {
    val context = LocalContext.current
    LazyColumn(
@@ -136,47 +116,6 @@ private fun ToolsScreenContent(
                .padding(horizontal = 4.dp)
                .semantics { heading() },
          )
-      }
-
-      item {
-         ToolsCard("Quick switches", "Temporary, for when you need quiet") {
-            ToolSwitch(
-               title = stringResource(sharedR.string.setting_mute_watch),
-               description = stringResource(sharedR.string.setting_mute_watch_description),
-               checked = state.preferences[GlobalPreferenceKeys.muteWatch],
-               onCheckedChange = { updatePreference(GlobalPreferenceKeys.muteWatch, it) },
-            )
-            ToolSwitch(
-               title = stringResource(sharedR.string.setting_mute_phone),
-               description = stringResource(sharedR.string.setting_mute_phone_description),
-               checked = state.preferences[GlobalPreferenceKeys.mutePhone],
-               onCheckedChange = { updatePreference(GlobalPreferenceKeys.mutePhone, it) },
-            )
-         }
-      }
-
-      item {
-         ToolsCard("More options", null) {
-            ToolSwitch(
-               title = stringResource(R.string.setting_notify_on_reconnect),
-               description = stringResource(R.string.setting_notify_on_reconnect_description),
-               checked = state.preferences[GlobalPreferenceKeys.notifyOnReconnect],
-               onCheckedChange = { updatePreference(GlobalPreferenceKeys.notifyOnReconnect, it) },
-            )
-            ToolSwitch(
-               title = stringResource(R.string.setting_messaging_style_chronological),
-               description = stringResource(R.string.setting_messaging_style_chronological_description),
-               checked = state.preferences[GlobalPreferenceKeys.showMessagingStyleChronologically],
-               onCheckedChange = { updatePreference(GlobalPreferenceKeys.showMessagingStyleChronologically, it) },
-            )
-            ListItem(
-               headlineContent = { Text(stringResource(R.string.setting_action_order)) },
-               supportingContent = { Text(stringResource(R.string.setting_action_order_description)) },
-               trailingContent = { Text("›", style = MaterialTheme.typography.titleLarge) },
-               colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-               modifier = Modifier.clickable(onClick = openActionOrderDialog),
-            )
-         }
       }
 
       item {
@@ -364,17 +303,6 @@ private fun ToolsCard(title: String, subtitle: String?, content: @Composable Col
 }
 
 @Composable
-private fun ToolSwitch(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-   ListItem(
-      headlineContent = { Text(title) },
-      supportingContent = { Text(description) },
-      trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
-      colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-      modifier = Modifier.clickable { onCheckedChange(!checked) },
-   )
-}
-
-@Composable
 private fun ToolButton(onClick: () -> Unit, icon: Int, text: Int) {
    FilledTonalButton(onClick = onClick, Modifier.sizeIn(minHeight = 48.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -412,13 +340,11 @@ private const val SOURCE_URL = "https://github.com/TomBolger/NotificationSync"
 internal fun ToolsScreenPreview() {
    PreviewTheme {
       ToolsScreenContent(
-         state = ToolsState("1.0.0-alpha07", emptyPreferences()),
+         state = ToolsState("1.0.0-alpha07"),
          loggingTransmissionState = Outcome.Success(null),
          openPermissions = {},
          startLogSaving = {},
          notifyLogIntentSent = {},
-         openActionOrderDialog = {},
-         updatePreference = { _, _ -> },
       )
    }
 }
