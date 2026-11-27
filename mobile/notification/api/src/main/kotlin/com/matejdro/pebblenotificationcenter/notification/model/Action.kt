@@ -75,9 +75,33 @@ sealed interface Action {
    data class PauseApp(override val title: String, override val id: UByte) : Action
    data class PauseConversation(override val title: String, override val id: UByte) : Action
    data class SilenceApp(override val title: String, override val id: UByte) : Action
+   data class MuteChannel(
+      override val title: String,
+      override val id: UByte,
+      val channelId: String,
+      val channelName: String,
+      val muted: Boolean,
+   ) : Action
+
+   data class HideChannel(override val title: String, override val id: UByte, val channelId: String, val channelName: String) :
+      Action
+
+   /** Opens a submenu with the enabled [isInMuteMenu] actions, when more than one is enabled. */
+   data class MuteMenu(override val title: String, override val id: UByte) : Action
 
    data class Snooze(override val title: String, override val id: UByte) : Action
    data class ShowImage(override val title: String, override val id: UByte) : Action
 
    data class TaskerTask(override val title: String, override val id: UByte) : Action
 }
+
+/** The actions grouped into the "Mute & hide" submenu, in their fixed order there. */
+val MUTE_MENU_ORDER = listOf(
+   Action.PauseApp::class,
+   Action.PauseConversation::class,
+   Action.MuteChannel::class,
+   Action.HideChannel::class,
+   Action.SilenceApp::class,
+)
+
+fun Action.isInMuteMenu(): Boolean = this::class in MUTE_MENU_ORDER

@@ -11,6 +11,14 @@
     <string name="unpause_app_named">Unmute %1$s</string>
     <string name="pause_conversation">Mute updates/thread</string>
     <string name="unpause_conversation">Unmute updates/thread</string>
+    <string name="mute_channel">Mute channel</string>
+    <string name="mute_channel_named">Mute channel (%1$s)</string>
+    <string name="unmute_channel_named">Unmute channel (%1$s)</string>
+    <string name="hide_channel">Hide channel</string>
+    <string name="hide_channel_named">Hide channel (%1$s)</string>
+    <string name="hide_channel_confirm">Yes, hide ‘%1$s’</string>
+    <string name="cancel">Cancel</string>
+    <string name="mute_menu">Mute &amp; hide</string>
     <string name="other_actions">Apps\' own actions (Reply, Archive…) go here</string>
     <string name="app_suffix">%1$s (App)</string>
     <string name="app_suffix_named">%1$s (%2$s)</string>

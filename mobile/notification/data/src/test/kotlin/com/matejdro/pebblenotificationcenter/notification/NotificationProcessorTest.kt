@@ -5,6 +5,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import com.matejdro.pebblenotificationcenter.FakeNotificationServiceController
 import com.matejdro.pebblenotificationcenter.bluetooth.FakeWatchSyncer
 import com.matejdro.pebblenotificationcenter.bluetooth.FakeWatchappOpenController
 import com.matejdro.pebblenotificationcenter.common.test.InMemoryDataStore
@@ -12,6 +13,7 @@ import com.matejdro.pebblenotificationcenter.notification.history.FakeHistoryIns
 import com.matejdro.pebblenotificationcenter.notification.history.HideReason
 import com.matejdro.pebblenotificationcenter.notification.history.MuteReason
 import com.matejdro.pebblenotificationcenter.notification.model.Action
+import com.matejdro.pebblenotificationcenter.notification.model.LightNotificationChannel
 import com.matejdro.pebblenotificationcenter.notification.model.NativeAction
 import com.matejdro.pebblenotificationcenter.notification.model.ParsedNotification
 import com.matejdro.pebblenotificationcenter.notification.model.PauseStatus
@@ -57,6 +59,8 @@ class NotificationProcessorTest {
 
    private val pauseController = FakePauseController()
 
+   private val serviceController = FakeNotificationServiceController()
+
    private val historyInserter = FakeHistoryInserter()
 
    private val phoneStateDetector = FakePhoneStateDetector()
@@ -73,6 +77,7 @@ class NotificationProcessorTest {
       historyInserter,
       phoneStateDetector,
       DefaultCoroutineScope(processorCoroutineScope.backgroundScope.coroutineContext),
+      serviceController,
       androidVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM
    )
 
@@ -92,6 +97,10 @@ class NotificationProcessorTest {
       context.resources.putString(R.string.show_image, "Show image")
       context.resources.putString(R.string.silence_app, "Always mute app")
       context.resources.putString(R.string.silence_app_named) { "Always mute ${it.elementAt(0)}" }
+      context.resources.putString(R.string.mute_menu, "Mute & hide")
+      context.resources.putString(R.string.mute_channel_named) { "Mute channel (${it.elementAt(0)})" }
+      context.resources.putString(R.string.unmute_channel_named) { "Unmute channel (${it.elementAt(0)})" }
+      context.resources.putString(R.string.hide_channel_named) { "Hide channel (${it.elementAt(0)})" }
 
       runBlocking {
          rulesRepository.insert("Default Rule")
@@ -375,6 +384,7 @@ class NotificationProcessorTest {
          Action.PauseApp("Mute Title for now", 3u),
          Action.PauseConversation("Mute updates/thread", 4u),
          Action.SilenceApp("Always mute Title", 5u),
+         Action.MuteMenu("Mute & hide", 6u),
       )
    }
 
@@ -468,6 +478,7 @@ class NotificationProcessorTest {
          isSilent = true,
          channel = "messages",
       )
+      serviceController.putNotificationChannels("com.microsoft.teams", emptyList())
 
       processor.onNotificationPosted(notification)
 
@@ -496,6 +507,7 @@ class NotificationProcessorTest {
          isSilent = true,
          channel = "messages",
       )
+      serviceController.putNotificationChannels("com.microsoft.teams", emptyList())
 
       processor.onNotificationPosted(notification)
 
@@ -1629,12 +1641,71 @@ class NotificationProcessorTest {
          Action.PauseApp("Mute app for now", 3u),
          Action.PauseConversation("Mute updates/thread", 4u),
          Action.SilenceApp("Always mute app", 5u),
+         Action.MuteMenu("Mute & hide", 6u),
       )
 
       pauseController.pauseStatuses[notification] = PauseStatus(app = true)
       processor.notifyPackagePauseStatusChanged("com.app")
 
       processor.getNotification(1)?.actions.orEmpty().shouldContain(Action.PauseApp("Unmute app", 3u))
+   }
+
+   @Test
+   fun `A notification with a channel gets mute and hide channel actions named after the channel`() = runTest {
+      serviceController.putNotificationChannels("com.app", listOf(LightNotificationChannel("chat", "Chats")))
+      val notification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "sTitle",
+         "Body",
+         Instant.ofEpochSecond(1_767_554_305),
+         channel = "chat",
+      )
+
+      processor.onNotificationPosted(notification)
+
+      processor.getNotification(1)?.actions.orEmpty()
+         .shouldContain(Action.MuteChannel("Mute channel (Chats)", 6u, "chat", "Chats", muted = false))
+         .shouldContain(Action.HideChannel("Hide channel (Chats)", 7u, "chat", "Chats"))
+   }
+
+   @Test
+   fun `Mute channel reads Unmute when the channel's rule mutes it, with the id as the name of an unknown channel`() =
+      runTest {
+         serviceController.putNotificationChannels("com.app", emptyList())
+         val ruleId = rulesRepository.insert("Title: chat")
+         rulesRepository.updateRulePreferences(
+            ruleId,
+            RuleOption.conditionAppPackage setTo "com.app",
+            RuleOption.conditionNotificationChannels setTo setOf("chat"),
+            RuleOption.masterSwitch setTo MasterSwitch.MUTE,
+         )
+         val notification = ParsedNotification(
+            "key",
+            "com.app",
+            "Title",
+            "sTitle",
+            "Body",
+            Instant.ofEpochSecond(1_767_554_305),
+            channel = "chat",
+         )
+
+         processor.onNotificationPosted(notification)
+
+         processor.getNotification(1)?.actions.orEmpty()
+            .filterIsInstance<Action.MuteChannel>()
+            .shouldContainExactly(Action.MuteChannel("Unmute channel (chat)", 5u, "chat", "chat", muted = true))
+      }
+
+   @Test
+   fun `A notification without a channel gets no channel actions`() = runTest {
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+
+      processor.onNotificationPosted(notification)
+
+      processor.getNotification(1)?.actions.orEmpty()
+         .none { it is Action.MuteChannel || it is Action.HideChannel } shouldBe true
    }
 
    @Test
@@ -1718,6 +1789,7 @@ class NotificationProcessorTest {
          historyInserter,
          phoneStateDetector,
          DefaultCoroutineScope(this.backgroundScope.coroutineContext),
+         serviceController,
          androidVersion = Build.VERSION_CODES.N,
       )
 
@@ -1739,6 +1811,7 @@ class NotificationProcessorTest {
          Action.PauseApp("Mute Title for now", 2u),
          Action.PauseConversation("Mute updates/thread", 3u),
          Action.SilenceApp("Always mute Title", 4u),
+         Action.MuteMenu("Mute & hide", 5u),
       )
    }
 
@@ -1990,6 +2063,7 @@ class NotificationProcessorTest {
          historyInserter,
          phoneStateDetector,
          DefaultCoroutineScope(processorCoroutineScope.backgroundScope.coroutineContext),
+         serviceController,
          androidVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM
       )
       restarted.onActiveNotificationsResynced(listOf(notification))

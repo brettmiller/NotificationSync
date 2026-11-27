@@ -6,7 +6,7 @@ class FakeSubmenuActionHandler : SubmenuActionHandler {
    val handledActions = mutableListOf<HandledAction>()
    var returnValue: Boolean = true
 
-   override fun handleSubmenuAction(
+   override suspend fun handleSubmenuAction(
       notificationId: UByte,
       menu: SubmenuType,
       index: Int,
