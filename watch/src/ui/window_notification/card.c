@@ -296,7 +296,7 @@ int16_t card_top_bar_height(void)
 
 static GFont top_bar_font(void)
 {
-    return card_gothic(top_bar_points(), false);
+    return card_gothic(top_bar_points(), true);
 }
 
 int16_t card_top_height(void)
@@ -360,6 +360,40 @@ static int16_t text_height(const char* text, const GFont font, const int16_t wid
     }
     return graphics_text_layout_get_content_size(text, font, GRect(0, 0, width, 4000), mode,
                                                  CARD_TEXT_ALIGNMENT).h;
+}
+
+static int16_t line_pitch(const GFont font)
+{
+    const GRect box = GRect(0, 0, 200, 400);
+    return graphics_text_layout_get_content_size("A\nA", font, box, GTextOverflowModeWordWrap, GTextAlignmentLeft).h -
+        graphics_text_layout_get_content_size("A", font, box, GTextOverflowModeWordWrap, GTextAlignmentLeft).h;
+}
+
+static int16_t line_edge(const int16_t y, const int16_t top, const int16_t height, const GFont font, const bool after)
+{
+    const int16_t pitch = line_pitch(font);
+    // Gothic draws each line's ink from about 3/10 of the way down its box to a few px past its bottom; cutting
+    // there falls in the blank between two lines at every size (measured on 18 to 36, bold and regular).
+    const int16_t first = top + pitch * 3 / 10;
+    const int16_t last = first + height;
+    if (height <= 0 || y <= first || y >= last)
+    {
+        return y;
+    }
+    const int16_t start = first + (y - first) / pitch * pitch;
+    if (start == y || !after)
+    {
+        return start;
+    }
+    return start + pitch < last ? start + pitch : last;
+}
+
+int16_t card_line_edge(const CardMetrics* metrics, const int16_t y, const bool after)
+{
+    const int16_t header_top = card_top_height() + HEADER_TOP_GAP;
+    const int16_t body_top = header_top + metrics->header_height + 3;
+    const int16_t snapped = line_edge(y, header_top, metrics->header_height, header_font(), after);
+    return snapped != y ? snapped : line_edge(y, body_top, metrics->body_height, body_font(), after);
 }
 
 void card_format_since(char* buffer, const size_t size, const time_t timestamp)
