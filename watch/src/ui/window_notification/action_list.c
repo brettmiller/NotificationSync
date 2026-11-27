@@ -28,6 +28,12 @@ static uint16_t selected_action_index;
 static uint8_t sent_notification_id;
 static uint8_t sent_action_id;
 static uint8_t sent_menu_id;
+static uint16_t sent_index;
+// Row of the main menu that opened the submenu on screen, so Back returns to it.
+static uint16_t main_opener_index;
+// Only the answer to an action the user chose may open a submenu; Back or leaving the menu cancels that.
+static bool submenu_expected;
+static bool closing_by_app;
 
 static void send_notification_voice(void);
 static void confirm_action(uint8_t notification_id, uint8_t action_id, uint8_t menu_id, const char* text);
@@ -71,7 +77,28 @@ static void close_current_menu(const bool animated)
         return;
     }
 
+    closing_by_app = true;
     action_menu_close(action_menu, animated);
+}
+
+static void forget_pending_submenu(void)
+{
+    submenu_expected = false;
+    window_notification_data.open_menu_on_success = 0;
+}
+
+/** Back from a submenu shows the main menu again, on the row that opened it. False on the main menu. */
+static bool go_up_a_level(void)
+{
+    forget_pending_submenu();
+    if (window_notification_data.currently_displayed_menu_id == 0 || action_send_in_progress)
+    {
+        return false;
+    }
+
+    window_notification_data.currently_displayed_menu_id = 0;
+    selected_action_index = main_opener_index;
+    return true;
 }
 
 static void on_action_menu_closed(ActionMenu* menu, const ActionMenuItem* performed_action, void* context)
@@ -82,12 +109,20 @@ static void on_action_menu_closed(ActionMenu* menu, const ActionMenuItem* perfor
         action_menu_hierarchy_destroy(root_level, NULL, NULL);
     }
 
+    const bool backed_out = performed_action == NULL && !closing_by_app;
+    closing_by_app = false;
     if (action_menu == menu)
     {
         // The app owns touch everywhere else (raw subscription); the system menu only while it is up.
         app_touch_navigation_enable(false);
         action_menu = NULL;
         window_notification_data.menu_displayed = false;
+        if (backed_out && go_up_a_level())
+        {
+            window_notification_action_list_show();
+            return;
+        }
+        selected_action_index = 0;
         window_notification_ui_on_menu_closed();
     }
 }
@@ -101,9 +136,9 @@ static void on_sending_finished(const bool success)
         {
             window_notification_data.currently_displayed_menu_id = window_notification_data.open_menu_on_success;
             window_notification_data.open_menu_on_success = 0;
+            selected_action_index = 0;
             if (inline_action_layer != NULL)
             {
-                selected_action_index = 0;
                 layer_mark_dirty(inline_action_layer);
                 return;
             }
@@ -150,6 +185,7 @@ static void action_selected(ActionMenu* menu, const ActionMenuItem* item, void* 
         vibes_double_pulse();
         return;
     }
+    selected_action_index = data - action_data;
 
     if (data->voice)
     {
@@ -162,6 +198,25 @@ static void action_selected(ActionMenu* menu, const ActionMenuItem* item, void* 
     }
 
     confirm_action(window_notification_data.currently_selected_bucket, data->action_id, data->menu_id, NULL);
+}
+
+// shortcut: the SDK has no setter for the row an ActionMenuLevel opens on. This is the head of the firmware's
+// struct (the same in Pebble 4.x and PebbleOS); the counts are checked first, so a different layout is left alone.
+typedef struct
+{
+    void* parent_level;
+    uint16_t max_items;
+    uint16_t num_items;
+    unsigned default_selected_item;
+} ActionMenuLevelHead;
+
+static void select_level_row(ActionMenuLevel* level, const uint16_t count, const uint16_t row)
+{
+    ActionMenuLevelHead* head = (ActionMenuLevelHead*)level;
+    if (row < count && head->max_items == count && head->num_items == count)
+    {
+        head->default_selected_item = row;
+    }
 }
 
 static bool should_use_menu_layer_actions(void)
@@ -296,6 +351,7 @@ void window_notification_action_list_deinit()
         action_retry_timer = NULL;
         action_send_in_progress = false;
     }
+    forget_pending_submenu();
     close_current_menu(false);
 
     if (action_menu != NULL)
@@ -337,6 +393,7 @@ void window_notification_action_list_show()
 
     if (action_menu != NULL)
     {
+        closing_by_app = true;
         action_menu_close(action_menu, false);
         action_menu = NULL;
     }
@@ -365,6 +422,8 @@ void window_notification_action_list_show()
         }
     }
 
+    select_level_row(root_level, num_actions, selected_action_index);
+
     ActionMenuConfig config = {
         .root_level = root_level,
         .context = NULL,
@@ -392,7 +451,18 @@ void window_notification_action_list_show()
 
 void window_notification_action_list_hide()
 {
+    forget_pending_submenu();
     close_current_menu(true);
+}
+
+void window_notification_action_list_back()
+{
+    if (inline_action_layer != NULL && go_up_a_level())
+    {
+        layer_mark_dirty(inline_action_layer);
+        return;
+    }
+    window_notification_action_list_hide();
 }
 
 void window_notification_action_list_move_up()
@@ -485,6 +555,8 @@ static void confirm_action(const uint8_t notification_id, const uint8_t action_i
     sent_notification_id = notification_id;
     sent_action_id = action_id;
     sent_menu_id = menu_id;
+    sent_index = selected_action_index;
+    submenu_expected = true;
     action_has_text = text != NULL;
     if (action_has_text)
     {
@@ -580,9 +652,14 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
     }
 
     const uint8_t target_bucket = data[0];
-    if (window_notification_data.currently_selected_bucket != target_bucket)
+    if (window_notification_data.currently_selected_bucket != target_bucket || !submenu_expected)
     {
         return;
+    }
+    submenu_expected = false;
+    if (sent_menu_id == 0)
+    {
+        main_opener_index = sent_index;
     }
 
     const uint8_t menu_id = data[1];
@@ -626,6 +703,7 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
     else
     {
         window_notification_data.currently_displayed_menu_id = menu_id;
+        selected_action_index = 0;
         window_notification_action_list_show();
     }
 }
