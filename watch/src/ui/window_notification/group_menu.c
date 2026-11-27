@@ -94,7 +94,7 @@ static void draw_header(GContext* ctx, const Layer* cell_layer, uint16_t section
     (void)section;
     (void)context;
     const GRect bounds = layer_get_bounds(cell_layer);
-    graphics_context_set_text_color(ctx, theme_secondary());
+    graphics_context_set_text_color(ctx, theme_fg());
     graphics_draw_text(ctx, header, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
                        GRect(TEXT_INSET, 1, bounds.size.w - 2 * TEXT_INSET, HEADER_HEIGHT),
                        GTextOverflowModeTrailingEllipsis, PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft),
