@@ -43,6 +43,8 @@ static uint16_t parent_opener_index;
 static uint8_t main_opener_action_id;
 // Row selected when the awaited submenu appears: the opener when Back asked the phone for a menu again.
 static uint16_t submenu_row;
+// The send in flight is Back asking the phone for the parent submenu again; if it fails, Back lands on the main menu.
+static bool rerequesting_parent_menu;
 
 static void send_notification_voice(void);
 static void show_selected_row(void);
@@ -85,6 +87,7 @@ static void forget_pending_submenu(void)
 {
     submenu_expected = false;
     window_notification_data.open_menu_on_success = 0;
+    rerequesting_parent_menu = false;
 }
 
 /** Back from a submenu shows the main menu again, on the row that opened it. False on the main menu. */
@@ -102,6 +105,7 @@ static bool go_up_a_level(void)
         confirm_action(window_notification_data.currently_selected_bucket, main_opener_action_id, 0, NULL);
         sent_index = main_opener_index;
         submenu_row = parent_opener_index;
+        rerequesting_parent_menu = true;
         return true;
     }
 
@@ -110,11 +114,33 @@ static bool go_up_a_level(void)
     return true;
 }
 
+static void on_send_failed(void)
+{
+    action_send_in_progress = false;
+    vibes_double_pulse();
+    if (!rerequesting_parent_menu)
+    {
+        return;
+    }
+
+    // Without the phone the parent submenu can't come back; staying would trap Back here.
+    forget_pending_submenu();
+    parent_menu_id = 0;
+    window_notification_data.currently_displayed_menu_id = 0;
+    selected_action_index = main_opener_index;
+    if (inline_action_layer != NULL)
+    {
+        scroll_offset = 0;
+        show_selected_row();
+    }
+}
+
 static void on_sending_finished(const bool success)
 {
     action_send_in_progress = false;
     if (success)
     {
+        rerequesting_parent_menu = false;
         if (window_notification_data.open_menu_on_success != 0)
         {
             window_notification_data.currently_displayed_menu_id = window_notification_data.open_menu_on_success;
@@ -145,7 +171,7 @@ static void on_sending_finished(const bool success)
     }
     else
     {
-        vibes_double_pulse();
+        on_send_failed();
     }
 }
 
@@ -540,8 +566,7 @@ static void try_send_action(void* context)
         return;
     }
 
-    action_send_in_progress = false;
-    vibes_double_pulse();
+    on_send_failed();
 }
 
 static bool is_dismiss_action(const uint8_t action_id, const uint8_t menu_id)
