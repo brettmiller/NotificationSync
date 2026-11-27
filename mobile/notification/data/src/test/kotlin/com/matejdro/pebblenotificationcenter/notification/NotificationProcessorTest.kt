@@ -1014,6 +1014,7 @@ class NotificationProcessorTest {
          Instant.ofEpochSecond(1_767_554_305),
          channel = "index_action"
       )
+      serviceController.putNotificationChannels("coredevices.coreapp", emptyList())
 
       processor.onNotificationPosted(notification)
 
