@@ -96,15 +96,17 @@ int main(void)
     on_timer(NULL);
     read_callback(true);
     assert(mark_read_count==0);
-    // Top bit of an action id marks a dismiss-type action; it is stored as a flag, the id without it.
-    const uint8_t flagged[]={3, 0x80,'D',0, 0x81,'W',0, 0x02,'R',0, 0,0};
+    // Top bit of an action id marks a dismiss-type action, the next one an action that opens a submenu; both are
+    // stored as flags, the id without them.
+    const uint8_t flagged[]={4, 0x80,'D',0, 0x81,'W',0, 0x02,'R',0, 0x43,'S',0, 0,0};
     Action parsed[MAX_NOTIFICATION_ACTIONS];
     uint8_t parsed_count=0;
     assert(parse_actions_and_icon(flagged,sizeof(flagged),0,parsed,&parsed_count)==sizeof(flagged));
-    assert(parsed_count==3);
-    assert(parsed[0].id==0 && parsed[0].dismisses);
+    assert(parsed_count==4);
+    assert(parsed[0].id==0 && parsed[0].dismisses && !parsed[0].opens_menu);
     assert(parsed[1].id==1 && parsed[1].dismisses);
-    assert(parsed[2].id==2 && !parsed[2].dismisses);
+    assert(parsed[2].id==2 && !parsed[2].dismisses && !parsed[2].opens_menu);
+    assert(parsed[3].id==3 && !parsed[3].dismisses && parsed[3].opens_menu);
 
     // Action titles: 40 bytes arrive whole; a longer one is cut at a character boundary and ends in "...".
     reset_fixture();
@@ -126,5 +128,5 @@ int main(void)
     assert(strlen(cut.text) == MAX_NOTIFICATION_ACTION_TEXT - 2);
     assert(strcmp(cut.text + MAX_NOTIFICATION_ACTION_TEXT - 5, "...") == 0);
     assert(cut.text[MAX_NOTIFICATION_ACTION_TEXT - 6] == 'b');
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, dismiss flags, action titles.");
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, dismiss and submenu flags, action titles.");
 }

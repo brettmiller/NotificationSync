@@ -46,6 +46,9 @@ bool window_notification_ui_is_popup_session(void);
 /** Something that can interrupt (the action menu) closed; deferred work may run now. */
 void window_notification_ui_on_menu_closed(void);
 
+/** The list's caret: pointing down when open, right otherwise. Fills with the context's fill colour. */
+void window_notification_draw_caret(GContext* ctx, GPoint center, bool open);
+
 GColor window_notification_ui_get_primary_color();
 
 /** Bucket of the alert the user has not acknowledged yet (for periodic reminder vibration), or 0. */

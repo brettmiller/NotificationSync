@@ -348,9 +348,10 @@ static size_t parse_actions_and_icon(const uint8_t* data, const size_t data_size
         if (stored < MAX_NOTIFICATION_ACTIONS)
         {
             action_set_text(&actions[stored], &data[position], length);
-            actions[stored].id = action_id & 0x7F;
+            actions[stored].id = action_id & 0x3F;
             actions[stored].voice = false;
             actions[stored].dismisses = (action_id & 0x80) != 0;
+            actions[stored].opens_menu = (action_id & 0x40) != 0;
             stored++;
         }
         position += length + 1;
