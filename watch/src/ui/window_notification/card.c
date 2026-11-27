@@ -295,7 +295,7 @@ int16_t card_top_bar_height(void)
 
 static GFont top_bar_font(void)
 {
-    return card_gothic(top_bar_points(), false);
+    return card_gothic(top_bar_points(), true);
 }
 
 int16_t card_top_height(void)
