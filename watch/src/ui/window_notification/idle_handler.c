@@ -80,8 +80,10 @@ bool notification_vibration_allowed(void)
     }
 
     // shortcut: wall clock (apps get no uptime ticks), so a clock change can shorten or skip one holdoff.
+    time_t seconds;
     uint16_t ms;
-    const uint32_t now_ms = (uint32_t)time_ms(NULL, &ms) * 1000 + ms;
+    time_ms(&seconds, &ms);
+    const uint32_t now_ms = (uint32_t)seconds * 1000 + ms;
     // Unsigned wrap: a clock set backwards gives a huge elapsed, so it vibrates rather than going silent.
     if (now_ms - last_notification_vibration_ms < NOTIFICATION_VIBRATION_HOLDOFF_MS)
     {
