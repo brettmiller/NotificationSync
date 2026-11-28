@@ -538,11 +538,6 @@ void window_notification_draw_caret(GContext* ctx, const GPoint center, const bo
 /** Section, category or opened stack: a small caption with a caret, and the count when closed. */
 #define HEADER_INDENT_STEP PBL_IF_ROUND_ELSE(14, 10)
 
-static bool row_is_header(const ListRow* row)
-{
-    return row != NULL && (row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded));
-}
-
 static int16_t header_depth(const ListRow* row)
 {
     return (row->group >= GROUP_SUGGESTED ? 1 : 0) + (row->kind == ROW_STACK ? 1 : 0);
@@ -551,6 +546,11 @@ static int16_t header_depth(const ListRow* row)
 #if PBL_ROUND
 static int16_t row_height_at(int16_t index);
 static int32_t isqrt(int32_t value);
+
+static bool row_is_header(const ListRow* row)
+{
+    return row != NULL && (row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded));
+}
 
 /** The rim's distance from the left edge for a row at this height on screen (at its end nearer the rim). */
 static int16_t rim_for_screen_row(const int16_t screen_top, const int16_t height)
