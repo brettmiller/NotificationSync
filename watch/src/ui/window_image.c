@@ -3,6 +3,7 @@
 #include "commons/bytes.h"
 
 static uint8_t* bitmap_data = NULL;
+static size_t bitmap_data_size = 0;
 static size_t bitmap_data_position = 0;
 static GBitmap* bitmap = NULL;
 static Layer* drawing_layer = NULL;
@@ -55,12 +56,15 @@ static void window_unload(Window* window)
         gbitmap_destroy(bitmap);
         bitmap = NULL;
     }
+    // Back mid-transfer: drop the partial picture so the remaining packets are ignored
+    free(bitmap_data);
+    bitmap_data = NULL;
+    bitmap_data_size = 0;
+    bitmap_data_position = 0;
     window_destroy(window);
     drawing_layer = NULL;
 }
 
-
-static size_t bitmap_data_size = 0;
 
 void window_image_show(const uint8_t* image_data, const size_t length)
 {
@@ -91,18 +95,31 @@ void window_image_show(const uint8_t* image_data, const size_t length)
             return;
         }
 
-        Window* window = window_create();
-
-        window_set_window_handlers(
-            window,
-            (WindowHandlers)
+        if (drawing_layer != NULL)
+        {
+            // Already showing a picture: reuse that window instead of stacking another one
+            if (bitmap != NULL)
             {
-                .load = window_load,
-                .unload = window_unload,
+                gbitmap_destroy(bitmap);
+                bitmap = NULL;
             }
-        );
+            layer_mark_dirty(drawing_layer);
+        }
+        else
+        {
+            Window* window = window_create();
 
-        window_stack_push(window, true);
+            window_set_window_handlers(
+                window,
+                (WindowHandlers)
+                {
+                    .load = window_load,
+                    .unload = window_unload,
+                }
+            );
+
+            window_stack_push(window, true);
+        }
     }
 
     if (bitmap_data == NULL)
@@ -131,6 +148,12 @@ void window_image_show(const uint8_t* image_data, const size_t length)
         if (drawing_layer != NULL)
         {
             layer_mark_dirty(drawing_layer);
+        }
+        else if (bitmap != NULL)
+        {
+            // Nothing left to show it in
+            gbitmap_destroy(bitmap);
+            bitmap = NULL;
         }
     }
 }
