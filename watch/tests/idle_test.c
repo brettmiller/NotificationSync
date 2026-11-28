@@ -29,7 +29,9 @@ void send_close_me() {}
 static bool fake_quiet_time;
 bool quiet_time_is_active(void) { return fake_quiet_time; }
 BatteryChargeState battery_state_service_peek(void) { return (BatteryChargeState){0}; }
-uint16_t time_ms(time_t* seconds, uint16_t* ms) { if (seconds) *seconds = 0; *ms = 0; return 0; }
+static time_t fake_seconds;
+static uint16_t fake_ms;
+uint16_t time_ms(time_t* seconds, uint16_t* ms) { if (seconds) *seconds = fake_seconds; *ms = fake_ms; return fake_ms; }
 
 // Settings bucket as the phone sends it (WatchSyncerImpl.syncPreferences).
 static void phone_sends(uint16_t popup_seconds, uint16_t manual_seconds, bool includes_manual)
@@ -80,6 +82,14 @@ int main(void)
     assert(timer_running && timer_delay == 300 * 1000); // a manual open still auto-closes
     fake_quiet_time = false;
 
-    puts("Idle regressions passed: auto-close by launch reason and Quiet Time.");
+    fake_seconds = 1700000000;
+    fake_ms = 500;
+    assert(notification_vibration_allowed());
+    fake_seconds += 1;
+    assert(!notification_vibration_allowed()); // within the 3 s buzz holdoff
+    fake_seconds += 3;
+    assert(notification_vibration_allowed());
+
+    puts("Idle regressions passed: auto-close by launch reason and Quiet Time, buzz holdoff.");
     return 0;
 }
