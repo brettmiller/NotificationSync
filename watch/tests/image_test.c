@@ -7,13 +7,9 @@ typedef struct Layer { int unused; } Layer;
 typedef struct GContext GContext;
 typedef struct GBitmap { int unused; } GBitmap;
 typedef void* GFont;
-typedef struct { int16_t x, y; } GPoint;
-typedef struct { int16_t w, h; } GSize;
-typedef struct { GPoint origin; GSize size; } GRect;
 #define GRect(x, y, w, h) ((GRect){{(x), (y)}, {(w), (h)}})
-typedef int GColor;
-#define GColorBlack 0
-#define GColorWhite 1
+#define GColorBlack ((GColor){.argb = 0xC0})
+#define GColorWhite ((GColor){.argb = 0xFF})
 #define GCornerNone 0
 #define GTextOverflowModeWordWrap 0
 #define GTextAlignmentCenter 0
@@ -39,7 +35,7 @@ GRect layer_get_bounds(Layer* layer) { (void)layer; return GRect(0, 0, 200, 228)
 GBitmap* gbitmap_create_from_png_data(const uint8_t* data, size_t size)
 { (void)data; (void)size; live_bitmaps++; return malloc(sizeof(GBitmap)); }
 void gbitmap_destroy(GBitmap* bitmap) { live_bitmaps--; free(bitmap); }
-GRect gbitmap_get_bounds(GBitmap* bitmap) { (void)bitmap; return GRect(0, 0, 1, 1); }
+GRect gbitmap_get_bounds(const GBitmap* bitmap) { (void)bitmap; return GRect(0, 0, 1, 1); }
 void vibes_double_pulse(void) {}
 void graphics_context_set_fill_color(GContext* ctx, GColor color) { (void)ctx; (void)color; }
 void graphics_context_set_text_color(GContext* ctx, GColor color) { (void)ctx; (void)color; }
