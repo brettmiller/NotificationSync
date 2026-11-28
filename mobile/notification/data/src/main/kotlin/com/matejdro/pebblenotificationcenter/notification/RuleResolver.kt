@@ -62,13 +62,14 @@ class RuleResolver(private val rulesRepository: RulesRepository) {
          return false
       }
 
-      // An invalid user pattern is ignored rather than throwing and stopping all mirroring
-      val whitelistRegexes = this[RuleOption.conditionWhitelistRegexes].mapNotNull { runCatching { Regex(it) }.getOrNull() }
+      // A rule with an invalid user pattern never matches: dropping just that pattern could widen a Hide rule to the whole app
+      val whitelistRegexes = this[RuleOption.conditionWhitelistRegexes].map { it.toRegexOrNull() ?: return false }
+      val blacklistRegexes = this[RuleOption.conditionBlacklistRegexes].map { it.toRegexOrNull() ?: return false }
+
       if (whitelistRegexes.isNotEmpty() && !whitelistRegexes.all(notification::containsRegex)) {
          return false
       }
 
-      val blacklistRegexes = this[RuleOption.conditionBlacklistRegexes].mapNotNull { runCatching { Regex(it) }.getOrNull() }
       if (blacklistRegexes.any(notification::containsRegex)) {
          return false
       }
@@ -86,6 +87,8 @@ data class ResolvedRules(
    val preferences: Preferences,
    val hasExplicitShowRule: Boolean,
 )
+
+private fun String.toRegexOrNull(): Regex? = runCatching { Regex(this) }.getOrNull()
 
 private fun ParsedNotification.containsRegex(regex: Regex): Boolean {
    return regex.containsMatchIn(title) || regex.containsMatchIn(subtitle) || regex.containsMatchIn(body)
