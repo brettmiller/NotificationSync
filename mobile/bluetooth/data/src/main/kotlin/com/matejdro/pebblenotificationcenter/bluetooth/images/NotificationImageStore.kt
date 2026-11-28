@@ -22,6 +22,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import logcat.logcat
 import java.io.File
@@ -143,12 +144,20 @@ class NotificationImageStoreImpl(
          tag = (identity.hashCode() and 0xFF).coerceAtLeast(1),
       )
       val file = File(directory, key.sha1() + ".jpg")
-      entries.remove(key)?.ready?.cancel()
+      val previous = entries.remove(key)?.ready
+      previous?.cancel()
       val ready = writerScope.async {
+         // Cancelling does not stop a running compress, and both writers use the same file
+         previous?.join()
          try {
             val bitmap = pixels() ?: return@async false
             directory.mkdirs()
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+            if (!isActive) {
+               // Forgotten or replaced while writing: don't leave the file behind
+               file.delete()
+               return@async false
+            }
             logcat { "Cached ${bitmap.width}x${bitmap.height} image for $key" }
             true
          } catch (e: CancellationException) {
