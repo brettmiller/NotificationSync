@@ -26,8 +26,11 @@ jobs:
       - name: Set the PR_NUM
         if: steps.download.outcome == 'success'
         id: pr-meta
+        shell: bash
         run: |
           pr=$(cat artifacts/results/PebbleNotificationCenter2/PebbleNotificationCenter2/pr_number.txt)
+          # The artifact comes from the PR's own (possibly fork) run, so it is untrusted
+          [[ "$pr" =~ ^[0-9]+$ ]] || { echo "Bad PR number"; exit 1; }
           echo "pr_num=$pr" > $GITHUB_OUTPUT
           echo "pr_ref=refs/pull/$pr/merge" >> $GITHUB_OUTPUT
           mkdir -p repo
