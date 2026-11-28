@@ -22,6 +22,8 @@ import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_MATCH_WATCH
 import com.matejdro.pebblenotificationcenter.rules.WATCH_TEXT_SIZE_SMALL
+import com.matejdro.pebblenotificationcenter.rules.WATCH_THEME_LIGHT
+import com.matejdro.pebblenotificationcenter.rules.WATCH_THEME_MATCH_WATCH
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -283,7 +285,7 @@ class WatchSyncerImpl(
             // Unused (were sender and message bold); kept so the bytes after them don't move.
             buffer.writeByte(0)
             buffer.writeByte(0)
-            buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchDarkMode]) 1 else 0)
+            buffer.writeByte(preferences[GlobalPreferenceKeys.watchTheme].coerceIn(WATCH_THEME_LIGHT, WATCH_THEME_MATCH_WATCH))
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchGroupSections]) 1 else 0)
             buffer.writeByte(if (preferences[GlobalPreferenceKeys.watchStackApps]) 1 else 0)
             buffer.writeUShort(preferences[GlobalPreferenceKeys.autoCloseManualSeconds].toUShort())

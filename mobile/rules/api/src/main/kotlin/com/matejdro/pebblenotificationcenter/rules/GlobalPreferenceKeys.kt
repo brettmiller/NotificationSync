@@ -46,7 +46,8 @@ object GlobalPreferenceKeys {
    val watchTextSize = IntPreferenceKeyWithDefault("watch_content_size", WATCH_TEXT_SIZE_MATCH_WATCH)
 
    /** White text on black on the watch, like PebbleOS dark mode. */
-   val watchDarkMode = BooleanPreferenceKeyWithDefault("watch_dark_mode", false)
+   /** Watch colours: [WATCH_THEME_LIGHT], [WATCH_THEME_DARK] or [WATCH_THEME_MATCH_WATCH] (follow PebbleOS Dark Mode). */
+   val watchTheme = IntPreferenceKeyWithDefault("watch_theme", WATCH_THEME_MATCH_WATCH)
 
    /** Each app's own launcher icon on the watch instead of the stock PebbleOS one. Read by the phone only. */
    val watchRealAppIcons = BooleanPreferenceKeyWithDefault("watch_real_app_icons", true)
@@ -94,3 +95,7 @@ object GlobalPreferenceKeys {
    fun settingsSectionExpanded(sectionId: String) =
       BooleanPreferenceKeyWithDefault("settings_section_expanded_$sectionId", false)
 }
+
+const val WATCH_THEME_LIGHT = 0
+const val WATCH_THEME_DARK = 1
+const val WATCH_THEME_MATCH_WATCH = 2

@@ -507,7 +507,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -547,7 +547,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -585,7 +585,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -623,7 +623,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -661,7 +661,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -699,7 +699,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -737,7 +737,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0x01,
@@ -775,7 +775,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -813,7 +813,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,
@@ -852,7 +852,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0, 0, // Auto-close when opened manually: off
@@ -889,7 +889,7 @@ class WatchSyncerImplTest {
                   4, // Text size: Match watch
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0, 0, // Auto-close when opened manually: off
@@ -926,7 +926,7 @@ class WatchSyncerImplTest {
                   3, // Text size: Extra large
                   0, // Unused (was bold sender)
                   0, // Unused (was bold message)
-                  0, // Light theme
+                  2, // Theme: match watch (default)
                   1, // Group into sections
                   1, // Stack app notifications
                   0,

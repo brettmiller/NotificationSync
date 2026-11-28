@@ -13,6 +13,8 @@
 #define CARD_ICON_WIDTH 30
 #define CARD_ICON_HEIGHT 25
 
+#define CARD_ROUND_BANNER_RADIUS 140
+
 typedef struct
 {
     int16_t header_height;
@@ -41,7 +43,11 @@ const char* card_body_text(const NotificationItem* item, const char* body);
 void card_measure(const NotificationItem* item, const char* body, int16_t width, bool open_ended,
                   CardMetrics* metrics);
 
-/** Draw the card with its top edge at origin_y. counter_total <= 1 hides the "2/5" counter. */
+/**
+ * Draw the card with its top edge at origin_y. counter_total <= 1 hides the "2/5" counter.
+ * Round: like PebbleOS, the banner follows the card's position, from a half dot peeking at the bottom edge to the
+ * full banner at the top.
+ */
 void card_draw(GContext* ctx, const NotificationItem* item, const char* body, const CardMetrics* metrics,
                int16_t width, int16_t origin_y, int16_t counter_index, int16_t counter_total);
 

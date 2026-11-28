@@ -10,8 +10,9 @@
 // Scrolling behaviour mirrors PebbleOS src/fw/services/timeline/swap_layer.c (rectangular displays).
 #define SCROLL_PX 48
 #define REPEATING_SCROLL_PX 24
-// The next card peeks with its whole coloured header row (rect), or its banner as before (round).
-#define PEEK_PX (card_top_height() - PBL_IF_ROUND_ELSE(STATUS_BAR_LAYER_HEIGHT, 0))
+// The next card peeks with its whole coloured header row (rect). Round (PebbleOS swap_layer.c PEEK_PX 0): it waits
+// just below the screen, its banner a half dot.
+#define PEEK_PX PBL_IF_ROUND_ELSE(card_top_bar_height(), card_top_height())
 // The first scroll tucks the header exactly under the pinned bar, so the sender sits right below it.
 #define INITIAL_SCROLL_PX (card_top_height() - card_top_bar_height())
 #define FUDGE_PX PEEK_PX
@@ -62,6 +63,7 @@ static int16_t anim_start_offset;
 static GDrawCommandSequence* dismiss_sequence;
 static uint32_t dismiss_elapsed;
 static uint8_t dismiss_bucket;
+static uint8_t last_poofed_bucket;  // never poof the same card twice
 
 static bool actions_wanted;
 static AppTimer* actions_timer;
@@ -380,10 +382,11 @@ static void card_layer_update(Layer* layer, GContext* ctx)
         const int16_t other_height = card_height(anim_other_bucket);
         const int16_t other_y = -other_height - anim_start_offset + anim_value;
         const int16_t current_y = -anim_start_offset + anim_value;
-        draw_card(ctx, current_bucket, current_y);
-        draw_card_arrow(ctx, current_bucket, current_y);
+        // The lower card goes last so its round banner stays whole over the card above (PebbleOS layouts don't clip).
         draw_card(ctx, anim_other_bucket, other_y);
         draw_card_arrow(ctx, anim_other_bucket, other_y);
+        draw_card(ctx, current_bucket, current_y);
+        draw_card_arrow(ctx, current_bucket, current_y);
         draw_pinned_bar(ctx);
         return;
     }
@@ -449,6 +452,7 @@ static void complete_dismiss(void)
     }
     const uint8_t bucket = dismiss_bucket;
     dismiss_bucket = 0;
+    last_poofed_bucket = bucket;
     // Drops the notification from the store; detail_window_on_list_changed then moves to a neighbour.
     notification_store_hide(bucket);
 }
@@ -1430,6 +1434,11 @@ bool detail_window_is_animating(void)
     return animation != NULL;
 }
 
+bool detail_window_is_dismissing(void)
+{
+    return window != NULL && anim_kind == AnimDismiss;
+}
+
 void detail_window_show_bucket(const uint8_t bucket_id)
 {
     if (window == NULL || bucket_id == current_bucket)
@@ -1472,15 +1481,10 @@ void detail_window_show_bucket(const uint8_t bucket_id)
     }
 }
 
-void detail_window_play_dismissed(const uint8_t bucket_id)
+static void start_dismiss_animation(const uint8_t bucket_id)
 {
-    if (window == NULL || bucket_id != current_bucket)
-    {
-        notification_store_hide(bucket_id);
-        return;
-    }
-
     finish_animation();
+    // The poof replaces the menu at once; no closing motion on top of it.
     window_notification_action_list_hide();
     dismiss_sequence = gdraw_command_sequence_create_with_resource(RESOURCE_ID_PEBBLEOS_RESULT_DISMISSED_LARGE);
     uint32_t duration = DISMISS_FALLBACK_MS;
@@ -1501,6 +1505,22 @@ void detail_window_play_dismissed(const uint8_t bucket_id)
     }
 }
 
+void detail_window_play_dismissed(const uint8_t bucket_id)
+{
+    if ((anim_kind == AnimDismiss && dismiss_bucket == bucket_id) ||
+        (bucket_id == last_poofed_bucket && notification_store_index_of(bucket_id) < 0))
+    {
+        // Already playing: the phone removed the card before confirming the dismiss.
+        return;
+    }
+    if (window == NULL || bucket_id != current_bucket)
+    {
+        notification_store_hide(bucket_id);
+        return;
+    }
+    start_dismiss_animation(bucket_id);
+}
+
 void detail_window_on_list_changed(const uint8_t* changed_buckets, const uint8_t changed_count)
 {
     if (window == NULL)
@@ -1509,9 +1529,18 @@ void detail_window_on_list_changed(const uint8_t* changed_buckets, const uint8_t
     }
 
     invalidate_metrics();
-    if (anim_kind == AnimDismiss && notification_store_index_of(dismiss_bucket) >= 0)
+    if (anim_kind == AnimDismiss)
     {
-        // Let the dismiss animation finish; it hides the card itself.
+        // Let the dismiss animation play out even if the phone already removed the card: when it ends it
+        // hides the card, which reports a list change again and lands on whatever replaced it.
+        return;
+    }
+
+    if (current_bucket != 0 && notification_store_index_of(current_bucket) < 0 &&
+        window_notification_action_list_pending_dismiss() == current_bucket && current_bucket != last_poofed_bucket)
+    {
+        // The phone removed the card we just dismissed before its confirmation arrived: poof it now.
+        start_dismiss_animation(current_bucket);
         return;
     }
 
@@ -1535,7 +1564,15 @@ void detail_window_on_list_changed(const uint8_t* changed_buckets, const uint8_t
     const uint8_t previous_bucket = current_bucket;
     if (notification_store_index_of(previous_bucket) < 0)
     {
-        // The card on screen went away (dismissed on the phone or here). Show whatever slid into its place.
+        // The card on screen went away (dismissed or replied to, here or on the phone). Go to the newest unread
+        // notification; with nothing unread, show whatever slid into its place.
+        const uint8_t newest_unread = notification_store_newest(true);
+        if (newest_unread != 0)
+        {
+            settle_on(newest_unread, 0);
+            refresh_decorations();
+            return;
+        }
         int16_t replacement = last_known_index;
         if (replacement >= notification_store_count())
         {
@@ -1585,7 +1622,10 @@ void detail_window_on_style_changed(void)
         return;
     }
     window_set_background_color(window, theme_bg());
-    finish_animation();
+    if (anim_kind != AnimDismiss)
+    {
+        finish_animation();
+    }
     const int16_t max = max_scroll();
     if (offset > max)
     {

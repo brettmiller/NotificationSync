@@ -42,7 +42,9 @@ def build(ctx):
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
-        ctx.pbl_build(source=ctx.path.ant_glob('src/**/*.c'), target=app_elf, bin_type='app')
+        # round_actions.c is upstream's round action menu, parked: the app-drawn menu in action_list.c is used instead.
+        ctx.pbl_build(source=ctx.path.ant_glob('src/**/*.c', excl=['src/ui/window_notification/round_actions.c']),
+                      target=app_elf, bin_type='app')
 
         if build_worker:
             worker_elf = '{}/pebble-worker.elf'.format(ctx.env.BUILD_DIR)

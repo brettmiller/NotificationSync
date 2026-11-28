@@ -90,8 +90,8 @@ How notifications appear on the watch.
 | Setting | What it does |
 |---|---|
 | **Text size** | Small, Default or Large. Sizes the text in the list, on the notification card and in the card's top bar. |
-| **Dark mode** | White text on black, to match PebbleOS dark mode. |
-| **Highlight colour** | The colour of the selected row in the watch list. **Automatic (light / dark)** uses Oxford blue, or Cobalt blue with Dark mode on. The other choices are Oxford blue, Cobalt blue, Dark grey, Imperial purple and PebbleOS red. Black-and-white watches use black or white. |
+| **Theme** | **Match watch** (default), **Light** or **Dark**. Match watch follows the watch's own Dark Mode, even on a schedule; it needs PebbleOS 4.45 or newer on a Pebble Time 2, Round 2 or 2 Duo, and other watches stay light. Dark is white text on black. |
+| **Highlight colour** | The colour of the selected row in the watch list. **Automatic (light / dark)** uses Oxford blue, or Cobalt blue when the watch is dark. The other choices are Oxford blue, Cobalt blue, Dark grey, Imperial purple and PebbleOS red. Black-and-white watches use black or white. |
 | **Real app icons** | Show each app's own icon in the list and on the card instead of a stock watch icon. Icons are shown as circles, like on the phone, and keep their colours in Dark mode. On by default. |
 | **Oldest message first** | Show the messages inside a chat in reading order (oldest at the top). See [Chat message order](#chat-message-order). |
 

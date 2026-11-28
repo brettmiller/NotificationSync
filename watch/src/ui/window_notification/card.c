@@ -492,6 +492,83 @@ static void draw_icon(GContext* ctx, const NotificationItem* item, const GRect f
     }
 }
 
+#if PBL_ROUND
+static int32_t isqrt32(const int32_t value)
+{
+    if (value <= 0)
+    {
+        return 0;
+    }
+    int32_t root = 0;
+    int32_t bit = 1 << 30;
+    int32_t rest = value;
+    while (bit > rest)
+    {
+        bit >>= 2;
+    }
+    while (bit != 0)
+    {
+        if (rest >= root + bit)
+        {
+            rest -= root + bit;
+            root = (root >> 1) + bit;
+        }
+        else
+        {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    return root;
+}
+
+static void fill_circle_rows(GContext* ctx, const GPoint center, const int16_t radius, const int16_t from_y,
+                             const int16_t to_y)
+{
+    const int16_t screen_height = PBL_DISPLAY_HEIGHT;
+    for (int16_t y = from_y; y < to_y; y++)
+    {
+        if (y < 0 || y >= screen_height)
+        {
+            continue;
+        }
+        const int32_t dy = y - center.y;
+        const int32_t half = isqrt32((int32_t)radius * radius - dy * dy);
+        if (half > 0)
+        {
+            graphics_fill_rect(ctx, GRect(center.x - half, y, 2 * half, 1), 0, GCornerNone);
+        }
+    }
+}
+
+// PebbleOS notification_layout.c prv_draw_banner_round. Stock keeps the status bar outside the card, so its layout
+// top is our origin_y + bar_height.
+#define BOTTOM_BANNER_CIRCLE_RADIUS 8
+#define LAYOUT_TOP_BANNER_ORIGIN_Y (CARD_BANNER_HEIGHT - CARD_ROUND_BANNER_RADIUS - 1)
+
+static int32_t interpolate_linear(const int32_t out_min, const int32_t out_max, const int32_t in_min,
+                                  const int32_t in_max, const int32_t progress)
+{
+    return out_min + (out_max - out_min) * (progress - in_min) / (in_max - in_min);
+}
+
+/** Like PebbleOS, the banner follows the card: a half dot while it peeks at the bottom, the full banner at the top. */
+static void draw_round_banner(GContext* ctx, const int16_t origin_y, const int16_t bar_height)
+{
+    // How far the card has come up from its peeking spot (just below the screen, see detail_window's PEEK_PX).
+    const int32_t peek_y = PBL_DISPLAY_HEIGHT - bar_height;
+    int32_t movement = peek_y - origin_y;
+    movement = movement < 0 ? 0 : (movement > peek_y ? peek_y : movement);
+    const int32_t radius = interpolate_linear(BOTTOM_BANNER_CIRCLE_RADIUS, CARD_ROUND_BANNER_RADIUS, 0, peek_y,
+                                              movement);
+    const int32_t center_y = interpolate_linear(0, LAYOUT_TOP_BANNER_ORIGIN_Y, 0, peek_y, movement);
+    // Stock turns clipping off for round layouts, so the circle stays whole, drawn over the card above it, until it
+    // leaves the screen.
+    const GPoint center = GPoint(PBL_DISPLAY_WIDTH / 2, (int16_t)(origin_y + bar_height + center_y));
+    fill_circle_rows(ctx, center, (int16_t)radius, (int16_t)(center.y - radius), (int16_t)(center.y + radius + 1));
+}
+#endif
+
 void card_draw(GContext* ctx, const NotificationItem* item, const char* body, const CardMetrics* metrics,
                const int16_t width, const int16_t origin_y, const int16_t counter_index,
                const int16_t counter_total)
@@ -510,31 +587,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
     const GColor header_color = card_color_for_id(item != NULL ? item->color_id : 0);
     graphics_context_set_fill_color(ctx, header_color);
 #if PBL_ROUND
-    // PebbleOS round banner: a big circle (radius 140) hanging above the card, so its lower edge is a gentle curve.
-    // Drawn row by row so it never spills outside the card's own banner.
-    {
-        const int32_t radius = 140;
-        const int32_t center_y = origin_y + top_height - radius - 1;
-        for (int16_t y = origin_y; y < origin_y + top_height; y++)
-        {
-            if (y < 0 || y >= screen_height)
-            {
-                continue;
-            }
-            const int32_t dy = y - center_y;
-            const int32_t span_sq = radius * radius - dy * dy;
-            if (span_sq <= 0)
-            {
-                continue;
-            }
-            int32_t half = 0;
-            while ((half + 1) * (half + 1) <= span_sq)
-            {
-                half++;
-            }
-            graphics_fill_rect(ctx, GRect(width / 2 - half, y, 2 * half, 1), 0, GCornerNone);
-        }
-    }
+    draw_round_banner(ctx, origin_y, bar_height);
 #else
     graphics_fill_rect(ctx, GRect(0, origin_y, width, top_height), 0, GCornerNone);
 #endif
@@ -547,7 +600,8 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
                    gcolor_legible_over(header_color), counter_index, counter_total);
     }
 
-    if (origin_y + top_height > 0)
+    // Round: only once the banner has (nearly) arrived; while it moves it is too small to hold the icon.
+    if (PBL_IF_ROUND_ELSE(origin_y >= -2 && origin_y <= 18, origin_y + top_height > 0))
     {
         draw_icon(ctx, item,
                   PBL_IF_ROUND_ELSE(GRect((width - CARD_ICON_WIDTH) / 2, origin_y + bar_height + CARD_ICON_UPPER_PADDING,

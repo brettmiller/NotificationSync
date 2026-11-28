@@ -78,6 +78,9 @@ import com.matejdro.pebblenotificationcenter.navigation.keys.TaskerTaskSetScreen
 import com.matejdro.pebblenotificationcenter.navigation.util.rememberNavigationPopup
 import com.matejdro.pebblenotificationcenter.navigation.util.trigger
 import com.matejdro.pebblenotificationcenter.rules.GlobalPreferenceKeys
+import com.matejdro.pebblenotificationcenter.rules.WATCH_THEME_DARK
+import com.matejdro.pebblenotificationcenter.rules.WATCH_THEME_LIGHT
+import com.matejdro.pebblenotificationcenter.rules.WATCH_THEME_MATCH_WATCH
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
@@ -154,12 +157,6 @@ private fun DefaultSettingsContent(
       navigator = navigator,
       title = stringResource(R.string.quick_replies),
       preference = RuleOption.replyCannedTexts,
-      updatePreference = updatePreference,
-   )
-   val snoozeDialog = intListDialog(
-      navigator = navigator,
-      title = stringResource(R.string.snooze_intervals),
-      preference = RuleOption.snoozeIntervals,
       updatePreference = updatePreference,
    )
    val vibrationDialog = navigator.rememberNavigationPopup(
@@ -347,11 +344,9 @@ private fun DefaultSettingsContent(
                onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchTextSize, it) },
             )
             GroupDivider()
-            SwitchRow(
-               title = "Dark mode",
-               description = "White text on black, to match your watch if you use PebbleOS dark mode.",
-               checked = globalPreferences[GlobalPreferenceKeys.watchDarkMode],
-               onCheckedChange = { updateGlobalPreference(GlobalPreferenceKeys.watchDarkMode, it) },
+            ThemeRow(
+               selected = globalPreferences[GlobalPreferenceKeys.watchTheme],
+               onSelect = { updateGlobalPreference(GlobalPreferenceKeys.watchTheme, it) },
             )
             HighlightColourRow(
                selected = globalPreferences[GlobalPreferenceKeys.watchListHighlight],
@@ -475,14 +470,6 @@ private fun DefaultSettingsContent(
                value = summarizeList(preferences[RuleOption.replyCannedTexts]),
                onClick = { replyDialog.trigger(preferences[RuleOption.replyCannedTexts]) },
             )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-               ValueRow(
-                  title = "Snooze times",
-                  description = "Choices offered by Snooze, for a reminder later.",
-                  value = summarizeList(preferences[RuleOption.snoozeIntervals].map { "$it min" }),
-                  onClick = { snoozeDialog.trigger(preferences[RuleOption.snoozeIntervals]) },
-               )
-            }
             ValueRow(
                title = "Tasker tasks",
                description = "Run a Tasker task from a notification's actions, to automate things from your wrist.",
@@ -755,6 +742,43 @@ private fun TextSizeRow(
                      selected = selected == value,
                      onClick = { onSelect(value) },
                      label = { Text(label, style = style) },
+                  )
+               }
+            }
+         }
+      },
+      colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+   )
+}
+
+@Composable
+private fun ThemeRow(
+   selected: Int,
+   onSelect: (Int) -> Unit,
+) {
+   val options = listOf(
+      WATCH_THEME_MATCH_WATCH to "Match watch",
+      WATCH_THEME_LIGHT to "Light",
+      WATCH_THEME_DARK to "Dark",
+   )
+   ListItem(
+      headlineContent = { Text("Theme") },
+      supportingContent = {
+         Column {
+            Text(
+               "Match watch follows the watch's own Dark Mode, even when it switches on a schedule, so the app " +
+                  "looks like the rest of the watch. It needs PebbleOS 4.45 or newer on a Pebble Time 2, Round 2 " +
+                  "or 2 Duo; other watches stay light."
+            )
+            Row(
+               horizontalArrangement = Arrangement.spacedBy(8.dp),
+               modifier = Modifier.padding(top = 8.dp),
+            ) {
+               options.forEach { (value, label) ->
+                  FilterChip(
+                     selected = selected == value,
+                     onClick = { onSelect(value) },
+                     label = { Text(label) },
                   )
                }
             }

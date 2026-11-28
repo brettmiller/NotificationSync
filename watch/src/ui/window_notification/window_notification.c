@@ -1,5 +1,6 @@
 #include "window_notification.h"
 #include "../theme.h"
+#include "../system_dark_mode.h"
 
 #include <pebble.h>
 
@@ -420,18 +421,84 @@ static void fold_start(const int16_t header, const int16_t count, const bool ope
     }
 }
 
+#if PBL_ROUND
+// Round lists slide like rectangular ones (PebbleOS's centred mode jumps a whole row per press instead) and keep
+// the selection in the middle, except at the ends: there the first and last rows stop one row away from the
+// middle, instead of leaving half the screen empty. Space above the first row is section 0's header; space below
+// the last is one extra, unselectable row.
+#define ROUND_MIN_TOP_SPACE 12
+
+static int16_t round_end_space(const int16_t end_row_height)
+{
+    const int16_t space = PBL_DISPLAY_HEIGHT / 2 - end_row_height / 2 - list_style.cell_height;
+    return space > 0 ? space : 0;
+}
+
+static int16_t round_space_above(void)
+{
+    // One row tighter than the bottom: the list starts higher, with less empty screen above it.
+    if (notification_store_row_count() == 0)
+    {
+        return 0;
+    }
+    const int16_t space = round_end_space(row_height_at(0)) - list_style.cell_height;
+    return space > ROUND_MIN_TOP_SPACE ? space : ROUND_MIN_TOP_SPACE;
+}
+
+static int16_t round_space_below(void)
+{
+    const uint8_t count = notification_store_row_count();
+    return count > 0 ? round_end_space(row_height_at(count - 1)) : 0;
+}
+
+static int16_t get_header_height(MenuLayer* layer, uint16_t section, void* context)
+{
+    (void)layer;
+    (void)section;
+    (void)context;
+    return round_space_above();
+}
+
+static void draw_header(GContext* ctx, const Layer* cell_layer, uint16_t section, void* context)
+{
+    (void)ctx;
+    (void)cell_layer;
+    (void)section;
+    (void)context;
+}
+
+static void selection_will_change(MenuLayer* layer, MenuIndex* new_index, MenuIndex old_index, void* context)
+{
+    (void)layer;
+    (void)old_index;
+    (void)context;
+    const uint8_t count = notification_store_row_count();
+    if (count > 0 && new_index->row >= count)
+    {
+        new_index->row = count - 1;
+    }
+}
+#endif
+
 static uint16_t get_num_rows(MenuLayer* layer, uint16_t section, void* context)
 {
     (void)layer;
     (void)section;
     (void)context;
-    return notification_store_row_count();
+    const uint8_t count = notification_store_row_count();
+    return count + PBL_IF_ROUND_ELSE(count > 0 ? 1 : 0, 0);
 }
 
 static int16_t get_cell_height(MenuLayer* layer, MenuIndex* index, void* context)
 {
     (void)layer;
     (void)context;
+#if PBL_ROUND
+    if (index->row >= notification_store_row_count())
+    {
+        return round_space_below();
+    }
+#endif
     return row_height_at(index->row);
 }
 
@@ -469,7 +536,64 @@ void window_notification_draw_caret(GContext* ctx, const GPoint center, const bo
 }
 
 /** Section, category or opened stack: a small caption with a caret, and the count when closed. */
-static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect bounds, const ListRow* row)
+#define HEADER_INDENT_STEP PBL_IF_ROUND_ELSE(14, 10)
+
+static bool row_is_header(const ListRow* row)
+{
+    return row != NULL && (row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded));
+}
+
+static int16_t header_depth(const ListRow* row)
+{
+    return (row->group >= GROUP_SUGGESTED ? 1 : 0) + (row->kind == ROW_STACK ? 1 : 0);
+}
+
+#if PBL_ROUND
+static int16_t row_height_at(int16_t index);
+static int32_t isqrt(int32_t value);
+
+/** The rim's distance from the left edge for a row at this height on screen (at its end nearer the rim). */
+static int16_t rim_for_screen_row(const int16_t screen_top, const int16_t height)
+{
+    const int32_t radius = PBL_DISPLAY_WIDTH / 2;
+    int32_t dy = screen_top + height / 2 - PBL_DISPLAY_HEIGHT / 2;
+    dy += dy > 0 ? height / 2 : -height / 2;
+    const int32_t span_sq = radius * radius - dy * dy;
+    return radius - (span_sq > 0 ? isqrt(span_sq) : 0);
+}
+
+/**
+ * Where a header's caret starts on a round watch. Rows slide sideways along the rim as the list scrolls, so a
+ * fixed indent isn't enough: a header always starts at least one step right of its parent header, wherever
+ * each of them is on screen.
+ */
+static int16_t round_header_left(const int16_t index, const int16_t screen_top)
+{
+    const ListRow* row = notification_store_row(index);
+    int16_t left = rim_for_screen_row(screen_top, row_height_at(index)) + 4;
+    left = left < 12 ? 12 : (left > 60 ? 60 : left);
+    const int16_t depth = header_depth(row);
+    if (depth == 0)
+    {
+        return left;
+    }
+    int16_t y = screen_top;
+    for (int16_t i = index - 1; i >= 0; i--)
+    {
+        y -= row_height_at(i);
+        const ListRow* above = notification_store_row(i);
+        if (row_is_header(above) && header_depth(above) < depth)
+        {
+            const int16_t parent = round_header_left(i, y) + HEADER_INDENT_STEP;
+            return parent > left ? parent : left;
+        }
+    }
+    return left + depth * HEADER_INDENT_STEP;
+}
+#endif
+
+static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect bounds, const ListRow* row,
+                            const int16_t row_index)
 {
     const bool highlighted = menu_cell_layer_is_highlighted(cell_layer);
     const GColor color = highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg();
@@ -492,14 +616,14 @@ static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect 
 
     const GFont font = card_gothic(list_style.header_points, true);
     const int16_t text_height = list_style.header_points + 4;
-    // Categories sit a little further in than their Silent section; opened stacks further still.
-    const int16_t indent = row->kind == ROW_STACK ? 16 : row->group >= GROUP_SUGGESTED ? 10 : 0;
+    // Left aligned, one step further in for each level: section, then category (inside Silent), then an opened
+    // stack inside either.
 #if PBL_ROUND
-    const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, bounds.size.w - 60, text_height + 2),
-                                                             GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
-    const int16_t left = (bounds.size.w - size.w - 14) / 2 + indent / 2;
+    const int16_t left =
+        round_header_left(row_index, layer_convert_point_to_screen(cell_layer, bounds.origin).y);
 #else
-    const int16_t left = 8 + indent;
+    (void)row_index;
+    const int16_t left = 8 + header_depth(row) * HEADER_INDENT_STEP;
 #endif
     const int16_t text_top = (bounds.size.h - text_height) / 2;
     window_notification_draw_caret(ctx, GPoint(left + 4, bounds.size.h / 2), row->expanded);
@@ -571,12 +695,12 @@ static void draw_stack_line(GContext* ctx, const Layer* cell_layer, const GRect 
 #endif
     // A ring concentric with the screen, so it stays the same distance from the edge all the way round. Each pixel
     // row fills the span between the ring's outer and inner circle, which keeps the stroke even where it turns
-    // sideways. It ends where it would run into the row's icon and text.
+    // sideways. The row's icon and text are moved in to clear it (stack_arc_clearance), so it's never cut.
+    (void)content_left;
     const int32_t radius = PBL_DISPLAY_WIDTH / 2;
     const int32_t outer = radius - STACK_LINE_EDGE;
     const int32_t inner = outer - STACK_LINE_WIDTH;
     const int16_t screen_y = layer_convert_point_to_screen(cell_layer, GPointZero).y;
-    const int16_t limit = content_left - STACK_LINE_GAP;
     for (int16_t y = top; y < bottom; y++)
     {
         const int32_t dy = screen_y + y - PBL_DISPLAY_HEIGHT / 2;
@@ -589,10 +713,6 @@ static void draw_stack_line(GContext* ctx, const Layer* cell_layer, const GRect 
         if (to <= from)
         {
             to = from + 1;
-        }
-        if (to > limit)
-        {
-            continue;
         }
         graphics_fill_rect(ctx, GRect(from, y, to - from, 1), 0, GCornerNone);
     }
@@ -681,7 +801,7 @@ static void draw_row(GContext* ctx, const Layer* cell_layer, MenuIndex* index, v
     const NotificationItem* item = row_item(row);
     if (item == NULL)
     {
-        draw_header_row(ctx, cell_layer, bounds, row);
+        draw_header_row(ctx, cell_layer, bounds, row, index->row);
         return;
     }
     draw_item_row(ctx, cell_layer, bounds, item, row, index->row);
@@ -766,6 +886,35 @@ static void draw_row_text(GContext* ctx, const char* text, const GFont font, GRe
     graphics_draw_text(ctx, text, font, box, mode, GTextAlignmentLeft, NULL);
 }
 
+
+#if PBL_ROUND
+/** Distance from the screen's left edge to its curved rim, at the row's top or bottom (whichever is nearer it). */
+static int16_t round_rim_at_row(const Layer* cell_layer, const GRect bounds)
+{
+    const GPoint on_screen = layer_convert_point_to_screen(cell_layer, bounds.origin);
+    const int32_t radius = PBL_DISPLAY_WIDTH / 2;
+    int32_t dy = on_screen.y + bounds.size.h / 2 - PBL_DISPLAY_HEIGHT / 2;
+    dy += dy > 0 ? bounds.size.h / 2 : -bounds.size.h / 2;
+    const int32_t span_sq = radius * radius - dy * dy;
+    return radius - (span_sq > 0 ? isqrt(span_sq) : 0);
+}
+
+/**
+ * Where an opened stack's arc ends beside this row's icon (the icon is centred in the row, about 26 px tall), so
+ * the icon can start clear of it.
+ */
+static int16_t stack_arc_clearance(const Layer* cell_layer, const GRect bounds)
+{
+    const GPoint on_screen = layer_convert_point_to_screen(cell_layer, bounds.origin);
+    const int32_t radius = PBL_DISPLAY_WIDTH / 2;
+    const int32_t inner = radius - STACK_LINE_EDGE - STACK_LINE_WIDTH;
+    int32_t dy = on_screen.y + bounds.size.h / 2 - PBL_DISPLAY_HEIGHT / 2;
+    dy += dy > 0 ? 13 : -13;
+    const int32_t span_sq = inner * inner - dy * dy;
+    return radius - (span_sq > 0 ? isqrt(span_sq) : 0) + STACK_LINE_GAP;
+}
+#endif
+
 // PebbleOS source: src/fw/apps/system/notifications.c (prv_draw_notification_cell_rect)
 static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bounds, const NotificationItem* item,
                           const ListRow* row, const int16_t row_index)
@@ -774,17 +923,7 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     // Keep the icon and text clear of the curved edge: rows above and below the centre start further in.
     int16_t inset = 12;
     {
-        const GPoint on_screen = layer_convert_point_to_screen(cell_layer, bounds.origin);
-        const int32_t radius = PBL_DISPLAY_WIDTH / 2;
-        int32_t dy = on_screen.y + bounds.size.h / 2 - PBL_DISPLAY_HEIGHT / 2;
-        dy += dy > 0 ? bounds.size.h / 2 : -bounds.size.h / 2; // the row's edge nearest the rim
-        const int32_t span_sq = radius * radius - dy * dy;
-        int32_t half = 0;
-        while (span_sq > 0 && (half + 1) * (half + 1) <= span_sq)
-        {
-            half++;
-        }
-        const int16_t edge = radius - half + 4;
+        const int16_t edge = round_rim_at_row(cell_layer, bounds) + 4;
         if (edge > inset)
         {
             inset = edge > 60 ? 60 : edge;
@@ -793,6 +932,18 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     if (row->in_stack)
     {
         inset += 7;
+        const int16_t clear = stack_arc_clearance(cell_layer, bounds);
+        if (clear > inset)
+        {
+            inset = clear;
+        }
+    }
+    if (row->in_stack && inset > 80)
+    {
+        // A stack row almost entirely past the top or bottom edge: there's no room for its icon beside the
+        // arc (it would sit on the arc or float mid-screen), and its text is cut off anyway. Just the arc.
+        draw_stack_line(ctx, cell_layer, bounds, row_index, inset);
+        return;
     }
 #else
     const int16_t inset = row->in_stack ? 12 : 5;
@@ -897,10 +1048,12 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         // A closed stack: how many notifications it holds, with a caret to open it.
         char count[6];
         snprintf(count, sizeof(count), "%d", row->count);
-        const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+        const GFont font = card_gothic(list_style.header_points, true);
+        const int16_t text_height = list_style.header_points + 4;
         const int16_t right = bounds.size.w - PBL_IF_ROUND_ELSE(inset, 5);
         const int16_t middle = bounds.size.h / 2;
-        graphics_draw_text(ctx, count, font, GRect(right - 26, middle - 10, 16, 18), GTextOverflowModeFill,
+        graphics_draw_text(ctx, count, font, GRect(right - 26, middle - text_height / 2 - 1, 16, text_height),
+                           GTextOverflowModeFill,
                            GTextAlignmentRight, NULL);
         graphics_context_set_fill_color(ctx, highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg());
         window_notification_draw_caret(ctx, GPoint(right - 4, middle), false);
@@ -1086,8 +1239,7 @@ static int16_t rows_height(void)
 static int16_t list_top_padding(void)
 {
 #if PBL_ROUND
-    const int16_t padding = (list_content_height() - rows_height()) / 2;
-    return padding > 0 ? padding : 0;
+    return round_space_above();
 #else
     // Rectangular lists only pad below the last row.
     return 0;
@@ -1353,8 +1505,8 @@ static void draw_centered_message(GContext* ctx, const GRect bounds, const char*
 {
     const int16_t margin = 10;
     const GRect text_box = GRect(margin, 0, bounds.size.w - margin * 2, bounds.size.h);
-    const GFont title_font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
-    const GFont body_font = fonts_get_system_font(FONT_KEY_GOTHIC_18);
+    const GFont title_font = card_gothic(list_style.title_points, true);
+    const GFont body_font = card_gothic(list_style.card_header_points, false);
     const int16_t icon_height = with_icon ? 50 : 0;
     const int16_t title_height = graphics_text_layout_get_content_size(title, title_font, text_box,
                                                                        GTextOverflowModeWordWrap,
@@ -1581,16 +1733,8 @@ static uint8_t pick_launch_target(const bool may_wait)
     }
 
     // Fall back to the newest unread notification, then simply the newest one.
-    for (uint8_t i = 0; i < notification_store_count(); i++)
-    {
-        const NotificationItem* item = notification_store_item(i);
-        if (item->unread && item->loaded)
-        {
-            return item->bucket_id;
-        }
-    }
-    const NotificationItem* top = notification_store_item(0);
-    return top != NULL && top->loaded ? top->bucket_id : 0;
+    const uint8_t newest_unread = notification_store_newest(true);
+    return newest_unread != 0 ? newest_unread : notification_store_newest(false);
 }
 
 static void finish_phone_launch(const bool may_wait)
@@ -1743,15 +1887,15 @@ static void schedule_alert_retry(void)
 static uint8_t newest_changed_unread(void)
 {
     uint8_t best = 0;
-    int16_t best_index = INT16_MAX;
+    time_t best_time = 0;
     for (uint8_t i = 0; i < last_changed_count; i++)
     {
         const int16_t index = notification_store_index_of(last_changed[i]);
         const NotificationItem* item = notification_store_item(index >= 0 ? index : 255);
-        if (item != NULL && item->unread && item->loaded && index < best_index)
+        if (item != NULL && item->unread && item->loaded && (best == 0 || item->receive_time > best_time))
         {
             best = item->bucket_id;
-            best_index = index;
+            best_time = item->receive_time;
         }
     }
     return best;
@@ -1775,8 +1919,7 @@ void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, c
     uint8_t target = newest_changed_unread();
     if (target == 0)
     {
-        const NotificationItem* top = notification_store_item(0);
-        target = top != NULL && top->unread ? top->bucket_id : 0;
+        target = notification_store_newest(true);
     }
     if (target == 0)
     {
@@ -1816,7 +1959,8 @@ bool window_notification_ui_is_popup_session(void)
 
 static void on_list_changed(const uint8_t* changed, const uint8_t changed_count)
 {
-    if (exit_when_gone_bucket != 0 && notification_store_index_of(exit_when_gone_bucket) < 0)
+    if (exit_when_gone_bucket != 0 && notification_store_index_of(exit_when_gone_bucket) < 0 &&
+        !detail_window_is_dismissing())
     {
         exit_when_gone_bucket = 0;
         send_close_me_without_animation();
@@ -1938,12 +2082,56 @@ static void apply_list_colors(void)
     }
 }
 
+// Theme setting from the phone: light, dark, or follow the watch's own Dark Mode (where the watch can tell us).
+#define THEME_LIGHT 0
+#define THEME_DARK 1
+#define THEME_MATCH_WATCH 2
+
+static bool following_watch_theme;
+
+static void restyle(void)
+{
+    apply_list_colors();
+    sync_list_selection();
+    update_layer_visibility();
+    detail_window_on_style_changed();
+}
+
+static void on_watch_dark_mode_changed(const bool is_dark)
+{
+    if (!following_watch_theme || theme_is_dark() == is_dark)
+    {
+        return;
+    }
+    theme_set_dark(is_dark);
+    restyle();
+}
+
+static void apply_theme_setting(const uint8_t setting)
+{
+    const bool follow = setting == THEME_MATCH_WATCH && system_dark_mode_available();
+    if (follow != following_watch_theme)
+    {
+        if (follow)
+        {
+            system_dark_mode_subscribe(on_watch_dark_mode_changed);
+        }
+        else
+        {
+            system_dark_mode_unsubscribe();
+        }
+        following_watch_theme = follow;
+    }
+    // Watches that can't report Dark Mode stay light when set to match.
+    theme_set_dark(follow ? system_dark_mode_peek() : setting == THEME_DARK);
+}
+
 static void load_text_size(void)
 {
     uint8_t config[SETTINGS_HIGHLIGHT_INDEX + 1];
     memset(config, 0, sizeof(config));
     config[SETTINGS_TEXT_SIZE_INDEX] = TEXT_SIZE_MATCH_WATCH;
-    config[SETTINGS_THEME_INDEX] = 0;
+    config[SETTINGS_THEME_INDEX] = THEME_MATCH_WATCH;
     config[SETTINGS_SECTIONS_INDEX] = 0;
     config[SETTINGS_STACKS_INDEX] = 0;
     const uint8_t size = bucket_sync_get_bucket_size(1);
@@ -1960,7 +2148,7 @@ static void load_text_size(void)
     {
         menu_layer_reload_data(menu_layer);
     }
-    theme_set_dark(config[SETTINGS_THEME_INDEX] == 1);
+    apply_theme_setting(config[SETTINGS_THEME_INDEX]);
     theme_set_list_highlight(config[SETTINGS_HIGHLIGHT_INDEX]);
     notification_store_set_grouping(config[SETTINGS_SECTIONS_INDEX] != 0, config[SETTINGS_STACKS_INDEX] != 0,
                                     (config[SETTINGS_FLAGS_INDEX] & SETTINGS_FLAG_NEWEST_SECTION_FIRST) != 0,
@@ -1969,10 +2157,7 @@ static void load_text_size(void)
     group_menu_set_settings_flags(config[SETTINGS_FLAGS_INDEX]);
     wrap_navigation_set_enabled(list_wraps);
     apply_list_wrap();
-    apply_list_colors();
-    sync_list_selection();
-    update_layer_visibility();
-    detail_window_on_style_changed();
+    restyle();
 }
 
 static void on_settings_changed(void)
@@ -2002,7 +2187,16 @@ static void window_load(Window* window)
         .select_click = select_click,
         .select_long_click = select_long_click,
         .selection_changed = selection_changed,
+#if PBL_ROUND
+        .get_header_height = get_header_height,
+        .draw_header = draw_header,
+        .selection_will_change = selection_will_change,
+#endif
     });
+#if PBL_ROUND
+    menu_layer_set_center_focused(menu_layer, false);
+    menu_layer_pad_bottom_enable(menu_layer, false);
+#endif
     apply_list_colors();
     menu_layer_set_click_config_onto_window(menu_layer, window);
     menu_click_config_provider = window_get_click_config_provider(window);
@@ -2033,6 +2227,11 @@ static void window_load(Window* window)
 
 static void window_unload(Window* window)
 {
+    if (following_watch_theme)
+    {
+        system_dark_mode_unsubscribe();
+        following_watch_theme = false;
+    }
     cancel_pending_alert();
     menu_click_config_provider = NULL;
     menu_click_config_context = NULL;

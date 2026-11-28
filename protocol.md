@@ -212,7 +212,8 @@ Bucket data:
   4 = Match watch (the watch uses `preferred_content_size()`). The watch draws with PebbleOS's own fonts for that size.
 * Unused (uint8), always 0. Was "sender bold"; kept so the bytes after it don't move.
 * Unused (uint8), always 0. Was "message bold".
-* Dark mode (uint8): 1 = on
+* Theme (uint8): 0 = Light, 1 = Dark, 2 = Match watch (follows PebbleOS Dark Mode on firmware 4.45+ on Emery, Gabbro
+  and Flint; other watches stay light). Older phones send 0 or 1 here, which keep their meaning.
 * Group sections (uint8): 1 = on
 * Stack apps (uint8): 1 = on
 * Auto close seconds when opened manually (uint16), 0 means disabled
