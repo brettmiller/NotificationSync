@@ -4,13 +4,22 @@ import androidx.datastore.preferences.core.Preferences
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import si.inova.kotlinova.core.outcome.Outcome
 
 // The Rules tab, History and the watch all write per-app rules through these, so a rule lands in the same place
 // whichever made it. Order is app-wide -> channel groups -> channels: the last matching rule wins, so the most
 // specific one must come last.
 
-suspend fun RulesRepository.setAppRule(packageName: String, ruleName: String, masterSwitch: MasterSwitch): Int {
+// A double tap otherwise inserts two rules; Mutex is not reentrant, so no writer may call another.
+private val ruleWriteLock = Mutex()
+
+suspend fun RulesRepository.setAppRule(
+   packageName: String,
+   ruleName: String,
+   masterSwitch: MasterSwitch,
+): Int = ruleWriteLock.withLock {
    val ruleId = findRule(packageName, groups = emptySet(), channels = emptySet()) ?: insert(ruleName)
    writeRule(ruleId, packageName, groups = emptySet(), channels = emptySet(), masterSwitch)
 
@@ -18,7 +27,7 @@ suspend fun RulesRepository.setAppRule(packageName: String, ruleName: String, ma
    if (rules.any { it.id == RULE_ID_DEFAULT_SETTINGS } && rules.indexOfFirst { it.id == ruleId } != 1) {
       reorder(ruleId, 1)
    }
-   return ruleId
+   ruleId
 }
 
 suspend fun RulesRepository.setChannelGroupRule(
@@ -26,7 +35,7 @@ suspend fun RulesRepository.setChannelGroupRule(
    ruleName: String,
    groupId: String,
    masterSwitch: MasterSwitch,
-): Int {
+): Int = ruleWriteLock.withLock {
    val groups = setOf(groupId)
    val ruleId = findRule(packageName, groups, channels = emptySet()) ?: insert(ruleName)
    writeRule(ruleId, packageName, groups, channels = emptySet(), masterSwitch)
@@ -38,7 +47,7 @@ suspend fun RulesRepository.setChannelGroupRule(
          preferences[RuleOption.conditionNotificationChannels].isNotEmpty()
    }
    moveTo(ruleId, if (firstChannelRule >= 0) firstChannelRule else others.size)
-   return ruleId
+   ruleId
 }
 
 suspend fun RulesRepository.setChannelRule(
@@ -46,13 +55,13 @@ suspend fun RulesRepository.setChannelRule(
    ruleName: String,
    channelId: String,
    masterSwitch: MasterSwitch,
-): Int {
+): Int = ruleWriteLock.withLock {
    val channels = setOf(channelId)
    val ruleId = findRule(packageName, groups = emptySet(), channels) ?: insert(ruleName)
    writeRule(ruleId, packageName, groups = emptySet(), channels, masterSwitch)
 
    moveTo(ruleId, getAllRules().lastIndex)
-   return ruleId
+   ruleId
 }
 
 /**
@@ -73,7 +82,11 @@ suspend fun RulesRepository.getMasterSwitch(
  * Takes the master switch out of the rule [getMasterSwitch] reads, so the broader rules decide again. The rule's other
  * settings stay; a rule that held nothing but its target and the master switch is deleted.
  */
-suspend fun RulesRepository.clearMasterSwitch(packageName: String, groupId: String? = null, channelId: String? = null) {
+suspend fun RulesRepository.clearMasterSwitch(
+   packageName: String,
+   groupId: String? = null,
+   channelId: String? = null,
+): Unit = ruleWriteLock.withLock {
    val ruleId = findRule(packageName, setOfNotNull(groupId), setOfNotNull(channelId)) ?: return
    val otherSettings = getRulePreferences(ruleId).first().asMap().keys - targetAndMasterSwitchKeys
    if (otherSettings.isEmpty()) {
