@@ -177,7 +177,11 @@ class RuleListViewModel(
 
    private suspend fun refreshAfterDetailsRuleChange(packageName: String, appName: String) {
       refreshRequests.value += 1
-      _appDetailsState.value = Outcome.Success(buildAppDetails(packageName, appName))
+      val details = buildAppDetails(packageName, appName)
+      // The sheet may have been closed while the rule was saving; don't pop it back open.
+      if (appDetailsState.value?.data?.packageName == packageName) {
+         _appDetailsState.value = Outcome.Success(details)
+      }
    }
 
    private suspend fun buildState(

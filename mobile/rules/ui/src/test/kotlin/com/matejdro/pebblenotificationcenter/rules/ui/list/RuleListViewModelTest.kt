@@ -13,11 +13,13 @@ import com.matejdro.pebblenotificationcenter.rules.FakeRulesRepository
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleMetadata
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
+import com.matejdro.pebblenotificationcenter.rules.RulesRepository
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import com.matejdro.pebblenotificationcenter.rules.keys.setTo
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -246,6 +248,38 @@ class RuleListViewModelTest {
       runCurrent()
 
       opened.appDetailsState.value?.data.shouldNotBeNull().appName shouldBe "Opsgenie"
+   }
+
+   @Test
+   fun `Closing the sheet while a switch is saving keeps it closed`() = scope.runTest {
+      rulesRepository.insert("Default")
+      putOpsgenieChannels()
+      val saveGate = CompletableDeferred<Unit>()
+      val slowRepository = object : RulesRepository by rulesRepository {
+         override suspend fun insert(name: String): Int {
+            saveGate.await()
+            return rulesRepository.insert(name)
+         }
+      }
+      val sheetViewModel = RuleListViewModel(
+         scope.testCoroutineResourceManager(),
+         {},
+         slowRepository,
+         historyRepository,
+         serviceController,
+         { pkg -> pkg },
+         preferenceStore,
+      ).also { it.key = RuleListScreenKey() }
+      sheetViewModel.openAppDetails(app(ruleId = null).copy(packageName = "com.opsgenie", name = "Opsgenie"))
+      runCurrent()
+
+      sheetViewModel.setAppMasterSwitch(MasterSwitch.MUTE)
+      runCurrent()
+      sheetViewModel.closeAppDetails()
+      saveGate.complete(Unit)
+      runCurrent()
+
+      sheetViewModel.appDetailsState.value shouldBe null
    }
 
    private suspend fun kotlinx.coroutines.test.TestScope.openSheet(): NotificationAppDetailsState {
