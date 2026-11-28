@@ -128,13 +128,13 @@ suspend fun RulesRepository.addFilterRule(
    ruleName: String,
    pattern: String,
    whitelist: Boolean,
-): Int {
+): Int = ruleWriteLock.withLock {
    require(pattern.isNotBlank()) { "A filter needs a pattern" }
    check(withPreferences().appWideRuleId(packageName) != null) { "App-wide rule for $packageName must exist" }
    val ruleId = insert(ruleName)
    val regexes = if (whitelist) RuleOption.conditionWhitelistRegexes else RuleOption.conditionBlacklistRegexes
    updateRulePreferences(ruleId, RuleOption.conditionAppPackage setTo packageName, regexes setTo setOf(pattern))
-   return ruleId
+   ruleId
 }
 
 suspend fun RulesRepository.findAppWideRule(packageName: String): Int? = withPreferences().appWideRuleId(packageName)
