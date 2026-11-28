@@ -8,6 +8,7 @@ import com.matejdro.pebblenotificationcenter.rules.RULE_ID_DEFAULT_SETTINGS
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import com.matejdro.pebblenotificationcenter.rules.hasRegex
 import com.matejdro.pebblenotificationcenter.rules.keys.get
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
@@ -58,10 +59,8 @@ class RuleResolver(private val rulesRepository: RulesRepository) {
       val packageName = this[RuleOption.conditionAppPackage]
       val groups = this[RuleOption.conditionNotificationChannelGroups]
       val channels = this[RuleOption.conditionNotificationChannels]
-      val hasRegex = this[RuleOption.conditionWhitelistRegexes].isNotEmpty() ||
-         this[RuleOption.conditionBlacklistRegexes].isNotEmpty()
       if (id == RULE_ID_DEFAULT_SETTINGS) return MasterSwitchRule.Default
-      if (packageName == null || hasRegex) return MasterSwitchRule.Named(name)
+      if (packageName == null || hasRegex()) return MasterSwitchRule.Named(name)
 
       return when {
          groups.isEmpty() && channels.isEmpty() -> MasterSwitchRule.App
