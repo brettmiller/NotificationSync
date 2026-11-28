@@ -61,7 +61,7 @@ Sent from the phone after the packet 4
   * Number of actions (uint8)
   * For every action:
     * Action ID (uint8, the ID itself in the low 6 bits). The top bit (`0x80`) is set when the action removes the notification from the watch (Dismiss, Dismiss from watch); the next bit (`0x40`) is set when the action opens a submenu (Snooze, Mute & hide), which the watch marks with a caret. Neither bit is part of the ID the watch sends back. A watch that sees no flagged action falls back to treating action 0 as Dismiss.
-    * Action text (cstring, up to 40 bytes + null terminator; Basalt and Diorite keep 30 and end a longer one in "...")
+    * Action text (cstring, up to 40 bytes + null terminator; Basalt, Diorite and Flint keep 30 and end a longer one in "...")
   * Number of bytes of the notification icon (uint16) - 0 means no icon
   * Icon data (bytes, encoded indexed png for color watches or grayscale png for black-and-white watches)
   * Text (cstring, up to the max size of the packet)
@@ -88,7 +88,7 @@ Sent from the phone after the packet 4
   * Menu ID (uint8)
   * Number of actions (uint8)
   * For every action:
-    * Action text (cstring, up to 40 bytes + null terminator; Basalt and Diorite keep 30 and end a longer one in "...")
+    * Action text (cstring, up to 40 bytes + null terminator; Basalt, Diorite and Flint keep 30 and end a longer one in "...")
     * Should send result with voice - 1 or 0 (uint8)
       * When `1`, upon selecting the item, watchapp will prompt the user for voice text entry and reply with it included in key `4` on packet 6.
 * Menu IDs: `1` reply answers, `2` snooze intervals, `3` Mute & hide (picking an item runs that main menu action, so it can open a menu in turn), `4` confirmation to hide a channel (Cancel, then the confirming item).

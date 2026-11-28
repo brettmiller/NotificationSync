@@ -5,10 +5,10 @@
 #if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)
 #define MAX_BODY_TEXT_SIZE 8192
 #else
-#define MAX_BODY_TEXT_SIZE PBL_PLATFORM_SWITCH(PBL_PLATFORM_TYPE_CURRENT, 1200, 1800, 3470, 1800, 3470, 3470, 3470)
+#define MAX_BODY_TEXT_SIZE PBL_PLATFORM_SWITCH(PBL_PLATFORM_TYPE_CURRENT, 1200, 1800, 3470, 1800, 3470, 1800, 3470)
 #endif
 #define MAX_NOTIFICATION_ACTIONS 20
-// The phone sends titles of up to 40 bytes. Basalt and Diorite keep 30: every byte here comes out of the small
+// The phone sends titles of up to 40 bytes. Basalt, Diorite and Flint keep 30: every byte here comes out of the small
 // heap that also holds the message bodies.
 #if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)
 #define MAX_NOTIFICATION_ACTION_TEXT 41
