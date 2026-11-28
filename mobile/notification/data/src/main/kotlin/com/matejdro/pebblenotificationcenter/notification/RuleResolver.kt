@@ -62,12 +62,13 @@ class RuleResolver(private val rulesRepository: RulesRepository) {
          return false
       }
 
-      val whitelistRegexes = this[RuleOption.conditionWhitelistRegexes].map { Regex(it) }
+      // An invalid user pattern is ignored rather than throwing and stopping all mirroring
+      val whitelistRegexes = this[RuleOption.conditionWhitelistRegexes].mapNotNull { runCatching { Regex(it) }.getOrNull() }
       if (whitelistRegexes.isNotEmpty() && !whitelistRegexes.all(notification::containsRegex)) {
          return false
       }
 
-      val blacklistRegexes = this[RuleOption.conditionBlacklistRegexes].map { Regex(it) }
+      val blacklistRegexes = this[RuleOption.conditionBlacklistRegexes].mapNotNull { runCatching { Regex(it) }.getOrNull() }
       if (blacklistRegexes.any(notification::containsRegex)) {
          return false
       }

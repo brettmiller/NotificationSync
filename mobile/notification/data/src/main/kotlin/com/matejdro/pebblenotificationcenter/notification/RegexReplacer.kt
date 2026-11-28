@@ -6,7 +6,8 @@ internal fun replaceRegexes(input: String, replacements: Collection<Pair<String,
    }
 
    return replacements.fold(input) { text, (from, to) ->
-      Regex(from).replace(text, to)
+      // A user-entered pattern or replacement can be invalid; skip it rather than stop mirroring
+      runCatching { Regex(from).replace(text, to) }.getOrDefault(text)
    }
       .replace("\\n", "\n")
       .replace("\\t", "\t")
