@@ -146,17 +146,7 @@ static void select_click(MenuLayer* layer, MenuIndex* index, void* context)
 static void step(ClickRecognizerRef recognizer, const bool up)
 {
     idle_handler_notify_user_interacted();
-    // Holding a button stops at the end instead of cycling, like PebbleOS's own wrap-around.
-    const int16_t target = click_recognizer_is_repeating(recognizer)
-                               ? -1
-                               : wrap_navigation_target((int16_t)menu_layer_get_selected_index(menu_layer).row,
-                                                        kind_count, up, NULL);
-    if (target >= 0)
-    {
-        menu_layer_set_selected_index(menu_layer, MenuIndex(0, target), MenuRowAlignCenter, true);
-        return;
-    }
-    menu_layer_set_selected_next(menu_layer, up, MenuRowAlignCenter, true);
+    wrap_navigation_step(menu_layer, recognizer, up, kind_count, NULL);
 }
 
 static void up_click(ClickRecognizerRef recognizer, void* context)

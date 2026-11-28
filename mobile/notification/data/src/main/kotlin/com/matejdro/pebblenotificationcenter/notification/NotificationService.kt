@@ -38,6 +38,7 @@ import si.inova.kotlinova.core.reporting.ErrorReporter
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
+@Suppress("TooManyFunctions") // Everything that must run under the one service mutex lives here.
 class NotificationService : NotificationListenerService() {
    @Inject
    private lateinit var notificationProcessor: NotificationProcessor
@@ -136,6 +137,13 @@ class NotificationService : NotificationListenerService() {
    suspend fun resyncNotificationNow(key: String): Boolean {
       return mutex.withLock {
          resyncNotificationLocked(key)
+      }
+   }
+
+   suspend fun dismissFromWatch(bucketId: Int): Boolean {
+      // Ordered with posts and reconciles, so one in flight cannot sync the notification back to the watch.
+      return mutex.withLock {
+         notificationProcessor.dismissFromWatch(bucketId)
       }
    }
 

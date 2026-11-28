@@ -88,6 +88,11 @@ class NotificationServiceControllerImpl(private val context: Context) : Notifica
       return false
    }
 
+   override suspend fun dismissFromWatch(bucketId: Int): Boolean {
+      val service = NotificationService.instance ?: return false
+      return service.dismissFromWatch(bucketId)
+   }
+
    override fun cancelNotification(key: String): Boolean {
       val service = NotificationService.instance ?: return false
 
