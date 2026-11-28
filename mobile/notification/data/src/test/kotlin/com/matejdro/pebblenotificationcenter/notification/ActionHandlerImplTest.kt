@@ -528,7 +528,7 @@ class ActionHandlerImplTest {
       handler.handleGroupAction(0, listOf(2, 3, 4)) shouldBe true
 
       servicecontroller.cancelledNotifications.shouldContainExactly("keyA", "keyC")
-      repo.dismissedFromWatch.shouldBeEmpty()
+      servicecontroller.dismissedFromWatch.shouldBeEmpty()
    }
 
    @Test
@@ -538,7 +538,7 @@ class ActionHandlerImplTest {
 
       handler.handleGroupAction(1, listOf(2, 3, 4, 99)) shouldBe true
 
-      repo.dismissedFromWatch.shouldContainExactly(2, 3, 4)
+      servicecontroller.dismissedFromWatch.shouldContainExactly(2, 3, 4)
       servicecontroller.cancelledNotifications.shouldBeEmpty()
    }
 

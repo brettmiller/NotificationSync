@@ -65,7 +65,7 @@ class ActionHandlerImpl(
          }
 
          GROUP_ACTION_DISMISS_FROM_WATCH -> {
-            notifications.forEach { notificationRepository.dismissFromWatch(it.bucketId) }
+            notifications.forEach { serviceController.dismissFromWatch(it.bucketId) }
          }
 
          GROUP_ACTION_MUTE_APP -> {
