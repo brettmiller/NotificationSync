@@ -170,9 +170,15 @@ static void parse_item(const BucketMetadata metadata, NotificationItem* item)
         {
             length -= 3;
         }
+        const size_t untrimmed_length = length;
         while (length > 0 && item->summary[length - 1] != ' ' && item->summary[length - 1] != '\n')
         {
             length--;
+        }
+        if (length == 0)
+        {
+            // No word break at all (CJK text, a URL): showing the cut text beats a blank row
+            length = untrimmed_length;
         }
         while (length > 0 && (item->summary[length - 1] == ' ' || item->summary[length - 1] == '\n'))
         {

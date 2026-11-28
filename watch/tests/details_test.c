@@ -23,8 +23,11 @@ bool send_notification_opened(uint8_t bucket, bool prefetch) { (void)bucket; (vo
 bool send_mark_read(uint8_t bucket, void (*cb)(bool)) { (void)bucket; read_callback=cb; return true; }
 void bluetooth_register_sending_finish(void (*cb)(bool)) { (void)cb; }
 BucketList* bucket_sync_get_bucket_list(void) { return &fake_buckets; }
-uint8_t bucket_sync_get_bucket_size(uint8_t id) { (void)id; return 0; }
-bool bucket_sync_load_bucket_limited(uint8_t id,uint8_t*dst,uint8_t max) { (void)id;(void)dst;(void)max;return false; }
+static uint8_t fake_bucket[64];
+static uint8_t fake_bucket_size;
+uint8_t bucket_sync_get_bucket_size(uint8_t id) { (void)id; return fake_bucket_size; }
+bool bucket_sync_load_bucket_limited(uint8_t id,uint8_t*dst,uint8_t max)
+{ (void)id; if (!fake_bucket_size || fake_bucket_size>max) return false; memcpy(dst,fake_bucket,fake_bucket_size); return true; }
 void bucket_sync_set_bucket_list_change_callback(void(*cb)(void)) { (void)cb; }
 void bucket_sync_set_bucket_data_change_callback(void(*cb)(BucketMetadata,void*),void*context) { (void)cb;(void)context; }
 void bucket_sync_register_bucket_deleted_callback(void(*cb)(uint8_t)) { (void)cb; }
@@ -96,5 +99,18 @@ int main(void)
     on_timer(NULL);
     read_callback(true);
     assert(mark_read_count==0);
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery.");
+    // A cut-short summary with no word break keeps its text instead of trimming to nothing
+    static const uint8_t no_spaces[]={0,0,0,0,0,0,0,0,0,0,'A',0,'T',0,'h','t','t','p','s',':','/','/','x','.','.','.'};
+    memcpy(fake_bucket,no_spaces,sizeof(no_spaces));
+    fake_bucket_size=sizeof(no_spaces);
+    NotificationItem parsed;
+    parse_item((BucketMetadata){.id=3,.flags=0},&parsed);
+    assert(strcmp(parsed.summary,"https://x")==0);
+    static const uint8_t with_space[]={0,0,0,0,0,0,0,0,0,0,'A',0,'T',0,'a','b',' ','c','d','.','.','.'};
+    memcpy(fake_bucket,with_space,sizeof(with_space));
+    fake_bucket_size=sizeof(with_space);
+    parse_item((BucketMetadata){.id=3,.flags=0},&parsed);
+    assert(strcmp(parsed.summary,"ab")==0);
+    fake_bucket_size=0;
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, summary trim.");
 }
