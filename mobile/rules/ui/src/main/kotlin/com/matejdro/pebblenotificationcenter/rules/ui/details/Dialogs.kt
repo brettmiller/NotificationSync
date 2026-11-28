@@ -146,7 +146,8 @@ internal fun addRegexDialog(
          NameEntryScreenKey(
             getString(R.string.enter_regular_expression),
             resultKey,
-            enableAutocorrect = false
+            enableAutocorrect = false,
+            requireValidRegex = true,
          )
       },
       onResult = { result ->
@@ -178,7 +179,8 @@ internal fun editRegexDialog(
             resultKey,
             initialText = existingText,
             enableAutocorrect = false,
-            thirdButtonText = getString(R.string.delete_condition)
+            thirdButtonText = getString(R.string.delete_condition),
+            requireValidRegex = true,
          )
       },
       onResult = { result ->
