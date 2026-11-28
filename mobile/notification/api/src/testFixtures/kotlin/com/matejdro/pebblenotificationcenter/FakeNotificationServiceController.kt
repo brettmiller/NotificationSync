@@ -11,6 +11,7 @@ class FakeNotificationServiceController : NotificationServiceController {
    var returnValue: Boolean = true
    var lastCancelledNotification: String? = null
    val cancelledNotifications = ArrayList<String>()
+   var lastDismissedFromWatch: Int? = null
    var lastTriggeredIntent: Any? = null
    var lastTriggeredReplyAction: NativeAction? = null
    var lastSnooze: Pair<String, Duration>? = null
@@ -34,6 +35,11 @@ class FakeNotificationServiceController : NotificationServiceController {
    override suspend fun resyncNotificationNow(key: String): Boolean {
       resyncNotificationNowCalledForKey = key
       onResyncNotificationNow?.invoke(key)
+      return returnValue
+   }
+
+   override suspend fun dismissFromWatch(bucketId: Int): Boolean {
+      lastDismissedFromWatch = bucketId
       return returnValue
    }
 

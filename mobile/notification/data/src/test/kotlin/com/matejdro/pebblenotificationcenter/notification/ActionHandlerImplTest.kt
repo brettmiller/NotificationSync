@@ -149,7 +149,7 @@ class ActionHandlerImplTest {
    }
 
    @Test
-   fun `Dismiss from watch goes to the repository and never cancels on the phone`() = runTest {
+   fun `Dismiss from watch goes through the service lock and never cancels on the phone`() = runTest {
       insertDefaultRules()
 
       repo.putNotification(
@@ -166,7 +166,7 @@ class ActionHandlerImplTest {
 
       handler.handleAction(2, 1) shouldBe true
 
-      repo.dismissedFromWatch.shouldContainExactly(2)
+      servicecontroller.lastDismissedFromWatch shouldBe 2
       servicecontroller.lastCancelledNotification shouldBe null
    }
 
@@ -188,7 +188,7 @@ class ActionHandlerImplTest {
 
       handler.handleAction(2, 0x81) shouldBe true
 
-      repo.dismissedFromWatch.shouldContainExactly(2)
+      servicecontroller.lastDismissedFromWatch shouldBe 2
    }
 
    @Test
