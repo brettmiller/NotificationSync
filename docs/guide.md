@@ -114,7 +114,7 @@ How the list on the watch is laid out. See [On the watch](#on-the-watch) for wha
 | **Group like the phone** | Split the list into sections with headers (Conversations, Notifications, Silent), like the phone's notification shade. You can open and close each section. Silent starts closed. On by default. |
 | ↳ **Newest section first** | Put Notifications above Conversations when it holds the newest notification. Silent always stays last. Off by default. Only available while Group like the phone is on. |
 | **Stack each app** | Fold several notifications from one app into one row, so a busy app doesn't fill the list. |
-| **Wrap around** | Down on the last notification goes back to the first, and Up on the first goes to the last. On Pebble Time and Time Steel the action menu wraps too. Off by default. |
+| **Wrap around** | Down on the last notification goes back to the first, and Up on the first goes to the last. The action menu wraps too, on every watch. Off by default. |
 | **Categories** | Android 16 sorts some quiet notifications into Suggested, Promotions, News and Social. Untick one to keep that kind off the watch entirely. Ticked ones appear inside the Silent section. |
 
 ### What's mirrored
