@@ -200,7 +200,7 @@ Bucket data:
   * 0x01 - Watch mute on or off
   * 0x02 - Phone mute on or off
   * 0x04 - Defer new notifications while the user is interacting
-  * 0x08 - Wrap-around navigation in the list and the Basalt action menu
+  * 0x08 - Wrap-around navigation in the list and the action menu
   * 0x10 - Newest section first: with sections on, Notifications goes above Conversations when it holds the newest one
   * 0x20 - "Dismiss from watch" is switched off on the phone: don't offer "Dismiss all from watch" for a stack
   * 0x40 - The temporary app mute is switched off: don't offer it for a stack
