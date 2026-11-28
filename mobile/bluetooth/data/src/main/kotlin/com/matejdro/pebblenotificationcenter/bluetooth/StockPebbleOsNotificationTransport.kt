@@ -421,9 +421,8 @@ private class PpogGattBridge(
 
    private inner class Callback : BluetoothGattServerCallback() {
       override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-         if (newState == BluetoothProfile.STATE_CONNECTED) {
-            connectedDevice = device
-         } else if (connectedDevice?.address == device.address) {
+         // Every BLE connection to the phone lands here, so adopt a device only once it writes to our service
+         if (newState != BluetoothProfile.STATE_CONNECTED && connectedDevice?.address == device.address) {
             connectedDevice = null
          }
       }
