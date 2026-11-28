@@ -175,6 +175,7 @@ private fun AddNewDialog(
             onClick = {
                confirm(from.text.toString() to to.text.toString())
             },
+            enabled = isValidReplacement(from = from.text.toString(), to = to.text.toString()),
          ) {
             Text(stringResource(sharedR.string.add))
          }
@@ -193,6 +194,13 @@ private fun AddNewDialog(
          }
       }
    )
+}
+
+private fun isValidReplacement(from: String, to: String): Boolean {
+   if (runCatching { Regex(from) }.isFailure) return false
+   // The empty branch always matches "", so the replacement gets parsed even when `from` cannot match ""
+   val alwaysMatching = runCatching { Regex("(?:$from)|") }.getOrNull() ?: return true
+   return runCatching { alwaysMatching.replace("", to) }.isSuccess
 }
 
 @ShowkaseComposable(group = "test")

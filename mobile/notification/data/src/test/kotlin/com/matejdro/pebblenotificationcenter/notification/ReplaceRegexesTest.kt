@@ -1,6 +1,5 @@
 package com.matejdro.pebblenotificationcenter.notification
 
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -26,10 +25,18 @@ class ReplaceRegexesTest {
    }
 
    @Test
-   fun `Throw error on invalid capturing groups`() {
-      shouldThrow<IndexOutOfBoundsException> {
-         replaceRegexes("abc", listOf("a.(.)" to "e$9")) shouldBe "a"
-      }
+   fun `Leave text unchanged on invalid capturing groups`() {
+      replaceRegexes("abc", listOf("a.(.)" to "e$9")) shouldBe "abc"
+   }
+
+   @Test
+   fun `Leave text unchanged on an invalid pattern and still apply the valid ones`() {
+      replaceRegexes("abc", listOf("a(" to "x", "b" to "e")) shouldBe "aec"
+   }
+
+   @Test
+   fun `Leave text unchanged on an invalid replacement`() {
+      replaceRegexes("Price 5", listOf("5" to "\$5")) shouldBe "Price 5"
    }
 
    @Test

@@ -63,6 +63,8 @@ private fun NameEntryScreenContent(
    thirdButtonClick: () -> Unit,
 ) {
    val textFieldState = rememberTextFieldState(key.initialText, initialSelection = TextRange(0, key.initialText.length))
+   val canAccept = textFieldState.text.isNotBlank() &&
+      (!key.requireValidRegex || runCatching { Regex(textFieldState.text.toString()) }.isSuccess)
 
    AlertDialogInnerContent(
       title = {
@@ -82,7 +84,7 @@ private fun NameEntryScreenContent(
             onClick = {
                accept(textFieldState.text.toString())
             },
-            enabled = textFieldState.text.isNotBlank()
+            enabled = canAccept
          ) {
             Text(stringResource(sharedR.string.ok))
          }
@@ -104,7 +106,7 @@ private fun NameEntryScreenContent(
             Modifier
                .fillMaxWidth()
                .focusRequester(focusRequester),
-            onKeyboardAction = { accept(textFieldState.text.toString()) },
+            onKeyboardAction = { if (canAccept) accept(textFieldState.text.toString()) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = key.enableAutocorrect),
             lineLimits = TextFieldLineLimits.SingleLine,
          )
@@ -181,6 +183,7 @@ data class NameEntryScreenKey(
    val initialText: String = "",
    val thirdButtonText: String? = null,
    val enableAutocorrect: Boolean = true,
+   val requireValidRegex: Boolean = false,
 ) : ScreenKey(), DialogKey {
 
    @Serializable

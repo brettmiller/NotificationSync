@@ -723,6 +723,68 @@ class RuleResolverTest {
    }
 
    @Test
+   fun `Ignore an invalid whitelist regex`() = runTest {
+      rulesRepository.insert("Default Rule")
+      rulesRepository.insert("Rule B")
+
+      rulesRepository.updateRulePreferences(
+         RULE_ID_DEFAULT_SETTINGS,
+         RuleOption.masterSwitch setTo MasterSwitch.SHOW
+      )
+      rulesRepository.updateRulePreferences(
+         2,
+         RuleOption.conditionWhitelistRegexes setTo setOf("Order (shipped", "Bod"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE
+      )
+
+      val notification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "Subheading",
+         "Body",
+         // 19:18:25 GMT | Sunday, January 4, 2026
+         Instant.ofEpochSecond(1_767_554_305),
+         channel = "test_channel"
+      )
+
+      val resolvedRules = resolver.resolveRules(notification)
+      resolvedRules.involvedRules.shouldContainExactly("Rule B")
+      resolvedRules.preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
+   }
+
+   @Test
+   fun `Ignore an invalid blacklist regex`() = runTest {
+      rulesRepository.insert("Default Rule")
+      rulesRepository.insert("Rule B")
+
+      rulesRepository.updateRulePreferences(
+         RULE_ID_DEFAULT_SETTINGS,
+         RuleOption.masterSwitch setTo MasterSwitch.SHOW
+      )
+      rulesRepository.updateRulePreferences(
+         2,
+         RuleOption.conditionBlacklistRegexes setTo setOf("Order (shipped"),
+         RuleOption.masterSwitch setTo MasterSwitch.HIDE
+      )
+
+      val notification = ParsedNotification(
+         "key",
+         "com.app",
+         "Title",
+         "Subheading",
+         "Body",
+         // 19:18:25 GMT | Sunday, January 4, 2026
+         Instant.ofEpochSecond(1_767_554_305),
+         channel = "test_channel"
+      )
+
+      val resolvedRules = resolver.resolveRules(notification)
+      resolvedRules.involvedRules.shouldContainExactly("Rule B")
+      resolvedRules.preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
+   }
+
+   @Test
    fun `Group rule applies to a notification in that group`() = runTest {
       insertAppAndGroupRules()
 

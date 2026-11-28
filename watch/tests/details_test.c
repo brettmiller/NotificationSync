@@ -202,5 +202,19 @@ int main(void)
     assert(text_scroll_offset(2000, 60)==60);
     assert(text_scroll_offset(2599, 60)==60);
     assert(text_scroll_offset(2600, 60)==0);
-    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, dismiss and submenu flags, action titles, open stacks, text scroll.");
+
+    // A cut-short summary with no word break keeps its text instead of trimming to nothing
+    static const uint8_t no_spaces[]={0,0,0,0,0,0,0,0,0,0,'A',0,'T',0,'h','t','t','p','s',':','/','/','x','.','.','.'};
+    memcpy(fake_bucket,no_spaces,sizeof(no_spaces));
+    fake_bucket_size=sizeof(no_spaces);
+    NotificationItem trimmed;
+    parse_item((BucketMetadata){.id=3,.flags=0},&trimmed);
+    assert(strcmp(trimmed.summary,"https://x")==0);
+    static const uint8_t with_space[]={0,0,0,0,0,0,0,0,0,0,'A',0,'T',0,'a','b',' ','c','d','.','.','.'};
+    memcpy(fake_bucket,with_space,sizeof(with_space));
+    fake_bucket_size=sizeof(with_space);
+    parse_item((BucketMetadata){.id=3,.flags=0},&trimmed);
+    assert(strcmp(trimmed.summary,"ab")==0);
+    fake_bucket_size=0;
+    puts("Watch regressions passed: failed preview, complete/duplicate/missing chunks, read delivery, dismiss and submenu flags, action titles, open stacks, text scroll, summary trim.");
 }
