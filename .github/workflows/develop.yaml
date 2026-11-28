@@ -33,7 +33,7 @@ jobs:
           echo "OLD_VERSION_REF=$(git rev-list -n 1 $OLD_VERSION)" >> $GITHUB_ENV
       - name: Check if there were any new fix or feature commits
         id: version-check
-        uses: inovait/actions-common/bump-version@v11
+        uses: inovait/actions-common/bump-version@2e9051a38c89379144f65507c39adde8a790bdd2 # v11
         with:
           version: '0.0.0'
           from: '${{ env.OLD_VERSION_REF }}'
