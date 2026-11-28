@@ -45,7 +45,10 @@ class TaskerTaskStarterImpl(private val context: Context) : TaskerTaskStarter {
          return false
       }
 
+      // Explicit package, so the notification text below only reaches Tasker and not any app listening for this action
+      val taskerPackage = TaskerIntent.getInstalledTaskerPackage(context) ?: return false
       val intent = TaskerIntent(task)
+      intent.setPackage(taskerPackage)
 
       intent.addLocalVariable("%ncpackage", notification.pkg)
       intent.addLocalVariable("%ncid", notification.id.toString())
