@@ -308,6 +308,7 @@ class WatchSyncerImpl(
    }
 }
 
+// shortcut: 16-bit key, so two apps can share an icon (~0.1% with 10 apps); widen to 32 bits in the bucket if that shows up.
 /** Low 16 bits of the package's CRC-32: fixed by the CRC-32 standard, so it never changes between runs or devices. */
 internal fun packageHash(pkg: String): UShort {
    val crc = CRC32()
