@@ -46,6 +46,8 @@ jobs:
           /tmp/watch-group-actions-test
           cc -std=c11 -Wall -Wextra -Werror -DPBL_PLATFORM_EMERY -Iwatch/tests/stubs -Iwatch/src watch/tests/text_style_test.c -o /tmp/watch-text-style-test
           /tmp/watch-text-style-test
+          cc -std=c11 -Wall -Wextra -Werror -DPBL_PLATFORM_EMERY -Iwatch/tests/stubs -Iwatch/src watch/tests/vibration_holdoff_test.c PebbleCommons/watch/bytes.c -o /tmp/watch-vibration-holdoff-test
+          /tmp/watch-vibration-holdoff-test
       - name: Android synchronization regression tests
         run: ./gradlew --continue :bluetooth-common:testDebugUnitTest :bucketsync:data:testDebugUnitTest :bluetooth:data:testDebugUnitTest :notification:data:testDebugUnitTest :rules:data:test
         working-directory: mobile
