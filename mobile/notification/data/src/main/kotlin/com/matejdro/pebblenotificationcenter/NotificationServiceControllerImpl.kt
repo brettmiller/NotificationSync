@@ -191,13 +191,19 @@ class NotificationServiceControllerImpl(private val context: Context) : Notifica
       val service = NotificationService.instance ?: return emptyList()
 
       return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-         service.getNotificationChannels(pkg, Process.myUserHandle()).orEmpty().map {
-            LightNotificationChannel(
-               id = it.id,
-               title = it.name.toString(),
-               groupId = it.group,
-               description = it.description?.takeIf { description -> description.isNotBlank() },
-            )
+         try {
+            service.getNotificationChannels(pkg, Process.myUserHandle()).orEmpty().map {
+               LightNotificationChannel(
+                  id = it.id,
+                  title = it.name.toString(),
+                  groupId = it.group,
+                  description = it.description?.takeIf { description -> description.isNotBlank() },
+               )
+            }
+         } catch (e: SecurityException) {
+            // Needs a companion-device association; the notification pipeline calls this, so a throw would stop all mirroring.
+            logcat { "Channel lookup refused: $e" }
+            emptyList()
          }
       } else {
          emptyList()
@@ -208,8 +214,14 @@ class NotificationServiceControllerImpl(private val context: Context) : Notifica
       val service = NotificationService.instance ?: return emptyList()
 
       return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-         service.getNotificationChannelGroups(pkg, Process.myUserHandle()).orEmpty().map {
-            LightNotificationChannelGroup(id = it.id, title = it.name?.toString().orEmpty())
+         try {
+            service.getNotificationChannelGroups(pkg, Process.myUserHandle()).orEmpty().map {
+               LightNotificationChannelGroup(id = it.id, title = it.name?.toString().orEmpty())
+            }
+         } catch (e: SecurityException) {
+            // Needs a companion-device association; the notification pipeline calls this, so a throw would stop all mirroring.
+            logcat { "Channel group lookup refused: $e" }
+            emptyList()
          }
       } else {
          emptyList()
