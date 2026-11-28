@@ -8,6 +8,7 @@ interface NotificationServiceController {
    fun resyncActiveNotifications(): Boolean
    suspend fun resyncActiveNotificationsNow(): Boolean
    suspend fun resyncNotificationNow(key: String): Boolean
+   suspend fun dismissFromWatch(bucketId: Int): Boolean
    fun cancelNotification(key: String): Boolean
    fun snoozeNotificationNotification(key: String, duration: Duration): Boolean
    fun triggerAction(pendingIntent: Any): Boolean

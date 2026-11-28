@@ -92,7 +92,7 @@ class ActionHandlerImpl(
          }
 
          is Action.DismissFromWatch -> {
-            notificationRepository.dismissFromWatch(notification.bucketId)
+            serviceController.dismissFromWatch(notification.bucketId)
          }
 
          is Action.Native -> {
