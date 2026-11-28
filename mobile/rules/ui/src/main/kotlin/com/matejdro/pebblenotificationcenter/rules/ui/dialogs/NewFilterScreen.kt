@@ -69,7 +69,7 @@ private fun NewFilterScreenContent(
    val nameState = rememberTextFieldState()
    val patternState = rememberTextFieldState()
    var excludeMatches by rememberSaveable { mutableStateOf(false) }
-   val canAccept = patternState.text.isNotBlank()
+   val canAccept = patternState.text.isNotBlank() && runCatching { Regex(patternState.text.toString()) }.isSuccess
    val acceptIfValid = {
       if (canAccept) {
          accept(NewFilterScreenKey.Result(nameState.text.toString(), patternState.text.toString(), !excludeMatches))
