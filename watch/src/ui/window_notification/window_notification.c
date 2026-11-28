@@ -1885,18 +1885,7 @@ static bool list_row_is_notification(const int16_t row)
 
 static void list_step(ClickRecognizerRef recognizer, const bool up)
 {
-    // Holding a button stops at the end instead of cycling, like PebbleOS's own wrap-around.
-    const int16_t target = click_recognizer_is_repeating(recognizer)
-                               ? -1
-                               : wrap_navigation_target((int16_t)menu_layer_get_selected_index(menu_layer).row,
-                                                        (int16_t)notification_store_row_count(), up,
-                                                        list_row_is_notification);
-    if (target >= 0)
-    {
-        menu_layer_set_selected_index(menu_layer, MenuIndex(0, target), MenuRowAlignCenter, true);
-        return;
-    }
-    menu_layer_set_selected_next(menu_layer, up, MenuRowAlignCenter, true);
+    wrap_navigation_step(menu_layer, recognizer, up, (int16_t)notification_store_row_count(), list_row_is_notification);
 }
 
 static void list_up_click(ClickRecognizerRef recognizer, void* context)
