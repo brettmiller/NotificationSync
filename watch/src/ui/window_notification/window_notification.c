@@ -119,10 +119,15 @@ static int16_t selected_index(void)
     return list_selected_row < rows ? list_selected_row : rows - 1;
 }
 
+static bool row_is_header(const ListRow* row)
+{
+    return row != NULL && (row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded));
+}
+
 /** The notification a row stands for (a collapsed stack stands for its newest), NULL for headers. */
 static const NotificationItem* row_item(const ListRow* row)
 {
-    if (row == NULL || row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded))
+    if (row == NULL || row_is_header(row))
     {
         return NULL;
     }
@@ -246,7 +251,7 @@ static TextStyle list_style;
 
 static int16_t full_row_height(const ListRow* row)
 {
-    if (row != NULL && (row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded)))
+    if (row_is_header(row))
     {
         return list_style.header_height + PBL_IF_ROUND_ELSE(4, 0);
     }
@@ -546,11 +551,6 @@ static int16_t header_depth(const ListRow* row)
 #if PBL_ROUND
 static int16_t row_height_at(int16_t index);
 static int32_t isqrt(int32_t value);
-
-static bool row_is_header(const ListRow* row)
-{
-    return row != NULL && (row->kind == ROW_HEADER || (row->kind == ROW_STACK && row->expanded));
-}
 
 /** The rim's distance from the left edge for a row at this height on screen (at its end nearer the rim). */
 static int16_t rim_for_screen_row(const int16_t screen_top, const int16_t height)
