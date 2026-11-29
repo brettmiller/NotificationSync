@@ -81,7 +81,8 @@ jobs:
       - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
       - name: Install Pebble SDK
         # Installation sometimes exits non-zero while still succeeding; the build below catches real failures.
-        run: uv tool install --python 3.13 pebble-tool && (pebble sdk install latest || true)
+        # Pinned: newer SDKs raise the minimum firmware; move to 4.45 deliberately.
+        run: uv tool install --python 3.13 pebble-tool && (pebble sdk install 4.44 || true)
       - name: Build watch app
         run: pebble build
         working-directory: watch
