@@ -19,7 +19,6 @@
 #define SCROLL_MS 200
 #define SWAP_MS 200
 #define MESSAGE_SWAP_DELAY 3
-#define DISMISS_FALLBACK_MS 500
 #define ACTIONS_WAIT_MS 5000
 
 typedef enum
@@ -28,7 +27,6 @@ typedef enum
     AnimScroll,
     AnimSwapDown,
     AnimSwapUp,
-    AnimDismiss,
 } AnimKind;
 
 typedef struct
@@ -59,11 +57,6 @@ static int16_t anim_to;
 static int16_t anim_value;
 static uint8_t anim_other_bucket;
 static int16_t anim_start_offset;
-
-static GDrawCommandSequence* dismiss_sequence;
-static uint32_t dismiss_elapsed;
-static uint8_t dismiss_bucket;
-static uint8_t last_poofed_bucket;  // never poof the same card twice
 
 static bool actions_wanted;
 static AppTimer* actions_timer;
@@ -350,23 +343,6 @@ static void card_layer_update(Layer* layer, GContext* ctx)
 {
     const GRect bounds = layer_get_bounds(layer);
 
-    if (anim_kind == AnimDismiss)
-    {
-        graphics_context_set_fill_color(ctx, theme_bg());
-        graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-        if (dismiss_sequence != NULL)
-        {
-            GDrawCommandFrame* frame = gdraw_command_sequence_get_frame_by_elapsed(dismiss_sequence, dismiss_elapsed);
-            if (frame != NULL)
-            {
-                const GSize size = gdraw_command_sequence_get_bounds_size(dismiss_sequence);
-                gdraw_command_frame_draw(ctx, dismiss_sequence, frame,
-                                         GPoint((bounds.size.w - size.w) / 2, (bounds.size.h - size.h) / 2));
-            }
-        }
-        return;
-    }
-
     graphics_context_set_fill_color(ctx, theme_bg());
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
@@ -432,29 +408,11 @@ static void animation_update(Animation* anim, const AnimationProgress progress)
     {
         offset = anim_value;
     }
-    else if (anim_kind == AnimDismiss)
-    {
-        dismiss_elapsed = (uint32_t)anim_value;
-    }
 
     if (card_layer != NULL)
     {
         layer_mark_dirty(card_layer);
     }
-}
-
-static void complete_dismiss(void)
-{
-    if (dismiss_sequence != NULL)
-    {
-        gdraw_command_sequence_destroy(dismiss_sequence);
-        dismiss_sequence = NULL;
-    }
-    const uint8_t bucket = dismiss_bucket;
-    dismiss_bucket = 0;
-    last_poofed_bucket = bucket;
-    // Drops the notification from the store; detail_window_on_list_changed then moves to a neighbour.
-    notification_store_hide(bucket);
 }
 
 static void animation_stopped(Animation* anim, const bool finished, void* context)
@@ -483,9 +441,6 @@ static void animation_stopped(Animation* anim, const bool finished, void* contex
         // The card that slid in ends with its top at y = anim_to - height - start offset.
         settle_on(anim_other_bucket, card_height(anim_other_bucket) + anim_start_offset - anim_to);
         break;
-    case AnimDismiss:
-        complete_dismiss();
-        break;
     case AnimNone:
         break;
     }
@@ -495,7 +450,7 @@ static void animation_stopped(Animation* anim, const bool finished, void* contex
         refresh_decorations();
     }
 
-    if (finished && hold_active && kind != AnimDismiss)
+    if (finished && hold_active)
     {
         hold_step();
     }
@@ -843,7 +798,7 @@ static void hold_step(void)
     }
     if (animation != NULL && anim_kind != AnimScroll)
     {
-        // A swap or dismiss is playing; carry on when it lands.
+        // A swap is playing; carry on when it lands.
         return;
     }
 
@@ -959,7 +914,7 @@ static void on_actions_timeout(void* context)
 
 void detail_window_open_actions(void)
 {
-    if (current_bucket == 0 || anim_kind == AnimDismiss)
+    if (current_bucket == 0)
     {
         return;
     }
@@ -1326,8 +1281,6 @@ static void window_load(Window* w)
 
 static void window_unload(Window* w)
 {
-    // A dismiss whose animation is cut short by leaving the window still has to happen.
-    const uint8_t interrupted_dismiss = anim_kind == AnimDismiss ? dismiss_bucket : 0;
     window_notification_action_list_hide();
     cancel_actions_wait();
     hold_cancel();
@@ -1339,12 +1292,6 @@ static void window_unload(Window* w)
     {
         animation_unschedule(running);
     }
-    if (dismiss_sequence != NULL)
-    {
-        gdraw_command_sequence_destroy(dismiss_sequence);
-        dismiss_sequence = NULL;
-    }
-    dismiss_bucket = 0;
 
     layer_destroy(action_dot_layer);
     layer_destroy(card_layer);
@@ -1357,10 +1304,6 @@ static void window_unload(Window* w)
     window = NULL;
     current_bucket = 0;
     window_notification_data.detail_open = false;
-    if (interrupted_dismiss != 0)
-    {
-        notification_store_hide(interrupted_dismiss);
-    }
     notification_store_pin(0);
 }
 
@@ -1434,11 +1377,6 @@ bool detail_window_is_animating(void)
     return animation != NULL;
 }
 
-bool detail_window_is_dismissing(void)
-{
-    return window != NULL && anim_kind == AnimDismiss;
-}
-
 void detail_window_show_bucket(const uint8_t bucket_id)
 {
     if (window == NULL || bucket_id == current_bucket)
@@ -1481,46 +1419,6 @@ void detail_window_show_bucket(const uint8_t bucket_id)
     }
 }
 
-static void start_dismiss_animation(const uint8_t bucket_id)
-{
-    finish_animation();
-    // The poof replaces the menu at once; no closing motion on top of it.
-    window_notification_action_list_hide();
-    dismiss_sequence = gdraw_command_sequence_create_with_resource(RESOURCE_ID_PEBBLEOS_RESULT_DISMISSED_LARGE);
-    uint32_t duration = DISMISS_FALLBACK_MS;
-    if (dismiss_sequence != NULL)
-    {
-        const uint32_t total = gdraw_command_sequence_get_total_duration(dismiss_sequence);
-        if (total > 0)
-        {
-            duration = total;
-        }
-    }
-    dismiss_bucket = bucket_id;
-    dismiss_elapsed = 0;
-    if (!start_animation(AnimDismiss, 0, (int16_t)(duration > 30000 ? 30000 : duration), duration,
-                         AnimationCurveLinear))
-    {
-        complete_dismiss();
-    }
-}
-
-void detail_window_play_dismissed(const uint8_t bucket_id)
-{
-    if ((anim_kind == AnimDismiss && dismiss_bucket == bucket_id) ||
-        (bucket_id == last_poofed_bucket && notification_store_index_of(bucket_id) < 0))
-    {
-        // Already playing: the phone removed the card before confirming the dismiss.
-        return;
-    }
-    if (window == NULL || bucket_id != current_bucket)
-    {
-        notification_store_hide(bucket_id);
-        return;
-    }
-    start_dismiss_animation(bucket_id);
-}
-
 void detail_window_on_list_changed(const uint8_t* changed_buckets, const uint8_t changed_count)
 {
     if (window == NULL)
@@ -1529,23 +1427,7 @@ void detail_window_on_list_changed(const uint8_t* changed_buckets, const uint8_t
     }
 
     invalidate_metrics();
-    if (anim_kind == AnimDismiss)
-    {
-        // Let the dismiss animation play out even if the phone already removed the card: when it ends it
-        // hides the card, which reports a list change again and lands on whatever replaced it.
-        return;
-    }
-
-    if (current_bucket != 0 && notification_store_index_of(current_bucket) < 0 &&
-        window_notification_action_list_pending_dismiss() == current_bucket && current_bucket != last_poofed_bucket)
-    {
-        // The phone removed the card we just dismissed before its confirmation arrived: poof it now.
-        start_dismiss_animation(current_bucket);
-        return;
-    }
-
-    // Land any running animation first. This can itself change the list (a finished dismiss hides its
-    // card), so everything below reads the state fresh.
+    // Land any running animation first.
     finish_animation();
     invalidate_metrics();
 
@@ -1622,10 +1504,7 @@ void detail_window_on_style_changed(void)
         return;
     }
     window_set_background_color(window, theme_bg());
-    if (anim_kind != AnimDismiss)
-    {
-        finish_animation();
-    }
+    finish_animation();
     const int16_t max = max_scroll();
     if (offset > max)
     {

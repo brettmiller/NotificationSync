@@ -15,6 +15,3 @@ void window_notification_action_select();
 void window_notification_action_list_receive_submenu(const uint8_t* data, size_t data_size);
 /** Touch while the menu is up: tap a row to choose it, drag to scroll, swipe right to close. False when it is closed. */
 bool window_notification_action_list_handle_touch(const TouchEvent* event);
-
-/** The notification whose Dismiss is on its way to the phone, or 0. */
-uint8_t window_notification_action_list_pending_dismiss(void);

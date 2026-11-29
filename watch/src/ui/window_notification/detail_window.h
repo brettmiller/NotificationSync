@@ -28,16 +28,12 @@ void detail_window_show_bucket(uint8_t bucket_id);
 void detail_window_on_list_changed(const uint8_t* changed_buckets, uint8_t changed_count);
 void detail_window_on_details_changed(uint8_t bucket_id);
 
-/** Play the PebbleOS "Dismissed" animation for the current card, then drop it. */
-void detail_window_play_dismissed(uint8_t bucket_id);
 
 /** Open the action menu once actions for the current card are available. */
 void detail_window_open_actions(void);
 
 bool detail_window_is_animating(void);
 
-/** Whether the dismissed ("poof") animation is playing. */
-bool detail_window_is_dismissing(void);
 
 /** Text size or another layout setting changed: re-measure every card. */
 void detail_window_on_style_changed(void);

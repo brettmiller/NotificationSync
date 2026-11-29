@@ -424,11 +424,6 @@
           "type": "raw",
           "name": "PEBBLEOS_NOTIFICATION_VIDEO_CALL",
           "file": "pebbleos/video_call.pdc"
-        },
-        {
-          "type": "raw",
-          "name": "PEBBLEOS_RESULT_DISMISSED_LARGE",
-          "file": "pebbleos/result_dismissed_large.pdc"
         }
       ]
     },

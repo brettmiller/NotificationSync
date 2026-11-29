@@ -735,9 +735,3 @@ void window_notification_action_list_receive_submenu(const uint8_t* data, const 
         }
     }
 }
-
-uint8_t window_notification_action_list_pending_dismiss(void)
-{
-    // During dictation nothing is sent yet, and sent_dismisses still describes the previous action.
-    return action_send_in_progress && !active_voice_action_valid && sent_dismisses ? sent_notification_id : 0;
-}
