@@ -234,6 +234,11 @@ void card_set_text_style(const TextStyle* text_style)
     style = *text_style;
 }
 
+const TextStyle* card_text_style(void)
+{
+    return &style;
+}
+
 // The SDK has no key for Gothic 36; PebbleOS firmware ships it under these names. Older firmware may not, and then
 // fonts_get_system_font returns its fallback font, so use 28 instead.
 static GFont gothic_36(const bool bold)

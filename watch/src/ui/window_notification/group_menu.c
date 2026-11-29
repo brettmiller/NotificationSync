@@ -1,6 +1,7 @@
 #include "group_menu.h"
 #include "../../connection/packets.h"
 #include "../theme.h"
+#include "card.h"
 #include "group_actions.h"
 #include "idle_handler.h"
 #include "wrap_navigation.h"
@@ -41,7 +42,8 @@ void group_menu_set_settings_flags(const uint8_t flags)
 
 static GFont row_font(void)
 {
-    return fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+    // The list's title font, so the menu follows the text size setting.
+    return card_gothic(card_text_style()->title_points, true);
 }
 
 static void row_title(const uint16_t row, char* out, const size_t size)

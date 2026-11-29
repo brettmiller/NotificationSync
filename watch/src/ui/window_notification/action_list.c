@@ -2,6 +2,7 @@
 #include "wrap_navigation.h"
 #include <string.h>
 #include "../theme.h"
+#include "card.h"
 #include "touch_gesture.h"
 
 static AppTimer* action_retry_timer = NULL;
@@ -211,7 +212,8 @@ static void select_action_data(const MenuActionData data)
 
 static GFont row_font(void)
 {
-    return fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+    // The list's title font, so the menu follows the text size setting.
+    return card_gothic(card_text_style()->title_points, true);
 }
 
 static int16_t rows_viewport_height(void)

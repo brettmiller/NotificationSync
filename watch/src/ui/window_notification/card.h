@@ -53,6 +53,7 @@ void card_draw(GContext* ctx, const NotificationItem* item, const char* body, co
 
 /** PebbleOS's fonts for the resolved text size. */
 void card_set_text_style(const TextStyle* style);
+const TextStyle* card_text_style(void);
 
 /** The system Gothic font closest to `points` (14, 18, 24, 28 or 36). */
 GFont card_gothic(uint8_t points, bool bold);
