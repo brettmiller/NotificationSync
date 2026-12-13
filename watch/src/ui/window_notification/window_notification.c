@@ -9,6 +9,7 @@
 #include "idle_handler.h"
 #include "notification_image.h"
 #include "notification_store.h"
+#include "alert_hold.h"
 #include "popup_queue.h"
 #include "touch_gesture.h"
 #include "connection/packets.h"
@@ -68,6 +69,8 @@ static uint8_t last_changed_count;
 static uint8_t pending_alert_bucket;
 static AppTimer* pending_alert_timer;
 static bool pending_alert_was_held;
+// Held while a card or menu was on top: returning to the list shows it.
+static bool pending_alert_held_away;
 static uint8_t unacknowledged_alert_bucket;
 static uint8_t exit_when_gone_bucket;
 static AppTimer* popup_seen_timer;
@@ -1355,10 +1358,8 @@ static void cancel_popup_seen_timer(void)
 static void restart_popup_seen_timer(void)
 {
     cancel_popup_seen_timer();
-    if (popup_session)
-    {
-        popup_seen_timer = app_timer_register(POPUP_SEEN_MS, on_popup_seen_timer, NULL);
-    }
+    // Also outside pop-up sessions: alerts held away from the list queue up the same way.
+    popup_seen_timer = app_timer_register(POPUP_SEEN_MS, on_popup_seen_timer, NULL);
 }
 
 static void cancel_pending_alert(void);
@@ -1389,6 +1390,19 @@ static void on_detail_back(void)
         {
             send_close_me_without_animation();
         }
+        return;
+    }
+
+    // Alerts held while away from the list come first: the newest that never showed, then the oldest unseen.
+    const uint8_t held = pending_alert_held_away ? pending_alert_bucket : 0;
+    if (held != 0)
+    {
+        cancel_pending_alert();
+        open_detail(held, true);
+        return;
+    }
+    if (show_next_unseen())
+    {
         return;
     }
 
@@ -1574,6 +1588,7 @@ static void cancel_pending_alert(void)
 {
     pending_alert_bucket = 0;
     pending_alert_was_held = false;
+    pending_alert_held_away = false;
     if (pending_alert_timer != NULL)
     {
         app_timer_cancel(pending_alert_timer);
@@ -1603,9 +1618,23 @@ static void deliver_alert(void)
         return;
     }
 
-    if (should_hold_alert())
+    const bool list_on_top = window_stack_get_top_window() == list_window;
+    const AlertDecision decision =
+        alert_decision(should_hold_alert(), popup_session, list_on_top, pending_alert_held_away);
+    if (decision == ALERT_DROP)
+    {
+        cancel_pending_alert();
+        return;
+    }
+    if (decision == ALERT_HOLD)
     {
         pending_alert_was_held = true;
+        pending_alert_held_away = pending_alert_held_away || !list_on_top;
+        if (!popup_session && !list_on_top)
+        {
+            // Remembered for Back even if a newer alert takes its place as the one pending.
+            popup_queue_add(bucket);
+        }
         schedule_alert_retry();
         return;
     }
@@ -1703,6 +1732,21 @@ void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, c
     cancel_pending_alert();
     pending_alert_bucket = target;
     deliver_alert();
+}
+
+static void list_window_appear(Window* window)
+{
+    (void)window;
+    if (popup_session || !pending_alert_held_away)
+    {
+        return;
+    }
+    // Right away, but from a timer so the card isn't pushed in the middle of the list's own transition.
+    if (pending_alert_timer != NULL)
+    {
+        app_timer_cancel(pending_alert_timer);
+    }
+    pending_alert_timer = app_timer_register(0, on_alert_timer, NULL);
 }
 
 void window_notification_ui_on_menu_closed(void)
@@ -1961,6 +2005,7 @@ void window_notification_show()
     window_set_background_color(list_window, theme_bg());
     window_set_window_handlers(list_window, (WindowHandlers){
         .load = window_load,
+        .appear = list_window_appear,
         .unload = window_unload,
     });
     window_stack_push(list_window, !popup_session);
