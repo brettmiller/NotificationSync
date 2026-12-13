@@ -20,6 +20,10 @@ bool persist_exists(uint32_t);
 typedef struct { int16_t w; int16_t h; } GSize;
 typedef struct { int16_t x; int16_t y; } GPoint;
 typedef struct { GPoint origin; GSize size; } GRect;
+#define GPoint(x, y) ((GPoint){(x), (y)})
+#define PBL_DISPLAY_HEIGHT 228
+typedef enum { TouchEvent_Touchdown, TouchEvent_Liftoff, TouchEvent_PositionUpdate } TouchEventType;
+typedef struct { TouchEventType type; bool non_navigational; int16_t x; int16_t y; } TouchEvent;
 #define GSize(w, h) ((GSize){(w), (h)})
 typedef union { uint8_t argb; } GColor;
 typedef struct GBitmap GBitmap;

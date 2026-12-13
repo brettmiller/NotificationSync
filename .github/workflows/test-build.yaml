@@ -56,6 +56,8 @@ jobs:
           /tmp/watch-hidden-slot-test
           cc -std=c11 -Wall -Wextra -Werror -DPBL_PLATFORM_EMERY -Iwatch/tests/stubs -Iwatch/src watch/tests/alert_hold_test.c -o /tmp/watch-alert-hold-test
           /tmp/watch-alert-hold-test
+          cc -std=c11 -Wall -Wextra -Werror -DPBL_PLATFORM_EMERY -Iwatch/tests/stubs -Iwatch/src watch/tests/touch_gesture_test.c -o /tmp/watch-touch-gesture-test
+          /tmp/watch-touch-gesture-test
       - name: Android synchronization regression tests
         run: ./gradlew --continue :bluetooth-common:testDebugUnitTest :bucketsync:data:testDebugUnitTest :bluetooth:data:testDebugUnitTest :notification:data:testDebugUnitTest :rules:data:test
         working-directory: mobile
