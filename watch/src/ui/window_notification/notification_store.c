@@ -52,7 +52,6 @@ static uint8_t hidden_buckets[HIDDEN_SLOTS];
 static time_t hidden_until[HIDDEN_SLOTS];
 // The phone hands a freed bucket to the next notification, so a different receive time is a new one to show.
 static time_t hidden_receive_time[HIDDEN_SLOTS];
-static AppTimer* hide_expiry_timer;
 
 static bool is_hidden(const NotificationItem* item)
 {
@@ -915,33 +914,19 @@ void notification_store_init(void)
     rebuild_items();
 }
 
-static void on_hide_expired(void* context);
-
-static void schedule_hide_expiry(void)
-{
-    const time_t now = time(NULL);
-    time_t next = 0;
-    for (uint8_t i = 0; i < HIDDEN_SLOTS; i++)
-    {
-        if (hidden_buckets[i] != 0 && hidden_until[i] > now && (next == 0 || hidden_until[i] < next))
-        {
-            next = hidden_until[i];
-        }
-    }
-    if (next != 0)
-    {
-        // One second extra: time() has whole seconds, so the entry has surely run out when this fires.
-        hide_expiry_timer = app_timer_register((next - now + 1) * 1000, on_hide_expired, NULL);
-    }
-}
-
 // Nothing else rebuilds the list when a hide runs out, so a dismiss the phone never carried out would stay hidden.
 static void on_hide_expired(void* context)
 {
-    (void)context;
-    hide_expiry_timer = NULL;
-    on_bucket_list_changed();
-    schedule_hide_expiry();
+    const uint8_t bucket_id = (uintptr_t)context;
+    const time_t now = time(NULL);
+    for (uint8_t i = 0; i < HIDDEN_SLOTS; i++)
+    {
+        if (hidden_buckets[i] == bucket_id && hidden_until[i] <= now)
+        {
+            on_bucket_list_changed();
+            return;
+        }
+    }
 }
 
 void notification_store_hide(const uint8_t bucket_id)
@@ -964,10 +949,8 @@ void notification_store_hide(const uint8_t bucket_id)
     hidden_until[slot] = time(NULL) + HIDE_SECONDS;
     hidden_receive_time[slot] = item != NULL ? item->receive_time : 0;
     on_bucket_list_changed();
-    if (hide_expiry_timer == NULL)
-    {
-        schedule_hide_expiry();
-    }
+    // One second extra: time() has whole seconds, so the hide has surely run out when this fires.
+    app_timer_register((HIDE_SECONDS + 1) * 1000, on_hide_expired, (void*)(uintptr_t)bucket_id);
 }
 
 void notification_store_on_phone_synced(void)

@@ -10,10 +10,11 @@ bool bucket_sync_is_currently_syncing;
 bool bucket_sync_last_sync_failed;
 bool close_after_sync;
 static AppTimer fake_timer;
+static void* fake_context;
 static BucketList fake_buckets;
 static uint8_t fake_data[16];
 AppTimer* app_timer_register(uint32_t delay, void (*cb)(void*), void* context)
-{ (void)delay; (void)context; fake_timer.callback = cb; return &fake_timer; }
+{ (void)delay; fake_timer.callback = cb; fake_context = context; return &fake_timer; }
 void app_timer_cancel(AppTimer* value) { (void)value; }
 int persist_read_data(uint32_t key, void* dst, size_t size) { (void)key; memset(dst,0,size); return -1; }
 int persist_write_data(uint32_t key, const void* src, size_t size) { (void)key; (void)src; return size; }
@@ -83,14 +84,14 @@ int main(void)
     // A hide that runs out rebuilds the list by itself.
     reset();
     notification_store_hide(7);
-    assert(hide_expiry_timer != NULL);
+    fake_timer.callback(fake_context);
+    assert(notification_store_index_of(7) < 0);
     for (uint8_t i = 0; i < HIDDEN_SLOTS; i++)
     {
         hidden_until[i] = time(NULL);
     }
-    fake_timer.callback(NULL);
+    fake_timer.callback(fake_context);
     assert(notification_store_index_of(7) == 0);
-    assert(hide_expiry_timer == NULL);
 
     puts("Hidden slot tests passed");
     return 0;
