@@ -75,5 +75,14 @@ int main(void)
     load(20, 10, 30);
     assert_groups(GROUP_CONVERSATIONS, GROUP_NOTIFICATIONS, GROUP_SILENT);
 
+    // A closed header shows unread when anything under it is; Silent counts its categories too.
+    assert(!notification_store_group_unread(GROUP_SILENT));
+    items[2].group = GROUP_PROMOTIONS;
+    items[2].unread = true;
+    assert(notification_store_group_unread(GROUP_SILENT));
+    assert(notification_store_group_unread(GROUP_PROMOTIONS));
+    assert(!notification_store_group_unread(GROUP_NEWS));
+    assert(!notification_store_group_unread(GROUP_CONVERSATIONS));
+
     puts("Watch section order passed: fixed order, newest section first, Silent stays last.");
 }

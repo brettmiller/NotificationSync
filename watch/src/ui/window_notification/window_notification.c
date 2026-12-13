@@ -599,6 +599,10 @@ static int16_t round_header_left(const int16_t index, const int16_t screen_top)
 }
 #endif
 
+#define UNREAD_DOT_RADIUS 3
+// Gap after the text plus the dot's width.
+#define HEADER_DOT_ROOM (4 + UNREAD_DOT_RADIUS * 2 + 1)
+
 static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect bounds, const ListRow* row,
                             const int16_t row_index)
 {
@@ -626,16 +630,32 @@ static void draw_header_row(GContext* ctx, const Layer* cell_layer, const GRect 
     // Left aligned, one step further in for each level: section, then category (inside Silent), then an opened
     // stack inside either.
 #if PBL_ROUND
-    const int16_t left =
-        round_header_left(row_index, layer_convert_point_to_screen(cell_layer, bounds.origin).y);
+    const int16_t screen_top = layer_convert_point_to_screen(cell_layer, bounds.origin).y;
+    const int16_t left = round_header_left(row_index, screen_top);
 #else
     (void)row_index;
     const int16_t left = 8 + header_depth(row) * HEADER_INDENT_STEP;
 #endif
     const int16_t text_top = (bounds.size.h - text_height) / 2;
     window_notification_draw_caret(ctx, GPoint(left + 4, bounds.size.h / 2), row->expanded);
-    graphics_draw_text(ctx, text, font, GRect(left + 14, text_top, bounds.size.w - left - 20, text_height),
-                       GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+    const bool unread = row->kind == ROW_HEADER && !row->expanded && notification_store_group_unread(row->group);
+    // An unread closed header keeps room after its text for the dot.
+    const GRect text_box = GRect(left + 14, text_top, bounds.size.w - left - 20 - (unread ? HEADER_DOT_ROOM : 0),
+                                 text_height);
+    graphics_draw_text(ctx, text, font, text_box, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+    if (!unread)
+    {
+        return;
+    }
+    const GSize drawn = graphics_text_layout_get_content_size(text, font, text_box, GTextOverflowModeTrailingEllipsis,
+                                                              GTextAlignmentLeft);
+    int16_t x = text_box.origin.x + drawn.w + 4 + UNREAD_DOT_RADIUS;
+#if PBL_ROUND
+    const int16_t visible_right = bounds.size.w - rim_for_screen_row(screen_top, bounds.size.h) - UNREAD_DOT_RADIUS - 2;
+    x = x < visible_right ? x : visible_right;
+#endif
+    graphics_context_set_fill_color(ctx, color);
+    graphics_fill_circle(ctx, GPoint(x, bounds.size.h / 2), UNREAD_DOT_RADIUS);
 }
 
 static void draw_item_row(GContext* ctx, const Layer* cell_layer, GRect bounds, const NotificationItem* item,
@@ -922,6 +942,24 @@ static int16_t stack_arc_clearance(const Layer* cell_layer, const GRect bounds)
 }
 #endif
 
+// A closed stack counts as unread while any notification in it is.
+static bool row_is_unread(const ListRow* row, const NotificationItem* item)
+{
+    if (row->kind != ROW_STACK)
+    {
+        return item->unread;
+    }
+    for (int i = row->item; i < row->item + row->count; i++)
+    {
+        const NotificationItem* member = notification_store_item(i);
+        if (member != NULL && member->unread)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // PebbleOS source: src/fw/apps/system/notifications.c (prv_draw_notification_cell_rect)
 static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bounds, const NotificationItem* item,
                           const ListRow* row, const int16_t row_index)
@@ -969,6 +1007,7 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         icon_size = gdraw_command_image_get_bounds_size(icon);
     }
     const bool highlighted = menu_cell_layer_is_highlighted(cell_layer);
+    const bool unread = row_is_unread(row, item);
 
     const char* body = card_body_text(item, item->summary);
     RowText text = row_text(row->kind, row->in_stack, item->icon_id, item->app_name, item->title, body);
@@ -1034,12 +1073,13 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
         draw_stack_line(ctx, cell_layer, bounds, row_index, inset);
     }
 
+    GRect icon_box = bounds;
+    icon_box.origin.x += inset;
+    // With no icon drawn (yet), the dot still sits where a 25 px icon's would.
+    GRect icon_rect = {.size = icon_size.w > 0 ? icon_size : GSize(25, 25)};
+    grect_align(&icon_rect, &icon_box, GAlignLeft, false);
     if (app_icon != NULL || icon != NULL)
     {
-        GRect box = bounds;
-        box.origin.x += inset;
-        GRect icon_rect = {.size = icon_size};
-        grect_align(&icon_rect, &box, GAlignLeft, false);
         if (app_icon != NULL)
         {
             theme_draw_bitmap_icon(ctx, app_icon, icon_rect.origin, highlighted);
@@ -1064,6 +1104,16 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
                            GTextAlignmentRight, NULL);
         graphics_context_set_fill_color(ctx, highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg());
         window_notification_draw_caret(ctx, GPoint(right - 4, middle), false);
+    }
+
+    if (unread)
+    {
+        // Below the icon, drawn last so it sits over the scroll cover; text colour, as the highlight colour vanished
+        // on unfocused rows.
+        graphics_context_set_fill_color(ctx, highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg());
+        const int16_t icon_bottom = icon_rect.origin.y + icon_rect.size.h;
+        const int16_t y = icon_bottom + (bounds.origin.y + bounds.size.h - icon_bottom) / 2;
+        graphics_fill_circle(ctx, GPoint(icon_rect.origin.x + icon_rect.size.w / 2, y), UNREAD_DOT_RADIUS);
     }
 }
 

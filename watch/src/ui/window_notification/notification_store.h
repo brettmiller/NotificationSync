@@ -158,6 +158,8 @@ void notification_store_toggle_row(uint8_t row);
 /** How many rows closing this open header or stack would remove (0 if it isn't open). Changes nothing. */
 uint8_t notification_store_rows_folded_by(uint8_t row);
 const char* notification_store_group_name(uint8_t group);
+/** Whether a notification under this section or category header is unread (Silent includes its categories). */
+bool notification_store_group_unread(uint8_t group);
 
 /** All notifications in list order (closed headers and stacks included), for paging through cards. */
 uint8_t notification_store_count(void);

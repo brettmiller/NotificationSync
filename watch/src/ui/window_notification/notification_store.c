@@ -405,13 +405,14 @@ static void add_row(const ListRowKind kind, const uint8_t group, const uint8_t i
     }
 }
 
-static uint8_t count_in_group(const uint8_t group, const bool with_categories)
+static uint8_t count_in_group(const uint8_t group, const bool with_categories, const bool unread_only)
 {
     uint8_t count = 0;
     for (uint8_t i = 0; i < item_count; i++)
     {
         const uint8_t g = display_group(&items[i]);
-        if (g == group || (with_categories && group == GROUP_SILENT && g >= GROUP_SUGGESTED))
+        if ((g == group || (with_categories && group == GROUP_SILENT && g >= GROUP_SUGGESTED)) &&
+            (!unread_only || items[i].unread))
         {
             count++;
         }
@@ -462,7 +463,7 @@ static void rebuild_layout(void)
         {
             group = GROUP_CONVERSATIONS;
         }
-        const uint8_t total = count_in_group(group, true);
+        const uint8_t total = count_in_group(group, true, false);
         if (total == 0)
         {
             continue;
@@ -473,7 +474,7 @@ static void rebuild_layout(void)
             const bool parent_open = group < GROUP_SUGGESTED || group_open(GROUP_SILENT);
             if (parent_open)
             {
-                add_row(ROW_HEADER, group, 0, group == GROUP_SILENT ? total : count_in_group(group, false),
+                add_row(ROW_HEADER, group, 0, group == GROUP_SILENT ? total : count_in_group(group, false, false),
                         open, false);
             }
         }
@@ -619,6 +620,11 @@ uint8_t notification_store_rows_folded_by(const uint8_t index)
     flip_row(index, false);
     rebuild_layout();
     return before > after ? before - after : 0;
+}
+
+bool notification_store_group_unread(const uint8_t group)
+{
+    return count_in_group(group, true, true) > 0;
 }
 
 const char* notification_store_group_name(const uint8_t group)
