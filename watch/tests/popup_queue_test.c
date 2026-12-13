@@ -34,6 +34,15 @@ int main(void)
     assert(back(1) == 2);
     assert(back(2) == 0);
 
+    // Two alerts held while reading card 9 from the list: the newest (2) shows first, Back then shows 1, then the list.
+    popup_queue_clear();
+    popup_queue_add(1);
+    popup_queue_add(2);
+    assert(back(2) == 1);
+    assert(back(1) == 0);
+    // Back from a card the user opened, with nothing held: straight to the list.
+    assert(back(9) == 0);
+
     // A notification dismissed elsewhere is skipped.
     popup_queue_clear();
     popup_queue_add(1);
