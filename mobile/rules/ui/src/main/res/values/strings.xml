@@ -140,9 +140,9 @@
     <string name="notification_timeout">Notification timeout</string>
     <string name="notification_timeout_description">Auto-close notification popups after this many seconds. Set to 0 to leave them open.</string>
     <string name="setting_defer_new_notifications">Keep current notification while using watch</string>
-    <string name="setting_defer_new_notifications_description">When enabled, a new notification waits instead of replacing the one you\'re reading if you used the watch recently. It pops up when you go back to the list or stop using the watch. If you\'re on the list, it\'s just added there.</string>
+    <string name="setting_defer_new_notifications_description">When enabled, new phone notifications are added to the top of the list without replacing the open notification if you pressed a watch button recently.</string>
     <string name="setting_new_notification_interaction_timeout">Current notification timeout</string>
-    <string name="setting_new_notification_interaction_timeout_description">Seconds after a button press or touch that a new notification waits. Set to 0 to always show the newest notification right away.</string>
+    <string name="setting_new_notification_interaction_timeout_description">Seconds after a watch button press that a new notification should wait in the list instead of replacing the open notification. Set to 0 to always show the newest notification.</string>
     <string name="setting_skip_when_phone_unlocked">Quiet while phone is in use</string>
     <string name="setting_skip_when_phone_unlocked_description">Mirror without buzzing while your phone is unlocked, since you\'re already looking at it.</string>
     <string name="setting_wait_for_watchface">Wait until watchface</string>

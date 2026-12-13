@@ -266,8 +266,9 @@ private fun DefaultSettingsContent(
                )
                SwitchRow(
                   title = "Don't interrupt reading",
-                  description = "While you're pressing buttons, new notifications join the list instead of replacing " +
-                     "the one you're reading, so you don't lose your place.",
+                  description = "While you're using the watch, a new notification waits instead of replacing the one " +
+                     "you're reading. It pops up when you go back to the list or stop using the watch. If you're on " +
+                     "the list, it's just added there.",
                   checked = deferEnabled,
                   enabled = popUp,
                   onCheckedChange = {
@@ -278,7 +279,7 @@ private fun DefaultSettingsContent(
                   Nested(enabled = popUp) {
                      NumberRow(
                         title = "Reading time",
-                        description = "How long after your last button press you still count as reading.",
+                        description = "How long after your last button press or touch still counts as reading.",
                         value = globalPreferences[GlobalPreferenceKeys.newNotificationInteractionTimeoutSeconds],
                         enabled = popUp,
                         onValueChange = {
