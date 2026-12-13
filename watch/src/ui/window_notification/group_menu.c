@@ -3,6 +3,7 @@
 #include "../theme.h"
 #include "group_actions.h"
 #include "idle_handler.h"
+#include "touch_gesture.h"
 #include "wrap_navigation.h"
 
 // A list of up to 60 notifications can sit in one stack.
@@ -18,6 +19,8 @@
 #define HIGHLIGHT GColorFolly
 // Same auto-repeat interval as PebbleOS's own MenuLayer.
 #define BUTTON_REPEAT_MS 100
+// Finger travel that moves the selection one row (touch).
+#define DRAG_STEP_PX 24
 
 static uint8_t settings_flags;
 
@@ -34,6 +37,8 @@ static uint8_t kind_count;
 static uint8_t pending_kind;
 static uint8_t attempts_left;
 static AppTimer* retry_timer;
+static TouchGesture touch;
+static int16_t drag_steps;
 
 void group_menu_set_settings_flags(const uint8_t flags)
 {
@@ -168,6 +173,68 @@ static void click_config(void* context)
     window_single_repeating_click_subscribe(BUTTON_ID_DOWN, BUTTON_REPEAT_MS, down_click);
 }
 
+// ------------------------------------------------------------------------------------------------ touch
+
+static void touch_down(void* context)
+{
+    (void)context;
+    idle_handler_notify_user_interacted();
+    drag_steps = 0;
+}
+
+// At most four rows: a drag steps the selection, so the MenuLayer keeps doing its own (round: centred) scrolling.
+static void touch_drag_moved(const int16_t dy, void* context)
+{
+    (void)context;
+    const int16_t steps = -dy / DRAG_STEP_PX;
+    while (drag_steps != steps)
+    {
+        const bool up = steps < drag_steps;
+        drag_steps += up ? -1 : 1;
+        menu_layer_set_selected_next(menu_layer, up, MenuRowAlignCenter, true);
+    }
+}
+
+static void touch_tap(const GPoint point, void* context)
+{
+    (void)context;
+    // Screen to content: rows follow the section header in the MenuLayer's scroll content.
+    int16_t position = point.y - scroll_layer_get_content_offset(menu_layer_get_scroll_layer(menu_layer)).y -
+        HEADER_HEIGHT;
+    for (uint16_t row = 0; row < kind_count && position >= 0; row++)
+    {
+        MenuIndex index = MenuIndex(0, row);
+        position -= get_cell_height(menu_layer, &index, NULL);
+        if (position < 0)
+        {
+            menu_layer_set_selected_index(menu_layer, index, MenuRowAlignNone, false);
+            select_click(menu_layer, &index, NULL);
+        }
+    }
+}
+
+static void touch_swipe_back(void* context)
+{
+    (void)context;
+    close_menu();
+}
+
+bool group_menu_handle_touch(const TouchEvent* event)
+{
+    if (window == NULL || window_stack_get_top_window() != window)
+    {
+        return false;
+    }
+    static const TouchGestureHandlers handlers = {
+        .touch_down = touch_down,
+        .tap = touch_tap,
+        .drag_moved = touch_drag_moved,
+        .swipe_back = touch_swipe_back,
+    };
+    touch_gesture_feed(&touch, event, &handlers, NULL);
+    return true;
+}
+
 static void window_load(Window* loaded)
 {
     Layer* root = window_get_root_layer(loaded);
@@ -191,6 +258,9 @@ static void window_load(Window* loaded)
     menu_click_config_provider = window_get_click_config_provider(loaded);
     window_set_click_config_provider_with_context(loaded, click_config, window_get_click_config_context(loaded));
     layer_add_child(root, menu_layer_get_layer(menu_layer));
+    // Touches come through the list's touch subscription (group_menu_handle_touch), as for the card.
+    window_set_touch_bridge_disabled(loaded, true);
+    touch_gesture_reset(&touch);
 }
 
 static void window_unload(Window* unloaded)
@@ -200,6 +270,7 @@ static void window_unload(Window* unloaded)
         app_timer_cancel(retry_timer);
         retry_timer = NULL;
     }
+    touch_gesture_reset(&touch);
     menu_layer_destroy(menu_layer);
     menu_layer = NULL;
     window_destroy(unloaded);

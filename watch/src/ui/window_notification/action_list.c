@@ -2,6 +2,7 @@
 #include "wrap_navigation.h"
 #include <string.h>
 #include "../theme.h"
+#include "idle_handler.h"
 #include "touch_gesture.h"
 
 static AppTimer* action_retry_timer = NULL;
@@ -390,6 +391,7 @@ void window_notification_action_select()
 static void menu_touch_down(void* context)
 {
     (void)context;
+    idle_handler_notify_user_interacted();
     drag_base = scroll_offset;
 }
 

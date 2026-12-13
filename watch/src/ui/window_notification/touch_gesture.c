@@ -17,6 +17,7 @@ enum
     StateVertical,
     StateHorizontal,
     StateEdge,
+    StateLongPressed,
 };
 
 static uint32_t now_ms(void)
@@ -66,8 +67,30 @@ static int32_t release_velocity(const TouchGesture* gesture, const uint32_t rele
     return ((int32_t)(gesture->sample_y[newest] - gesture->sample_y[oldest]) * 1000) / dt;
 }
 
+static void cancel_long_press(TouchGesture* gesture)
+{
+    if (gesture->long_press_timer != NULL)
+    {
+        app_timer_cancel(gesture->long_press_timer);
+        gesture->long_press_timer = NULL;
+    }
+}
+
+static void long_press_fired(void* data)
+{
+    TouchGesture* gesture = data;
+    gesture->long_press_timer = NULL;
+    if (gesture->state != StatePending)
+    {
+        return;
+    }
+    gesture->state = StateLongPressed;
+    gesture->handlers->long_press(gesture->start, gesture->context);
+}
+
 void touch_gesture_reset(TouchGesture* gesture)
 {
+    cancel_long_press(gesture);
     memset(gesture, 0, sizeof(TouchGesture));
 }
 
@@ -90,6 +113,12 @@ void touch_gesture_feed(TouchGesture* gesture, const TouchEvent* event, const To
         gesture->last = point;
         gesture->start_ms = ms;
         add_sample(gesture, point.y, ms);
+        if (handlers->long_press != NULL)
+        {
+            gesture->handlers = handlers;
+            gesture->context = context;
+            gesture->long_press_timer = app_timer_register(TOUCH_LONG_PRESS_MS, long_press_fired, gesture);
+        }
         if (handlers->touch_down != NULL)
         {
             handlers->touch_down(context);
@@ -119,6 +148,10 @@ void touch_gesture_feed(TouchGesture* gesture, const TouchEvent* event, const To
             {
                 gesture->state = StateHorizontal;
             }
+            if (gesture->state != StatePending)
+            {
+                cancel_long_press(gesture);
+            }
         }
 
         if (gesture->state == StateVertical && handlers->drag_moved != NULL)
@@ -132,6 +165,7 @@ void touch_gesture_feed(TouchGesture* gesture, const TouchEvent* event, const To
     {
         const uint8_t state = gesture->state;
         gesture->state = StateIdle;
+        cancel_long_press(gesture);
         const int16_t dx = gesture->last.x - gesture->start.x;
         const int16_t dy = gesture->last.y - gesture->start.y;
 

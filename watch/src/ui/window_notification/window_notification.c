@@ -1126,21 +1126,45 @@ static void list_drag_ended(const int16_t dy, const int32_t velocity, void* cont
     }
 }
 
-static void list_tap(const GPoint point, void* context)
+/** Selects the row under the finger; -1 when there is none. */
+static int16_t select_row_at_point(const GPoint point)
 {
-    (void)context;
     const int16_t position = list_offset() + point.y - list_top_padding();
     if (position < 0 || position >= rows_height())
     {
-        return;
+        return -1;
     }
     const int16_t row = row_at(position);
-    if (row < 0)
+    if (row >= 0)
+    {
+        menu_layer_set_selected_index(menu_layer, MenuIndex(0, row), MenuRowAlignNone, false);
+    }
+    return row;
+}
+
+static void list_tap(const GPoint point, void* context)
+{
+    (void)context;
+    const int16_t row = select_row_at_point(point);
+    if (row >= 0)
+    {
+        activate_row(row);
+    }
+}
+
+static void list_long_press(const GPoint point, void* context)
+{
+    // The hold timer can outlive the list being on top (an alert's card may have opened meanwhile).
+    if (window_stack_get_top_window() != list_window)
     {
         return;
     }
-    menu_layer_set_selected_index(menu_layer, MenuIndex(0, row), MenuRowAlignNone, false);
-    activate_row(row);
+    const int16_t row = select_row_at_point(point);
+    if (row >= 0)
+    {
+        MenuIndex index = MenuIndex(0, row);
+        select_long_click(menu_layer, &index, context);
+    }
 }
 
 static void list_swipe_back(void* context)
@@ -1152,6 +1176,7 @@ static void list_swipe_back(void* context)
 static const TouchGestureHandlers list_touch_handlers = {
     .touch_down = list_touch_down,
     .tap = list_tap,
+    .long_press = list_long_press,
     .drag_moved = list_drag_moved,
     .drag_ended = list_drag_ended,
     .swipe_back = list_swipe_back,
@@ -1161,7 +1186,8 @@ static const TouchGestureHandlers list_touch_handlers = {
 static void on_touch(const TouchEvent* event, void* context)
 {
     (void)context;
-    if (window_notification_action_list_handle_touch(event) || detail_window_handle_touch(event))
+    if (group_menu_handle_touch(event) || window_notification_action_list_handle_touch(event) ||
+        detail_window_handle_touch(event))
     {
         return;
     }
