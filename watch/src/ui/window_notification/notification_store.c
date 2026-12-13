@@ -52,15 +52,18 @@ static const StoreListener* listener = NULL;
 #define HIDE_SECONDS 15
 static uint8_t hidden_buckets[HIDDEN_SLOTS];
 static time_t hidden_until[HIDDEN_SLOTS];
+// The phone hands a freed bucket to the next notification, so a different receive time is a new one to show.
+static time_t hidden_receive_time[HIDDEN_SLOTS];
+static AppTimer* hide_expiry_timer;
 
-static bool is_hidden(const uint8_t bucket_id)
+static bool is_hidden(const NotificationItem* item)
 {
     const time_t now = time(NULL);
     for (uint8_t i = 0; i < HIDDEN_SLOTS; i++)
     {
-        if (hidden_buckets[i] == bucket_id)
+        if (hidden_buckets[i] == item->bucket_id)
         {
-            if (now < hidden_until[i])
+            if (now < hidden_until[i] && item->receive_time == hidden_receive_time[i])
             {
                 return true;
             }
@@ -68,6 +71,17 @@ static bool is_hidden(const uint8_t bucket_id)
         }
     }
     return false;
+}
+
+static void unhide(const uint8_t bucket_id)
+{
+    for (uint8_t i = 0; i < HIDDEN_SLOTS; i++)
+    {
+        if (hidden_buckets[i] == bucket_id)
+        {
+            hidden_buckets[i] = 0;
+        }
+    }
 }
 static void (*settings_listener)(void) = NULL;
 
@@ -260,7 +274,7 @@ static void rebuild_items(void)
     for (int i = 0; i < buckets->count && item_count < STORE_MAX_ITEMS; i++)
     {
         const uint8_t id = buckets->data[i].id;
-        if (id == SETTINGS_BUCKET_ID || is_hidden(id))
+        if (id == SETTINGS_BUCKET_ID)
         {
             continue;
         }
@@ -271,6 +285,10 @@ static void rebuild_items(void)
         }
 
         parse_item(buckets->data[i], &items[item_count]);
+        if (is_hidden(&items[item_count]))
+        {
+            continue;
+        }
         if (!live && !items[item_count].loaded)
         {
             break;
@@ -941,6 +959,8 @@ static void on_bucket_data_changed(const BucketMetadata metadata, void* context)
 
 static void on_bucket_deleted(const uint8_t bucket_id)
 {
+    // The phone confirmed the dismiss; anything that lands in this bucket from now on is new.
+    unhide(bucket_id);
     persist_delete(STORAGE_SEEN_FLAG_MIN + bucket_id);
     drop_details(bucket_id, false);
     notification_details_fetcher_cancel(bucket_id);
@@ -983,6 +1003,35 @@ void notification_store_init(void)
     rebuild_items();
 }
 
+static void on_hide_expired(void* context);
+
+static void schedule_hide_expiry(void)
+{
+    const time_t now = time(NULL);
+    time_t next = 0;
+    for (uint8_t i = 0; i < HIDDEN_SLOTS; i++)
+    {
+        if (hidden_buckets[i] != 0 && hidden_until[i] > now && (next == 0 || hidden_until[i] < next))
+        {
+            next = hidden_until[i];
+        }
+    }
+    if (next != 0)
+    {
+        // One second extra: time() has whole seconds, so the entry has surely run out when this fires.
+        hide_expiry_timer = app_timer_register((next - now + 1) * 1000, on_hide_expired, NULL);
+    }
+}
+
+// Nothing else rebuilds the list when a hide runs out, so a dismiss the phone never carried out would stay hidden.
+static void on_hide_expired(void* context)
+{
+    (void)context;
+    hide_expiry_timer = NULL;
+    on_bucket_list_changed();
+    schedule_hide_expiry();
+}
+
 void notification_store_hide(const uint8_t bucket_id)
 {
     uint8_t slot = 0;
@@ -998,9 +1047,15 @@ void notification_store_hide(const uint8_t bucket_id)
             slot = i;
         }
     }
+    const NotificationItem* item = notification_store_item_by_bucket(bucket_id);
     hidden_buckets[slot] = bucket_id;
     hidden_until[slot] = time(NULL) + HIDE_SECONDS;
+    hidden_receive_time[slot] = item != NULL ? item->receive_time : 0;
     on_bucket_list_changed();
+    if (hide_expiry_timer == NULL)
+    {
+        schedule_hide_expiry();
+    }
 }
 
 void notification_store_on_phone_synced(void)
