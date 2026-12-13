@@ -11,7 +11,7 @@ bool bucket_sync_last_sync_failed;
 bool close_after_sync;
 static AppTimer fake_timer;
 static BucketList fake_buckets;
-static uint8_t fake_data[16];
+static uint8_t fake_data[24];
 AppTimer* app_timer_register(uint32_t delay, void (*cb)(void*), void* context)
 { (void)delay; (void)context; fake_timer.callback = cb; return &fake_timer; }
 void app_timer_cancel(AppTimer* value) { (void)value; }
@@ -34,16 +34,23 @@ void bucket_sync_set_progress_callback(void(*cb)(void)) { (void)cb; }
 void timing_mark(TimingMark mark) { (void)mark; }
 
 // The phone writes this bucket: receive time (big endian), header bytes, app name, title, summary.
-static void phone_writes(const uint8_t bucket, const uint32_t receive_time)
+static void phone_writes_app(const uint8_t bucket, const uint32_t receive_time, const char* app)
 {
     memset(fake_data, 0, sizeof(fake_data));
     fake_data[0] = receive_time >> 24; fake_data[1] = receive_time >> 16;
     fake_data[2] = receive_time >> 8; fake_data[3] = receive_time;
-    memcpy(&fake_data[10], "app\0t\0", 6);
+    const size_t app_size = strlen(app) + 1;
+    memcpy(&fake_data[10], app, app_size);
+    memcpy(&fake_data[10 + app_size], "t", 2);
     fake_buckets.count = 1;
     fake_buckets.data[0] = (BucketMetadata){.id = bucket, .flags = 0x01};
     on_bucket_data_changed(fake_buckets.data[0], NULL);
     on_bucket_list_changed();
+}
+
+static void phone_writes(const uint8_t bucket, const uint32_t receive_time)
+{
+    phone_writes_app(bucket, receive_time, "app");
 }
 
 static void reset(void)
@@ -67,6 +74,12 @@ int main(void)
     reset();
     notification_store_hide(7);
     phone_writes(7, 2000);
+    assert(notification_store_index_of(7) == 0);
+
+    // Same time but another app is a new notification too.
+    reset();
+    notification_store_hide(7);
+    phone_writes_app(7, 1000, "chat");
     assert(notification_store_index_of(7) == 0);
 
     // The phone deleted the dismissed one: anything later in that bucket is new, even with the same time.

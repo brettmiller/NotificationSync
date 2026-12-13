@@ -52,8 +52,9 @@ static const StoreListener* listener = NULL;
 #define HIDE_SECONDS 15
 static uint8_t hidden_buckets[HIDDEN_SLOTS];
 static time_t hidden_until[HIDDEN_SLOTS];
-// The phone hands a freed bucket to the next notification, so a different receive time is a new one to show.
+// The phone hands a freed bucket to the next notification, so a different receive time or app is a new one to show.
 static time_t hidden_receive_time[HIDDEN_SLOTS];
+static uint32_t hidden_app_key[HIDDEN_SLOTS];
 static AppTimer* hide_expiry_timer;
 
 static bool is_hidden(const NotificationItem* item)
@@ -63,7 +64,8 @@ static bool is_hidden(const NotificationItem* item)
     {
         if (hidden_buckets[i] == item->bucket_id)
         {
-            if (now < hidden_until[i] && item->receive_time == hidden_receive_time[i])
+            if (now < hidden_until[i] && item->receive_time == hidden_receive_time[i] &&
+                item->app_key == hidden_app_key[i])
             {
                 return true;
             }
@@ -1051,6 +1053,7 @@ void notification_store_hide(const uint8_t bucket_id)
     hidden_buckets[slot] = bucket_id;
     hidden_until[slot] = time(NULL) + HIDE_SECONDS;
     hidden_receive_time[slot] = item != NULL ? item->receive_time : 0;
+    hidden_app_key[slot] = item != NULL ? item->app_key : 0;
     on_bucket_list_changed();
     if (hide_expiry_timer == NULL)
     {
