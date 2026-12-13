@@ -12,6 +12,7 @@
 #include "text_style.h"
 #include "notification_image.h"
 #include "notification_store.h"
+#include "popup_queue.h"
 #include "row_text.h"
 #include "text_scroll.h"
 #include "touch_gesture.h"
@@ -25,6 +26,8 @@
 #define PHONE_LAUNCH_TIMEOUT_MS 6000
 // How long to retry an alert that is waiting for the user to stop interacting.
 #define ALERT_RETRY_MS 500
+// A card on screen this long counts as seen; shorter means it only flashed by during a burst.
+#define POPUP_SEEN_MS 1500
 
 NotificationWindowData window_notification_data = {
     .active = false,
@@ -72,6 +75,7 @@ static AppTimer* pending_alert_timer;
 static bool pending_alert_was_held;
 static uint8_t unacknowledged_alert_bucket;
 static uint8_t exit_when_gone_bucket;
+static AppTimer* popup_seen_timer;
 
 static char app_glance_subtitle[151];
 
@@ -1639,11 +1643,59 @@ static void splash_layer_update(Layer* layer, GContext* ctx)
 
 // ------------------------------------------------------------------------------------------------ detail
 
+static void on_popup_seen_timer(void* context)
+{
+    (void)context;
+    popup_seen_timer = NULL;
+    popup_queue_mark_seen(detail_window_current_bucket());
+}
+
+static void cancel_popup_seen_timer(void)
+{
+    if (popup_seen_timer != NULL)
+    {
+        app_timer_cancel(popup_seen_timer);
+        popup_seen_timer = NULL;
+    }
+}
+
+static void restart_popup_seen_timer(void)
+{
+    cancel_popup_seen_timer();
+    if (popup_session)
+    {
+        popup_seen_timer = app_timer_register(POPUP_SEEN_MS, on_popup_seen_timer, NULL);
+    }
+}
+
+static void cancel_pending_alert(void);
+
+// A pop-up session walks through every notification that alerted before it ends, oldest first.
+static bool show_next_unseen(void)
+{
+    const uint8_t current = detail_window_current_bucket();
+    popup_queue_mark_seen(current);
+    const uint8_t next = popup_queue_next(current);
+    if (next == 0)
+    {
+        return false;
+    }
+    if (next == pending_alert_bucket)
+    {
+        cancel_pending_alert();
+    }
+    open_detail(next, true);
+    return true;
+}
+
 static void on_detail_back(void)
 {
     if (popup_session)
     {
-        send_close_me_without_animation();
+        if (!show_next_unseen())
+        {
+            send_close_me_without_animation();
+        }
         return;
     }
 
@@ -1671,6 +1723,7 @@ static void on_detail_emptied(void)
 static void on_detail_card_shown(const uint8_t bucket_id)
 {
     notification_store_mark_seen(bucket_id);
+    restart_popup_seen_timer();
     list_selected_bucket = bucket_id;
     notification_image_request(bucket_id);
     if (bucket_id == launch_target_bucket && deferred_vibration_segments > 0)
@@ -1683,6 +1736,7 @@ static void on_detail_interacted(void)
 {
     idle_handler_notify_user_interacted();
     unacknowledged_alert_bucket = 0;
+    popup_queue_mark_seen(detail_window_current_bucket());
 }
 
 static const DetailCallbacks detail_callbacks = {
@@ -1768,6 +1822,7 @@ static void finish_phone_launch(const bool may_wait)
     cancel_launch_timeout();
     launch_target_bucket = target;
     unacknowledged_alert_bucket = target;
+    popup_queue_add(target);
     open_detail(target, false);
     if (detail_window_current_bucket() == target)
     {
@@ -1861,6 +1916,8 @@ static void deliver_alert(void)
     }
     cancel_pending_alert();
     open_detail(bucket, true);
+    // A repeat alert for the card already on screen shows no new card, so time it from here too.
+    restart_popup_seen_timer();
 }
 
 static void on_alert_timer(void* context)
@@ -1884,15 +1941,24 @@ static void schedule_alert_retry(void)
     pending_alert_timer = app_timer_register(wait, on_alert_timer, NULL);
 }
 
+// In a pop-up session this also queues every changed unread notification as unseen, oldest first.
 static uint8_t newest_changed_unread(void)
 {
     uint8_t best = 0;
     time_t best_time = 0;
-    for (uint8_t i = 0; i < last_changed_count; i++)
+    for (unsigned i = last_changed_count; i > 0; i--)
     {
-        const int16_t index = notification_store_index_of(last_changed[i]);
-        const NotificationItem* item = notification_store_item(index >= 0 ? index : 255);
-        if (item != NULL && item->unread && item->loaded && (best == 0 || item->receive_time > best_time))
+        const NotificationItem* item = notification_store_item_by_bucket(last_changed[i - 1]);
+        if (item == NULL || !item->unread || !item->loaded)
+        {
+            continue;
+        }
+        if (popup_session)
+        {
+            popup_queue_add(item->bucket_id);
+        }
+        // >= because the walk is backwards: ties still go to the first changed bucket.
+        if (best == 0 || item->receive_time >= best_time)
         {
             best = item->bucket_id;
             best_time = item->receive_time;
@@ -1926,6 +1992,11 @@ void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, c
         return;
     }
 
+    if (popup_session)
+    {
+        popup_queue_add(target);
+    }
+
     unacknowledged_alert_bucket = target;
     cancel_pending_alert();
     pending_alert_bucket = target;
@@ -1957,13 +2028,24 @@ bool window_notification_ui_is_popup_session(void)
 
 // ------------------------------------------------------------------------------------------------ store events
 
+static bool in_store(const uint8_t bucket_id)
+{
+    return notification_store_index_of(bucket_id) >= 0;
+}
+
 static void on_list_changed(const uint8_t* changed, const uint8_t changed_count)
 {
-    if (exit_when_gone_bucket != 0 && notification_store_index_of(exit_when_gone_bucket) < 0)
+    popup_queue_retain(in_store);
+    uint8_t unseen_after_exit = 0;
+    if (exit_when_gone_bucket != 0 && !in_store(exit_when_gone_bucket))
     {
         exit_when_gone_bucket = 0;
-        send_close_me_without_animation();
-        return;
+        unseen_after_exit = popup_queue_next(0);
+        if (unseen_after_exit == 0)
+        {
+            send_close_me_without_animation();
+            return;
+        }
     }
 
     last_changed_count = changed_count < sizeof(last_changed) ? changed_count : sizeof(last_changed);
@@ -1979,6 +2061,10 @@ static void on_list_changed(const uint8_t* changed, const uint8_t changed_count)
     }
 
     detail_window_on_list_changed(changed, changed_count);
+    if (unseen_after_exit != 0)
+    {
+        open_detail(unseen_after_exit, true);
+    }
     notification_image_on_list_changed();
     if (detail_window_is_open())
     {
@@ -2232,6 +2318,8 @@ static void window_unload(Window* window)
         following_watch_theme = false;
     }
     cancel_pending_alert();
+    cancel_popup_seen_timer();
+    popup_queue_clear();
     menu_click_config_provider = NULL;
     menu_click_config_context = NULL;
     cancel_launch_timeout();
