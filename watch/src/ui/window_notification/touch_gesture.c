@@ -1,4 +1,5 @@
 #include "touch_gesture.h"
+#if HAS_TOUCH
 
 #include <stdlib.h>
 
@@ -205,3 +206,4 @@ void touch_gesture_feed(TouchGesture* gesture, const TouchEvent* event, const To
     }
     }
 }
+#endif

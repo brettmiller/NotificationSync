@@ -923,6 +923,7 @@ static void selection_changed(MenuLayer* layer, MenuIndex new_index, MenuIndex o
 }
 
 // ------------------------------------------------------------------------------------------------ list touch
+#if HAS_TOUCH
 
 #define LIST_FLING_DECELERATION 2600
 #define LIST_FLING_MIN_MS 180
@@ -1198,6 +1199,7 @@ static void on_touch(const TouchEvent* event, void* context)
     }
     touch_gesture_feed(&list_touch, event, &list_touch_handlers, NULL);
 }
+#endif
 
 static void sync_list_selection(void)
 {
@@ -1894,12 +1896,14 @@ static void window_load(Window* window)
     layer_set_update_proc(splash_layer, splash_layer_update);
     layer_add_child(root, splash_layer);
 
+#if HAS_TOUCH
     window_set_touch_bridge_disabled(window, true);
     touch_gesture_reset(&list_touch);
     if (touch_service_is_enabled())
     {
         touch_service_subscribe(on_touch, NULL);
     }
+#endif
 
     window_notification_data.active = true;
     window_notification_action_list_init(window);
@@ -1924,15 +1928,19 @@ static void window_unload(Window* window)
         quiet_start_timer = NULL;
     }
     quiet_start = false;
+#if HAS_TOUCH
     touch_service_unsubscribe();
+#endif
     fold_finish(false);
     if (prefetch_timer != NULL)
     {
         app_timer_cancel(prefetch_timer);
         prefetch_timer = NULL;
     }
+#if HAS_TOUCH
     stop_list_fling();
     touch_gesture_reset(&list_touch);
+#endif
     detail_window_close(false);
     notification_image_clear();
     window_notification_action_list_deinit();

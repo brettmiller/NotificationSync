@@ -37,8 +37,10 @@ static uint8_t kind_count;
 static uint8_t pending_kind;
 static uint8_t attempts_left;
 static AppTimer* retry_timer;
+#if HAS_TOUCH
 static TouchGesture touch;
 static int16_t drag_steps;
+#endif
 
 void group_menu_set_settings_flags(const uint8_t flags)
 {
@@ -174,6 +176,7 @@ static void click_config(void* context)
 }
 
 // ------------------------------------------------------------------------------------------------ touch
+#if HAS_TOUCH
 
 static void touch_down(void* context)
 {
@@ -234,6 +237,7 @@ bool group_menu_handle_touch(const TouchEvent* event)
     touch_gesture_feed(&touch, event, &handlers, NULL);
     return true;
 }
+#endif
 
 static void window_load(Window* loaded)
 {
@@ -258,9 +262,11 @@ static void window_load(Window* loaded)
     menu_click_config_provider = window_get_click_config_provider(loaded);
     window_set_click_config_provider_with_context(loaded, click_config, window_get_click_config_context(loaded));
     layer_add_child(root, menu_layer_get_layer(menu_layer));
+#if HAS_TOUCH
     // Touches come through the list's touch subscription (group_menu_handle_touch), as for the card.
     window_set_touch_bridge_disabled(loaded, true);
     touch_gesture_reset(&touch);
+#endif
 }
 
 static void window_unload(Window* unloaded)
@@ -270,7 +276,9 @@ static void window_unload(Window* unloaded)
         app_timer_cancel(retry_timer);
         retry_timer = NULL;
     }
+#if HAS_TOUCH
     touch_gesture_reset(&touch);
+#endif
     menu_layer_destroy(menu_layer);
     menu_layer = NULL;
     window_destroy(unloaded);

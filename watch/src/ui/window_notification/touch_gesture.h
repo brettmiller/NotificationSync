@@ -1,6 +1,14 @@
 #pragma once
 #include <pebble.h>
 
+// Watches without touch get the touch API as do-nothing macros; code only touch can reach is left out there.
+// Flint's SDK has the real touch API but the watch has no touchscreen, and it is the tightest on heap.
+#if defined(touch_service_is_enabled) || defined(PBL_PLATFORM_FLINT)
+#define HAS_TOUCH 0
+#else
+#define HAS_TOUCH 1
+#endif
+
 /**
  * Turns the raw touch stream into the few gestures the notification UI needs:
  * a tap, a long press, a vertical drag (with release velocity for momentum), a "back" swipe to the right and a swipe up
@@ -31,9 +39,11 @@ typedef struct
     uint32_t sample_ms[4];
     int16_t sample_y[4];
     uint8_t sample_count;
+#if HAS_TOUCH
     AppTimer* long_press_timer;
     const TouchGestureHandlers* handlers;
     void* context;
+#endif
 } TouchGesture;
 
 /** Same as a button long click (PebbleOS's default 500 ms). */

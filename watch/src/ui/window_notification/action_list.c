@@ -27,8 +27,10 @@ static bool active_voice_action_valid;
 static bool action_send_in_progress;
 static uint16_t selected_action_index;
 static int16_t scroll_offset;
+#if HAS_TOUCH
 static TouchGesture menu_touch;
 static int16_t drag_base;
+#endif
 static uint8_t sent_notification_id;
 static uint8_t sent_action_id;
 static uint8_t sent_menu_id;
@@ -176,11 +178,13 @@ static int16_t row_top(const uint16_t index)
     return top;
 }
 
+#if HAS_TOUCH
 static int16_t max_scroll_offset(void)
 {
     const int16_t max = row_top(get_num_actions()) - rows_viewport_height();
     return max > 0 ? max : 0;
 }
+#endif
 
 static void show_selected_row(void)
 {
@@ -271,7 +275,9 @@ static bool show_inline_actions(void)
     layer_add_child(window_layer, inline_action_layer);
     selected_action_index = 0;
     scroll_offset = 0;
+#if HAS_TOUCH
     touch_gesture_reset(&menu_touch);
+#endif
     window_notification_data.menu_displayed = true;
     action_send_in_progress = false;
     return true;
@@ -388,6 +394,7 @@ void window_notification_action_select()
     });
 }
 
+#if HAS_TOUCH
 static void menu_touch_down(void* context)
 {
     (void)context;
@@ -455,6 +462,7 @@ bool window_notification_action_list_handle_touch(const TouchEvent* event)
     touch_gesture_feed(&menu_touch, event, &handlers, NULL);
     return true;
 }
+#endif
 
 #define ACTION_SEND_RETRY_MS 250
 #define ACTION_SEND_ATTEMPTS 8
