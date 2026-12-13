@@ -1083,6 +1083,7 @@ static void click_config_provider(void* context)
 }
 
 // ------------------------------------------------------------------------------------------------ touch
+#if HAS_TOUCH
 
 // Momentum: how quickly a flick slows down, in px/s².
 #define FLING_DECELERATION 2600
@@ -1260,6 +1261,7 @@ bool detail_window_handle_touch(const TouchEvent* event)
     touch_gesture_feed(&touch, event, &touch_handlers, NULL);
     return true;
 }
+#endif
 
 // ------------------------------------------------------------------------------------------------ window
 
@@ -1297,8 +1299,10 @@ static void window_unload(Window* w)
     layer_destroy(card_layer);
     action_dot_layer = NULL;
     card_layer = NULL;
+#if HAS_TOUCH
     touch_gesture_reset(&touch);
     dragging = false;
+#endif
 
     window_destroy(w);
     window = NULL;
@@ -1341,8 +1345,10 @@ void detail_window_open(const uint8_t bucket_id, const bool animated)
     window_notification_data.detail_open = true;
     window_set_background_color(window, theme_bg());
     window_set_click_config_provider(window, click_config_provider);
+#if HAS_TOUCH
     // Touch is handled by this window itself (finger-tracked scrolling), not by the system's button emulation.
     window_set_touch_bridge_disabled(window, true);
+#endif
     window_set_window_handlers(window, (WindowHandlers){
         .load = window_load,
         .unload = window_unload,
