@@ -116,7 +116,7 @@
     <string name="sort_silenced_first">Muted</string>
     <string name="sort_hidden_first">Hidden</string>
     <string name="showing_apps_count">%1$d apps</string>
-    <string name="shown">Show</string>
+    <string name="shown">Shown</string>
     <string name="muted">Mute</string>
     <string name="silenced">Muted</string>
     <string name="hidden">Hidden</string>
