@@ -122,16 +122,12 @@ class ActionHandlerImpl(
          }
 
          is Action.HideChannel -> {
-            // Cancel comes first, so a second press of Select doesn't hide the channel
-            submenuController.showSubmenuOnTheWatch(
-               notification.bucketId.toUByte(),
-               SubmenuType.HIDE_CHANNEL_CONFIRM,
-               listOf(
-                  SubmenuItem(resources.getString(R.string.cancel), Unit),
-                  SubmenuItem(resources.getString(R.string.hide_channel_confirm, action.channelName), action),
-               )
-            )
-            true
+            showHideConfirmation(notification, SubmenuType.HIDE_CHANNEL_CONFIRM, action.channelName, action)
+         }
+
+         is Action.HideApp -> {
+            val appName = notification.systemData.title.ifBlank { notification.systemData.pkg }
+            showHideConfirmation(notification, SubmenuType.HIDE_APP_CONFIRM, appName, action)
          }
 
          is Action.MuteMenu -> {
@@ -211,6 +207,24 @@ class ActionHandlerImpl(
       }
       // Rule changes are not watched: re-check the notifications so the title flips and the mute applies
       serviceController.resyncActiveNotifications()
+      return true
+   }
+
+   private suspend fun showHideConfirmation(
+      notification: ProcessedNotification,
+      type: SubmenuType,
+      name: String,
+      action: Action,
+   ): Boolean {
+      // Cancel comes first, so a second press of Select doesn't hide anything
+      submenuController.showSubmenuOnTheWatch(
+         notification.bucketId.toUByte(),
+         type,
+         listOf(
+            SubmenuItem(resources.getString(R.string.cancel), Unit),
+            SubmenuItem(resources.getString(R.string.hide_channel_confirm, name), action),
+         )
+      )
       return true
    }
 

@@ -51,6 +51,7 @@ class ActionOrderRepositoryImplTest {
       context.resources.putString(R.string.silence_app, "Always mute app")
       context.resources.putString(R.string.mute_channel, "Mute channel")
       context.resources.putString(R.string.hide_channel, "Hide channel")
+      context.resources.putString(R.string.hide_app, "Hide app")
       context.resources.putString(R.string.mute_menu, "Mute & hide")
 
       repo = ActionOrderRepositoryImpl(context, preferenceStore, rulesRepository, defaultScope)
@@ -77,6 +78,7 @@ class ActionOrderRepositoryImplTest {
                   ActionOrderEntry("pause_conversation", "Mute updates/thread", enabled = true, canDisable = true),
                   ActionOrderEntry("mute_channel", "Mute channel", enabled = true, canDisable = true),
                   ActionOrderEntry("hide_channel", "Hide channel", enabled = true, canDisable = true),
+                  ActionOrderEntry("hide_app", "Hide app", enabled = true, canDisable = true),
                   ActionOrderEntry("silence_app", "Always mute app", enabled = true, canDisable = true),
                ),
             ),
@@ -234,12 +236,14 @@ class ActionOrderRepositoryImplTest {
       repo.sort(
          listOf(
             Action.SilenceApp("Always mute app", 1u),
+            Action.HideApp("Hide App", 4u),
             Action.HideChannel("Hide channel (Chat)", 2u, "chat", "Chat"),
             Action.PauseApp("Mute app for now", 3u),
          )
       ) shouldBe listOf(
          Action.PauseApp("Mute app for now", 3u),
          Action.HideChannel("Hide channel (Chat)", 2u, "chat", "Chat"),
+         Action.HideApp("Hide App", 4u),
          Action.SilenceApp("Always mute app", 1u),
       )
    }

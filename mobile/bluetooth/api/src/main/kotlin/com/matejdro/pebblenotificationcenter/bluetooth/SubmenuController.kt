@@ -13,6 +13,8 @@ enum class SubmenuType {
    MUTE_MENU,
 
    HIDE_CHANNEL_CONFIRM,
+
+   HIDE_APP_CONFIRM,
 }
 
 data class SubmenuItem<T>(val text: String, val payload: T, val voiceInput: Boolean = false)

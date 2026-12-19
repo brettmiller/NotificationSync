@@ -16,6 +16,8 @@
     <string name="unmute_channel_named">Unmute channel (%1$s)</string>
     <string name="hide_channel">Hide channel</string>
     <string name="hide_channel_named">Hide channel (%1$s)</string>
+    <string name="hide_app">Hide app</string>
+    <string name="hide_app_named">Hide %1$s</string>
     <string name="hide_channel_confirm">Yes, hide ‘%1$s’</string>
     <string name="cancel">Cancel</string>
     <string name="mute_menu">Mute &amp; hide</string>

@@ -541,6 +541,12 @@ class NotificationProcessor(
                add(Action.MuteChannel(context.getString(muteTitle, name), size.toUByte(), channel, name, channelMuted))
                add(Action.HideChannel(context.getString(R.string.hide_channel_named, name), size.toUByte(), channel, name))
             }
+            add(
+               Action.HideApp(
+                  title = titleNamingApp(parsedNotification.title, R.string.hide_app_named, R.string.hide_app),
+                  id = size.toUByte()
+               )
+            )
             add(Action.MuteMenu(title = context.getString(R.string.mute_menu), id = size.toUByte()))
          }
       }

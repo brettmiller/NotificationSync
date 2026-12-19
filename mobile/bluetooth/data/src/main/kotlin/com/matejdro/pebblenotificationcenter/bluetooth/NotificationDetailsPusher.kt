@@ -320,6 +320,7 @@ class NotificationDetailsPusherImpl(
          is Action.SilenceApp,
          is Action.MuteChannel,
          is Action.HideChannel,
+         is Action.HideApp,
          is Action.MuteMenu,
          is Action.ShowImage,
          -> true

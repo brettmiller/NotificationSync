@@ -101,6 +101,8 @@ class NotificationProcessorTest {
       context.resources.putString(R.string.mute_channel_named) { "Mute channel (${it.elementAt(0)})" }
       context.resources.putString(R.string.unmute_channel_named) { "Unmute channel (${it.elementAt(0)})" }
       context.resources.putString(R.string.hide_channel_named) { "Hide channel (${it.elementAt(0)})" }
+      context.resources.putString(R.string.hide_app, "Hide app")
+      context.resources.putString(R.string.hide_app_named) { "Hide ${it.elementAt(0)}" }
 
       runBlocking {
          rulesRepository.insert("Default Rule")
@@ -384,7 +386,8 @@ class NotificationProcessorTest {
          Action.PauseApp("Mute Title for now", 3u),
          Action.PauseConversation("Mute updates/thread", 4u),
          Action.SilenceApp("Always mute Title", 5u),
-         Action.MuteMenu("Mute & hide", 6u),
+         Action.HideApp("Hide Title", 6u),
+         Action.MuteMenu("Mute & hide", 7u),
       )
    }
 
@@ -1641,7 +1644,8 @@ class NotificationProcessorTest {
          Action.PauseApp("Mute app for now", 3u),
          Action.PauseConversation("Mute updates/thread", 4u),
          Action.SilenceApp("Always mute app", 5u),
-         Action.MuteMenu("Mute & hide", 6u),
+         Action.HideApp("Hide app", 6u),
+         Action.MuteMenu("Mute & hide", 7u),
       )
 
       pauseController.pauseStatuses[notification] = PauseStatus(app = true)
@@ -1668,6 +1672,17 @@ class NotificationProcessorTest {
       processor.getNotification(1)?.actions.orEmpty()
          .shouldContain(Action.MuteChannel("Mute channel (Chats)", 6u, "chat", "Chats", muted = false))
          .shouldContain(Action.HideChannel("Hide channel (Chats)", 7u, "chat", "Chats"))
+   }
+
+   @Test
+   fun `Every notification gets a Hide app action naming the app`() = runTest {
+      val notification = ParsedNotification("key", "com.app", "Title", "sTitle", "Body", Instant.ofEpochSecond(1_767_554_305))
+
+      processor.onNotificationPosted(notification)
+
+      processor.getNotification(1)?.actions.orEmpty()
+         .filterIsInstance<Action.HideApp>()
+         .shouldContainExactly(Action.HideApp("Hide Title", 6u))
    }
 
    @Test
@@ -1811,7 +1826,8 @@ class NotificationProcessorTest {
          Action.PauseApp("Mute Title for now", 2u),
          Action.PauseConversation("Mute updates/thread", 3u),
          Action.SilenceApp("Always mute Title", 4u),
-         Action.MuteMenu("Mute & hide", 5u),
+         Action.HideApp("Hide Title", 5u),
+         Action.MuteMenu("Mute & hide", 6u),
       )
    }
 

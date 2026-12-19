@@ -6,6 +6,7 @@ import com.matejdro.pebblenotificationcenter.bluetooth.SubmenuType
 import com.matejdro.pebblenotificationcenter.notification.model.Action
 import com.matejdro.pebblenotificationcenter.rules.MasterSwitch
 import com.matejdro.pebblenotificationcenter.rules.RulesRepository
+import com.matejdro.pebblenotificationcenter.rules.setAppRule
 import com.matejdro.pebblenotificationcenter.rules.setChannelRule
 import com.matejdro.pebblenotificationcenter.submenus.ReplySubmenuPayload
 import dev.zacsweers.metro.ContributesBinding
@@ -36,6 +37,9 @@ class SubmenuActionHandlerImpl(
          SubmenuType.HIDE_CHANNEL_CONFIRM -> {
             if (payload is Action.HideChannel) hideChannel(payload, notificationId) else true
          }
+         SubmenuType.HIDE_APP_CONFIRM -> {
+            if (payload is Action.HideApp) hideApp(notificationId) else true
+         }
       }
    }
 
@@ -44,6 +48,15 @@ class SubmenuActionHandlerImpl(
       val pkg = notification.systemData.pkg
       val appName = notification.systemData.title.ifBlank { pkg }
       rulesRepository.setChannelRule(pkg, "$appName: ${action.channelName}", action.channelId, MasterSwitch.HIDE)
+      // Rule changes are not watched: re-check the notifications so the hidden ones leave the watch
+      serviceController.resyncActiveNotifications()
+      return true
+   }
+
+   private suspend fun hideApp(notificationId: UByte): Boolean {
+      val notification = notificationRepository.getNotification(notificationId.toInt()) ?: return false
+      val pkg = notification.systemData.pkg
+      rulesRepository.setAppRule(pkg, notification.systemData.title.ifBlank { pkg }, MasterSwitch.HIDE)
       // Rule changes are not watched: re-check the notifications so the hidden ones leave the watch
       serviceController.resyncActiveNotifications()
       return true
