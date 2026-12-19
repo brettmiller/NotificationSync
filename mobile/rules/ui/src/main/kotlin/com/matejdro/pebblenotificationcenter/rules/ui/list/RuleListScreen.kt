@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -601,16 +600,12 @@ private fun NotificationAppRow(
                maxLines = 1,
                overflow = TextOverflow.Ellipsis,
             )
-            if (app.notificationCount > 0) {
-               Badge(modifier = Modifier.padding(horizontal = 7.dp)) {
-                  Text(app.notificationCount.toString())
-               }
-            }
          }
       },
       supportingContent = {
+         val inHistory = if (app.notificationCount > 0) " - ${app.notificationCount} in History" else ""
          Text(
-            text = "$status - $lastSeen",
+            text = "$status$inHistory - $lastSeen",
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontSize = 12.sp,
