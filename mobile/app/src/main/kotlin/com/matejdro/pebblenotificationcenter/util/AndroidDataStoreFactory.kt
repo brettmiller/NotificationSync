@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.matejdro.pebblenotificationcenter.rules.RemovedFontsMigration
 import com.matejdro.pebblenotificationcenter.rules.RuleOption
 import com.matejdro.pebblenotificationcenter.rules.WatchTextSizeMigration
 import com.matejdro.pebblenotificationcenter.rules.WatchThemeMigration
@@ -26,10 +27,13 @@ class AndroidDataStoreFactory(
       scope: CoroutineScope,
       name: String,
    ): DataStore<Preferences> {
-      return PreferenceDataStoreFactory.create(
-         scope = scope,
-         migrations = listOf(ReplyCannedTextsSetToListMigration, WatchTextSizeMigration, WatchThemeMigration),
-      ) {
+      val migrations = listOf(
+         ReplyCannedTextsSetToListMigration,
+         WatchTextSizeMigration,
+         WatchThemeMigration,
+         RemovedFontsMigration,
+      )
+      return PreferenceDataStoreFactory.create(scope = scope, migrations = migrations) {
          context.preferencesDataStoreFile(name)
       }
    }
