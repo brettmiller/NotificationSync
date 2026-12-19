@@ -2,6 +2,7 @@
 #include "wrap_navigation.h"
 #include <string.h>
 #include "../theme.h"
+#include "detail_window.h"
 #include "touch_gesture.h"
 
 static AppTimer* action_retry_timer = NULL;
@@ -158,6 +159,8 @@ static void on_sending_finished(const bool success)
         else
         {
             close_current_menu();
+            // Before the dismiss hides it, so Back's rules run for this card and not its neighbour.
+            detail_window_on_actions_finished();
             if (sent_dismisses)
             {
                 window_notification_ui_on_dismiss_sent(sent_notification_id);
@@ -418,6 +421,7 @@ void window_notification_action_list_back()
         return;
     }
     window_notification_action_list_hide();
+    detail_window_on_actions_finished();
 }
 
 static void move_selection(const bool up)

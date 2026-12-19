@@ -63,6 +63,7 @@ static uint8_t dismiss_bucket;
 
 static bool actions_wanted;
 static AppTimer* actions_timer;
+static bool actions_from_list;
 
 static void finish_animation(void);
 static void settle_on(uint8_t bucket, int16_t new_offset);
@@ -544,6 +545,7 @@ static void settle_on(const uint8_t bucket, int16_t new_offset)
     {
         window_notification_action_list_hide();
         cancel_actions_wait();
+        actions_from_list = false;
     }
 
     current_bucket = bucket;
@@ -907,6 +909,7 @@ static void on_actions_timeout(void* context)
 {
     (void)context;
     actions_timer = NULL;
+    actions_from_list = false;
     if (actions_wanted)
     {
         actions_wanted = false;
@@ -936,6 +939,25 @@ void detail_window_open_actions(void)
     cancel_actions_wait();
     window_notification_data.currently_displayed_menu_id = 0;
     window_notification_action_list_show();
+}
+
+void detail_window_open_actions_from_list(void)
+{
+    detail_window_open_actions();
+    actions_from_list = window_notification_data.menu_displayed || actions_wanted;
+}
+
+void detail_window_on_actions_finished(void)
+{
+    if (!actions_from_list)
+    {
+        return;
+    }
+    actions_from_list = false;
+    if (callbacks != NULL && callbacks->back_pressed != NULL)
+    {
+        callbacks->back_pressed();
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ input
@@ -1039,6 +1061,7 @@ static void select_handler(ClickRecognizerRef recognizer, void* context)
         return;
     }
     finish_animation();
+    actions_from_list = false;
     detail_window_open_actions();
 }
 
@@ -1211,6 +1234,7 @@ static void touch_swipe_select(void* context)
     (void)context;
     if (!window_notification_data.menu_displayed)
     {
+        actions_from_list = false;
         detail_window_open_actions();
     }
 }
@@ -1275,6 +1299,7 @@ static void window_unload(Window* w)
     const uint8_t interrupted_dismiss = anim_kind == AnimDismiss ? dismiss_bucket : 0;
     window_notification_action_list_hide();
     cancel_actions_wait();
+    actions_from_list = false;
     hold_cancel();
 
     Animation* running = animation;
@@ -1452,7 +1477,8 @@ void detail_window_play_dismissed(const uint8_t bucket_id)
 
 void detail_window_on_list_changed(const uint8_t* changed_buckets, const uint8_t changed_count)
 {
-    if (window == NULL)
+    // A card on its way out (unload waits for the transition) must not move on and mark a neighbour read.
+    if (window == NULL || !window_stack_contains_window(window))
     {
         return;
     }
