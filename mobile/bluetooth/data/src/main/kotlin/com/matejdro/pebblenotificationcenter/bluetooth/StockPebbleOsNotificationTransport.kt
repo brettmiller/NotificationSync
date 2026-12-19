@@ -230,8 +230,9 @@ class StockPebbleOsNotificationTransport(
             is Action.MuteChannel,
             is Action.ShowImage,
             is Action.TaskerTask -> ACTION_TYPE_GENERIC
-            // Both open a submenu, which only the watchapp can show
+            // These open a submenu, which only the watchapp can show
             is Action.HideChannel,
+            is Action.HideApp,
             is Action.MuteMenu -> return@mapNotNull null
          }
 

@@ -12,6 +12,7 @@ fun Action.zeroId(): Action {
       is Action.SilenceApp -> copy(id = 0u)
       is Action.MuteChannel -> copy(id = 0u)
       is Action.HideChannel -> copy(id = 0u)
+      is Action.HideApp -> copy(id = 0u)
       is Action.MuteMenu -> copy(id = 0u)
       is Action.Reply -> copy(id = 0u)
       is Action.Snooze -> copy(id = 0u)

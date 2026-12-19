@@ -166,4 +166,31 @@ class SubmenuActionHandlerImplTest {
       preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
       serviceController.resyncActiveNotificationsCalled shouldBe true
    }
+
+   @Test
+   fun `Hide app is set only after the confirmation, not on Cancel`() = runTest {
+      rulesRepository.insert("Default Rule")
+      notifications.putNotification(
+         2,
+         ProcessedNotification(
+            ParsedNotification("key", "com.example.app", "Example App", "", "Hello", Instant.MIN, channel = "chat"),
+            bucketId = 2,
+         ),
+      )
+      val hide = Action.HideApp("Hide Example App", 0u)
+      val confirmMenu = listOf(SubmenuItem("Cancel", Unit), SubmenuItem("Yes, hide ‘Example App’", hide))
+
+      submenuController.showSubmenuOnTheWatch(2u, SubmenuType.HIDE_APP_CONFIRM, confirmMenu)
+      actionHandler.handleSubmenuAction(2u, SubmenuType.HIDE_APP_CONFIRM, 0) shouldBe true
+      rulesRepository.getAll().first().data.orEmpty().map { it.id } shouldBe listOf(1)
+      serviceController.resyncActiveNotificationsCalled shouldBe false
+
+      submenuController.showSubmenuOnTheWatch(2u, SubmenuType.HIDE_APP_CONFIRM, confirmMenu)
+      actionHandler.handleSubmenuAction(2u, SubmenuType.HIDE_APP_CONFIRM, 1) shouldBe true
+      val preferences = rulesRepository.getRulePreferences(2).first()
+      preferences[RuleOption.conditionAppPackage] shouldBe "com.example.app"
+      preferences[RuleOption.conditionNotificationChannels] shouldBe emptySet()
+      preferences[RuleOption.masterSwitch] shouldBe MasterSwitch.HIDE
+      serviceController.resyncActiveNotificationsCalled shouldBe true
+   }
 }

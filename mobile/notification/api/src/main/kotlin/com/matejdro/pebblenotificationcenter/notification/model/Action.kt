@@ -86,6 +86,8 @@ sealed interface Action {
    data class HideChannel(override val title: String, override val id: UByte, val channelId: String, val channelName: String) :
       Action
 
+   data class HideApp(override val title: String, override val id: UByte) : Action
+
    /** Opens a submenu with the enabled [isInMuteMenu] actions, when more than one is enabled. */
    data class MuteMenu(override val title: String, override val id: UByte) : Action
 
@@ -101,6 +103,7 @@ val MUTE_MENU_ORDER = listOf(
    Action.PauseConversation::class,
    Action.MuteChannel::class,
    Action.HideChannel::class,
+   Action.HideApp::class,
    Action.SilenceApp::class,
 )
 

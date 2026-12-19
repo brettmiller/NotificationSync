@@ -50,6 +50,7 @@ class ActionOrderRepositoryImpl(
       ID_PAUSE_CONVERSATION to R.string.pause_conversation,
       ID_MUTE_CHANNEL to R.string.mute_channel,
       ID_HIDE_CHANNEL to R.string.hide_channel,
+      ID_HIDE_APP to R.string.hide_app,
       ID_SILENCE_APP to R.string.silence_app,
    )
 
@@ -195,6 +196,7 @@ class ActionOrderRepositoryImpl(
       is Action.PauseConversation -> ID_PAUSE_CONVERSATION
       is Action.MuteChannel -> ID_MUTE_CHANNEL
       is Action.HideChannel -> ID_HIDE_CHANNEL
+      is Action.HideApp -> ID_HIDE_APP
       is Action.SilenceApp -> ID_SILENCE_APP
       else -> orderId()
    }
@@ -208,6 +210,7 @@ class ActionOrderRepositoryImpl(
       is Action.PauseConversation,
       is Action.MuteChannel,
       is Action.HideChannel,
+      is Action.HideApp,
       is Action.SilenceApp,
       is Action.MuteMenu,
       -> ID_MUTE_MENU
@@ -227,6 +230,7 @@ private const val ID_SILENCE_APP = "silence_app"
 private const val ID_PAUSE_CONVERSATION = "pause_conversation"
 private const val ID_MUTE_CHANNEL = "mute_channel"
 private const val ID_HIDE_CHANNEL = "hide_channel"
+private const val ID_HIDE_APP = "hide_app"
 private const val ID_MUTE_MENU = "mute_menu"
 private const val TASKER_PREFIX = "tasker:"
 

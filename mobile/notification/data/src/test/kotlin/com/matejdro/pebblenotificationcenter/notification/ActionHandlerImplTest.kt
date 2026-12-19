@@ -795,6 +795,25 @@ class ActionHandlerImplTest {
    }
 
    @Test
+   fun `Hide app only asks for confirmation naming the app, Cancel first`() = runTest {
+      insertDefaultRules()
+      resources.putString(R.string.cancel, "Cancel")
+      resources.putString(R.string.hide_channel_confirm) { "Yes, hide ‘${it.elementAt(0)}’" }
+      val hide = Action.HideApp("Hide Example App", 0u)
+      putChannelNotification(hide)
+
+      handler.handleAction(2, 0) shouldBe true
+
+      submenuController.sentMenus.toMap() shouldBe mapOf(
+         FakeSubmenuController.MenuItemKey(2u, SubmenuType.HIDE_APP_CONFIRM) to listOf(
+            SubmenuItem("Cancel", Unit),
+            SubmenuItem("Yes, hide ‘Example App’", hide),
+         )
+      )
+      rulesRepository.getAll().first().data.orEmpty().map { it.id } shouldBe listOf(1)
+   }
+
+   @Test
    fun `Mute menu lists the enabled mute actions with their ids`() = runTest {
       insertDefaultRules()
       actionOrderRepository.setEnabled("Always mute app", false)
