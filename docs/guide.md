@@ -352,6 +352,7 @@ Which actions appear, and in what order, is set in **Settings → Actions → Ac
 | **Mute updates/thread** / **Unmute updates/thread** | Like Mute *app* for now, but just for this chat. |
 | **Mute channel** / **Unmute channel** | Mute the notification's channel (named in brackets) permanently, or undo it. Only for apps that use channels. |
 | **Hide channel** | Keep the notification's channel off the watch for good, after you confirm on the watch. Undo it on the Rules tab. |
+| **Hide *app*** | Keep all of this app's notifications off the watch for good, after you confirm on the watch: it sets the app to Hidden on the Rules tab. Undo it there. |
 
 When more than one of the mute and hide actions is switched on, they are grouped under one **Mute & hide** item; actions marked with ▸ open a submenu.
 
