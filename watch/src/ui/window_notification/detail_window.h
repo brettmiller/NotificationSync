@@ -31,6 +31,10 @@ void detail_window_on_details_changed(uint8_t bucket_id);
 
 /** Open the action menu once actions for the current card are available. */
 void detail_window_open_actions(void);
+/** Same, for a card opened straight into its actions from the list: Back from the menu leaves the card too. */
+void detail_window_open_actions_from_list(void);
+/** The action menu closed by Back from its main level, or because a chosen action went through. */
+void detail_window_on_actions_finished(void);
 
 bool detail_window_is_animating(void);
 

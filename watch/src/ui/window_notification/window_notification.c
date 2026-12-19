@@ -1198,6 +1198,15 @@ static void select_long_click(MenuLayer* layer, MenuIndex* index, void* context)
     (void)context;
     idle_handler_notify_user_interacted();
     const ListRow* row = notification_store_row(index->row);
+    if (row != NULL && row->kind == ROW_ITEM)
+    {
+        activate_row(index->row);
+        if (detail_window_is_open())
+        {
+            detail_window_open_actions_from_list();
+        }
+        return;
+    }
     if (row == NULL || row->kind != ROW_STACK)
     {
         return;
