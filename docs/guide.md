@@ -52,7 +52,7 @@ The app has four tabs:
 
 ## Settings
 
-Settings is split into sections you can open and close. Each row says what it does underneath its name. The settings here make up the default rule, which covers every app; anything you set for one app on the [Rules](#rules) tab wins over it.
+Settings is split into sections you can open and close. Each row says what it does underneath its name.
 
 ### Alerts
 
@@ -63,18 +63,18 @@ How the watch tells you about new notifications.
 | **Mute watch** | No buzzing on the watch at all. Notifications still arrive in the list. |
 | **Mute phone** | While the watch is connected, the phone stays silent, so only your wrist buzzes. |
 | **Pop up on the watch** | Buzz and open new notifications on the watch. Turn it off to keep a quiet mirror: notifications still reach the list, but nothing opens or buzzes. Useful if the Pebble app's own alerts are on and you don't want to be alerted twice. The settings below it only apply while this is on. |
-| ↳ **Vibration** | The buzz pattern. Pick one of the Core Pebble presets (Standard, Pulses, Double, Triple and others) or enter your own, so you can tell notifications from calls and alarms. |
-| ↳ **Use the app's vibration** | When an app sets its own vibration pattern, use it instead. |
-| ↳ **Repeat buzz** | Keep buzzing now and then until you press a button, so you don't miss an important notification. |
+| ↳ **Vibration** | The buzz pattern. Pick one of the Core Pebble presets (Standard, Pulses, Double, Triple and others) or enter your own, so you can tell notifications from calls and alarms. *[Per app](#advanced-1).* |
+| ↳ **Use the app's vibration** | When an app sets its own vibration pattern, use it instead. *[Per app](#advanced-1).* |
+| ↳ **Repeat buzz** | Keep buzzing now and then until you press a button, so you don't miss an important notification. *[Per app](#advanced-1).* |
 | ↳ **Wait until watchface** | Hold new notifications while you're in another watch app and show them when you go back to the watchface. |
-| ↳ **Don't interrupt reading** | While you're pressing buttons, a new notification joins the list instead of replacing the one you're reading. Once you stop, it pops up with a short tap. |
-| ↳↳ **Reading time** | How many seconds after your last button press you still count as reading. Only shown while Don't interrupt reading is on. |
+| ↳ **Don't interrupt reading** | While you're using the watch (pressing buttons or touching the screen), a new notification waits instead of replacing the card you're reading. It pops up with a short tap when you go back to the list, or once you've stopped using the watch for the **Reading time**. If several arrive, the newest pops up first and Back then shows the others. If you're on the list, it's just added there as an unread row. |
+| ↳↳ **Reading time** | How many seconds after your last button press or touch still count as reading. Only shown while Don't interrupt reading is on. |
 | ↳ **Quiet while phone is in use** | Mirror without buzzing while the phone is unlocked, since you're already looking at it. |
 | ↳ **Auto-close** | Close a popped-up notification after this many seconds, so the watch goes back to the watchface. 0 = off. Each button press restarts the countdown. |
 | **Auto-close when opened manually** | Close the app after this many seconds without a button press when you opened it yourself from the watch menu. Works whether or not pop-ups are on. 0 = off (the default). |
-| **Respect Do Not Disturb** | Stay quiet whenever the phone's Do Not Disturb would. |
-| **Silent stays silent** | Don't buzz for notifications that are silent on the phone. |
-| **Ignore repeats** | Don't buzz again when an app re-posts the same text. |
+| **Respect Do Not Disturb** | Stay quiet whenever the phone's Do Not Disturb would. *[Per app](#advanced-1).* |
+| **Silent stays silent** | Don't buzz for notifications that are silent on the phone. *[Per app](#advanced-1).* |
+| **Ignore repeats** | Don't buzz again when an app re-posts the same text. *[Per app](#advanced-1).* |
 | **Catch up after reconnecting** | If notifications arrived while the watch was disconnected, show them when it reconnects. |
 
 Watch alerts follow the same rules as stock PebbleOS:
@@ -89,7 +89,7 @@ How notifications appear on the watch.
 
 | Setting | What it does |
 |---|---|
-| **Text size** | Small, Default or Large. Sizes the text in the list, on the notification card and in the card's top bar. |
+| **Text size** | **Match watch** (default), Small, Medium, Large or Extra large. Match watch follows the watch's own text size setting. Sizes the text in the list, on the notification card and in the card's top bar. |
 | **Theme** | **Match watch** (default), **Light** or **Dark**. Match watch follows the watch's own Dark Mode, even on a schedule; it needs PebbleOS 4.45 or newer on a Pebble Time 2, Round 2 or 2 Duo, and other watches stay light. Dark is white text on black. |
 | **Highlight colour** | The colour of the selected row in the watch list. **Automatic (light / dark)** uses Oxford blue, or Cobalt blue when the watch is dark. The other choices are Oxford blue, Cobalt blue, Dark grey, Imperial purple and PebbleOS red. Black-and-white watches use black or white. |
 | **Real app icons** | Show each app's own icon in the list and on the card instead of a stock watch icon. Icons are shown as circles, like on the phone, and keep their colours in Dark mode. On by default. |
@@ -114,6 +114,7 @@ How the list on the watch is laid out. See [On the watch](#on-the-watch) for wha
 | **Group like the phone** | Split the list into sections with headers (Conversations, Notifications, Silent), like the phone's notification shade. You can open and close each section. Silent starts closed. On by default. |
 | ↳ **Newest section first** | Put Notifications above Conversations when it holds the newest notification. Silent always stays last. Off by default. Only available while Group like the phone is on. |
 | **Stack each app** | Fold several notifications from one app into one row, so a busy app doesn't fill the list. |
+| ↳ **Start with stacks open** | Show every stack's notifications when the list opens. Select a stack to close it. Off by default. Only available while Stack each app is on. |
 | **Wrap around** | Down on the last notification goes back to the first, and Up on the first goes to the last. The action menu wraps too, on every watch. Off by default. |
 | **Categories** | Android 16 sorts some quiet notifications into Suggested, Promotions, News and Social. Untick one to keep that kind off the watch entirely. Ticked ones appear inside the Silent section. |
 
@@ -123,10 +124,10 @@ Which phone notifications reach the watch.
 
 | Setting | What it does |
 |---|---|
-| **Default for new apps** | What happens with apps you haven't set on the Rules tab. **Show**: buzz and show on the watch. **Muted**: show without buzzing. **Hidden**: keep off the watch. |
-| **Hide ongoing** | Hide notifications the app marks as *ongoing*: timers, downloads, navigation, media. See [Hide ongoing](#hide-ongoing) for the exceptions and the per-app fix. |
-| **Hide media** | Hide music and video controls. The watch's music app handles those better. |
-| **Include phone-only** | Some notifications are marked for this phone only, like charging status. Turn on to send them to the watch anyway. |
+| **Default for new apps** | What happens with apps you haven't set on the Rules tab. **Shown**: buzz and show on the watch. **Muted**: show without buzzing. **Hidden**: keep off the watch. |
+| **Hide ongoing** | Hide notifications the app marks as *ongoing*: timers, downloads, navigation, media. See [Hide ongoing](#hide-ongoing) for the exceptions and the per-app fix. *[Per app](#advanced-1).* |
+| **Hide media** | Hide music and video controls. The watch's music app handles those better. *[Per app](#advanced-1).* |
+| **Include phone-only** | Some notifications are marked for this phone only, like charging status. Turn on to send them to the watch anyway. *[Per app](#advanced-1).* |
 
 Group summaries (the "5 new messages" line Android puts above a group) are always left out, because the phone doesn't show them either. There is no setting for this.
 
@@ -143,18 +144,18 @@ What you can do from the watch. See [The action menu](#the-action-menu) for what
 
 | Setting | What it does |
 |---|---|
-| **Quick replies** | Ready-made reply texts offered by Reply, so you don't have to dictate. |
-| **Snooze times** | The choices Snooze offers, in minutes. Android 8 and newer only. |
-| **Tasker tasks** | Tasker tasks to add to every notification's actions. Picking one on the watch runs the task. |
+| **Quick replies** | Ready-made reply texts offered by Reply, so you don't have to dictate. *[Per app](#advanced-1).* |
+| **Snooze times** | The choices Snooze offers, in minutes. Android 8 and newer only. *[Per app](#advanced-1).* |
+| **Tasker tasks** | Tasker tasks to add to every notification's actions. Picking one on the watch runs the task. *[Per app](#advanced-1).* |
 | **Actions** | Choose which actions show on the watch and in what order. |
 
 On the **Actions** screen:
 
 - Hold the handle on the left of a row and drag to move it.
 - Use the switch on a row to hide that action from the watch.
-- **Dismiss** and **App actions go here** can't be switched off.
+- **Dismiss** and **Apps' own actions (Reply, Archive…) go here** can't be switched off.
 - The mute and hide actions move together as **Mute & hide**; each can still be switched off on its own.
-- **App actions go here** is a placeholder for the app's own actions (Reply, Mark as read, Archive, Open on phone and so on) and your Tasker tasks. Each of those is added to the list just after the placeholder the first time you see it, and can then be moved or switched off on its own.
+- **Apps' own actions (Reply, Archive…) go here** is a placeholder for the app's own actions (Reply, Mark as read, Archive, Open on phone and so on) and your Tasker tasks. Each of those is added to the list just after the placeholder the first time you see it, and can then be moved or switched off on its own.
 
 ### Advanced
 
@@ -162,7 +163,7 @@ Rarely needed.
 
 | Setting | What it does |
 |---|---|
-| **Text replacements** | Rewrite parts of notification text with regular expressions, to trim clutter or bring out what matters. Use `$1`, `$2` to refer to captured groups. |
+| **Text replacements** | Rewrite parts of notification text with regular expressions, to trim clutter or bring out what matters. Use `$1`, `$2` to refer to captured groups. *[Per app](#advanced-1).* |
 | **Stock PebbleOS notifications** | Experimental. Send notifications to the watch's built-in notification list instead of this watch app, for watches without the app installed. |
 | **Edit default rule** | Every option of the default rule in the full editor, including the ones not shown on this screen (for example *Apply app pause automatically*). |
 | **Reset watch mirror** | Clear the watch's copy of your notifications and rebuild it from the phone. Use it if the watch ever looks out of date. |
@@ -177,22 +178,22 @@ The Rules tab is where you set things per app. Settings is the default rule; a r
 - The list holds apps Notification Sync has seen post a notification, plus apps you've made a rule for. **Notified only** (on by default) leaves out the ones with neither a recorded notification nor an app-wide rule; turn it off to see them all.
 - **Recent**, **A-Z**, **Z-A** sort the list.
 - **All**, **Enabled**, **Disabled**, **Shown**, **Muted**, **Hidden** filter it.
-- **All Apps** shows the current default. **Mute All** sets the default and every app on this tab to Mute; **Enable All** sets them all to Show.
-- Each app row shows its icon, a badge with how many of its notifications are in History, its state and when it last posted. The switch is a quick on/off: on = Show, off = Mute.
+- **All Apps** shows the current default. **Mute All** sets the default and every app on this tab to Muted; **Enable All** sets them all to Shown.
+- Each app row shows its icon and name, with a line under it such as *Shown - 12 in History -* followed by a date and time: its state (**Shown**, **Muted** or **Hidden**), how many of its notifications are in History (left out when there are none) and when it last posted. The switch is a quick on/off: on = Shown, off = Muted.
 
 Tap an app to open its page.
 
 ### An app's page
 
-**All notifications** sets the whole app to **Show**, **Muted** or **Hidden**:
+**All notifications** sets the whole app to **Shown**, **Muted** or **Hidden**:
 
-- **Show**: buzz and show on the watch.
+- **Shown**: buzz and show on the watch.
 - **Muted**: show on the watch without buzzing.
 - **Hidden**: keep off the watch.
 
 Below that are the app's notification types (Android notification channels), grouped the way the app groups them. Apps that don't group their types have them under **Other**. You can set:
 
-- a **group** (its header has its own Show / Muted / Hidden), which covers every type in it, or
+- a **group** (its header has its own Shown / Muted / Hidden), which covers every type in it, or
 - a single **type**.
 
 The line under each row tells you where its state comes from: **Direct setting** (set right here), **Using group setting**, **Using app setting** or **Using default setting**. **Mixed: some notification types differ** on a group means some of its types are set differently. **No longer offered by the app** marks a type the app has removed.
@@ -215,13 +216,16 @@ The app's filters are listed under **Filters** on its page. Tap one to edit it, 
 
 ### Advanced…
 
-**Advanced…** opens the app's own rule in the full rule editor (it's created if it doesn't exist yet). Use it for options that aren't on the app page, for example:
+**Advanced…** opens the app's own rule in the full rule editor (it's created if it doesn't exist yet). It lets you give one app its own value for settings that normally come from the [Settings](#settings) tab, the rows marked *Per app* there. Anything you don't change for the app keeps following the Settings tab. The app calls the Settings tab's values the **default rule**.
 
-- a different **Vibration pattern** for this app, **Use vibration patterns from OS**, **Periodic vibration**,
-- **Reply options** and **Tasker task actions** just for this app,
-- **Apply app pause automatically** / **Apply conversation pause automatically**: after the first notification, don't buzz again for this app (or chat) until you unmute it or its notifications are cleared,
-- the **Default filter overrides**: Mute silent notifications, Mute notifications filtered by Do not disturb, Mute identical notifications, **Hide ongoing notifications**, Hide local only notifications, Hide media notifications,
-- **Regex replacement** for this app.
+The rule editor still uses older names for some of these; the Settings tab's name is in brackets:
+
+- **Vibration pattern** (Vibration), **Use vibration patterns from OS** (Use the app's vibration), **Periodic vibration** (Repeat buzz),
+- **Reply options** (Quick replies), **Snooze intervals** (Snooze times) and **Tasker task actions** (Tasker tasks),
+- the **Default filter overrides**: Mute silent notifications (Silent stays silent), Mute notifications filtered by Do not disturb (Respect Do Not Disturb), Mute identical notifications (Ignore repeats), **Hide ongoing notifications** (Hide ongoing), Hide local only notifications (the opposite of Include phone-only), Hide media notifications (Hide media),
+- **Regex replacement** (Text replacements).
+
+It also has two options the Settings tab doesn't: **Apply app pause automatically** / **Apply conversation pause automatically**: after the first notification, don't buzz again for this app (or chat) until you unmute it or its notifications are cleared.
 
 ### Other rules
 
@@ -276,7 +280,10 @@ Open Notification Sync from the watch menu to see the list of notifications curr
 |---|---|
 | Up / Down | Move the selection. Hold to scroll faster. With **Wrap around** on, Down on the last row goes to the first and Up on the first goes to the last. |
 | Select | Open the notification. On a section header or a closed stack, open or close it. |
+| Hold Select | On a notification, open its action menu straight away; when the action is done, or you press Back, you're back on the list. On a stack, open the stack menu. |
 | Back | Leave the app. |
+
+A dot under the app icon marks a notification you haven't opened yet. It goes away once you've opened the notification.
 
 The list uses the **Text size** from Settings → Look. On rectangular watches, text too long for the selected row scrolls sideways. When there's nothing to show, the list says so.
 
@@ -288,11 +295,22 @@ With **Group like the phone** on, the list is split like the phone's shade:
 - **Notifications**: everything else that alerts.
 - **Silent**: quiet notifications. It starts closed. Android 16's **Suggested**, **Promotions**, **News** and **Social** categories appear inside it.
 
-Each header shows how many notifications it holds. Select a header to open or close it; the watch remembers which ones you closed. Conversations comes first unless **Newest section first** is on and Notifications holds the newest notification.
+Each header shows how many notifications it holds. A closed header with anything unread inside has a dot after the count. Select a header to open or close it; the watch remembers which ones you closed. Conversations comes first unless **Newest section first** is on and Notifications holds the newest notification.
 
 ### Stacks
 
-With **Stack each app** on, several notifications from one app fold into one row. A closed stack shows the app name with the newest notification's title under it, and a count. Select it to open the stack; each notification inside then shows its own title. Select the stack row again to close it.
+With **Stack each app** on, several notifications from one app fold into one row. A closed stack shows the app name with the newest notification's title under it, and a count. Select it to open the stack; each notification inside then shows its own title. Select the stack row again to close it. A closed stack has the unread dot while any notification in it is unread.
+
+Hold Select on a stack to open the stack menu, headed with the app name and count. It acts on every notification in the stack:
+
+| Action | What it does |
+|---|---|
+| **Dismiss all** | Dismiss them all on the phone. Ongoing ones stay, because Android won't dismiss them. |
+| **Dismiss all from watch** | Remove them from the watch only. |
+| **Mute *app* for now** | Stop buzzing for this app until its notifications are cleared. |
+| **Always mute *app*** | Set the app to Muted on the Rules tab. |
+
+The last three follow the matching actions' switches in **Settings → Actions → Actions**.
 
 ### The notification card
 
@@ -304,13 +322,21 @@ Selecting a notification opens its card: the app icon and name in the top bar, t
 | Double-press Down | Jump to the next notification. |
 | Double-press Up | Jump to the previous notification (or to the top of this one if there's no previous one). |
 | Select | Open the action menu. |
-| Back | Back to the list (or out of the app, for a pop-up). |
+| Back | Back to the list (or out of the app, for a pop-up). Notifications held back by **Don't interrupt reading** show first. |
+| Double-press Back | Leave the app straight away. |
 
-On the Pebble Time 2 touchscreen you can also drag to scroll, swipe left to open the actions, swipe right to go back, and swipe up from the bottom edge to jump to the next notification. Tapping a card does nothing, so actions never open by accident.
+On a touchscreen watch (Pebble Time 2, Pebble Round 2) you can also use touch:
+
+- **On a card**: drag to scroll, swipe left to open the actions, swipe right to go back, and swipe up from the bottom edge to jump to the next notification. Tapping a card does nothing, so actions never open by accident.
+- **In the list**: tap a row to open it, drag to scroll, swipe right to leave the app, and touch and hold for the same as holding Select.
+- **In the action menu**: tap an action to run it, drag to scroll, swipe right to close it.
+- **In the stack menu**: tap an action to run it, drag to move the selection, swipe right to close it.
+
+Touching the screen counts as using the watch for **Don't interrupt reading**.
 
 ### The action menu
 
-Press Select on a card. Up and Down move through the actions, Select runs one and Back closes the menu. With **Wrap around** on, the menu wraps on Pebble Time and Time Steel.
+Press Select on a card. Up and Down move through the actions, Select runs one and Back closes the menu. With **Wrap around** on, the menu wraps.
 
 Which actions appear, and in what order, is set in **Settings → Actions → Actions**. The built-in ones are:
 
@@ -321,9 +347,9 @@ Which actions appear, and in what order, is set in **Settings → Actions → Ac
 | **Show image** | Show the notification's picture. Only when it has one. |
 | *App actions* | The app's own buttons: Reply (Quick replies, the app's own suggestions and *- Voice -* for dictation), Mark as read, and so on, plus **Open on phone** and any Tasker tasks. |
 | **Snooze** | Hide the notification on the phone and watch and bring it back later. Pick a time from **Snooze times**. Android 8 and newer. |
-| **Mute for now** / **Unmute app** | Stop buzzing for this app until its notifications are cleared, or until you pick Unmute app. |
-| **Mute app** | Mute this app permanently: it sets the app to Muted on the Rules tab. Only shown while the app isn't muted already. |
-| **Mute chat for now** / **Unmute chat** | Like Mute for now, but just for this chat. |
+| **Mute *app* for now** / **Unmute *app*** | Stop buzzing for this app until its notifications are cleared, or until you pick Unmute. |
+| **Always mute *app*** | Mute this app permanently: it sets the app to Muted on the Rules tab. Only shown while the app isn't muted already. |
+| **Mute updates/thread** / **Unmute updates/thread** | Like Mute *app* for now, but just for this chat. |
 | **Mute channel** / **Unmute channel** | Mute the notification's channel (named in brackets) permanently, or undo it. Only for apps that use channels. |
 | **Hide channel** | Keep the notification's channel off the watch for good, after you confirm on the watch. Undo it on the Rules tab. |
 
@@ -331,7 +357,7 @@ When more than one of the mute and hide actions is switched on, they are grouped
 
 ### Pop-ups
 
-With **Pop up on the watch** on, a new notification buzzes and opens straight on its card. Back from a pop-up closes the app instead of showing the list. **Auto-close** closes it on its own after the time you set. **Wait until watchface** and **Don't interrupt reading** control when a pop-up may interrupt you.
+With **Pop up on the watch** on, a new notification buzzes and opens straight on its card. Back from a pop-up first shows any other notifications that buzzed but you haven't seen yet, oldest first. A notification counts as seen once it has been on screen for about 1.5 seconds or you've pressed a button or touched the screen on it. When none are left, Back closes the app instead of showing the list. Double-press Back to leave straight away. **Auto-close** closes it on its own after the time you set. **Wait until watchface** and **Don't interrupt reading** control when a pop-up may interrupt you.
 
 ## Good to know
 

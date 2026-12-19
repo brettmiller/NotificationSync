@@ -2,7 +2,7 @@
 
 Notification Sync is a Pebble companion app and watch app for syncing Android notifications to Pebble watches.
 
-This fork keeps the notification delivery and action engine from Pebble Notification Center 2, while reshaping the watch experience around a PebbleOS-style notification list, notification detail view, and action menu. The current watch UI work is focused on Emery/Pebble Time 2.
+This fork keeps the notification delivery and action engine from Pebble Notification Center 2, while reshaping the watch experience around a PebbleOS-style notification list, notification detail view, and action menu. See [Supported watches](#supported-watches) for which watches it runs on.
 
 ## What it does
 
@@ -22,6 +22,20 @@ Install both artifacts from the same release:
 
 - Android app: `notification-sync-mobile.apk`
 - Pebble watch app: `Notifications.pbw`
+
+## Supported watches
+
+The watch app is built for:
+
+| Platform | Watch |
+|---|---|
+| Emery | Pebble Time 2 |
+| Basalt | Pebble Time, Pebble Time Steel |
+| Diorite | Pebble 2 |
+| Flint | Pebble 2 Duo |
+| Gabbro | Pebble Round 2 |
+
+It has only been tested on real hardware on Emery (Pebble Time 2). The others are only built and tried in the emulator.
 
 ## First setup
 
@@ -75,7 +89,7 @@ This fork is not an official Pebble, Core Devices, Rebble, or Pebble Notificatio
 - Parses unsupported Pebble emoji into readable `:emoji_name:` labels.
 - Adds a watchface-aware launch option for deferring Notification Sync launches until the watch is back on a watchface.
 - Targets Android 16 for the companion app.
-- Supports Pebble SDK 3 watches on Basalt, Diorite, and Emery.
+- Builds for Basalt, Diorite, Emery, Flint and Gabbro.
 - Vendors the shared PebbleCommons code so the fork contains the watch-side sync fixes used by this branch.
 
 ## Project Layout
@@ -90,6 +104,8 @@ This fork is not an official Pebble, Core Devices, Rebble, or Pebble Notificatio
 
 ### Android App
 
+Needs JDK 21 (newer JDKs, such as 26, fail the build) and `ANDROID_HOME` pointing at your Android SDK.
+
 Open the `mobile/` directory in Android Studio or build from the command line with Gradle:
 
 ```sh
@@ -99,14 +115,18 @@ cd mobile
 
 ### Watch App
 
-Build the Pebble watch app from the `watch/` directory with the Pebble SDK:
+Build the Pebble watch app from the `watch/` directory with Pebble SDK 4.44, the version CI uses:
 
 ```sh
+uv tool install --python 3.13 pebble-tool
+pebble sdk install 4.44
 cd watch
 pebble build
 ```
 
 The watch package is configured as `Notification Sync` and the generated PBW is named `Notifications.pbw`.
+
+The watch tests in `watch/tests/` are plain C programs built with your computer's compiler; the *Watch synchronization regression tests* step in [.github/workflows/test-build.yaml](.github/workflows/test-build.yaml) shows how CI builds and runs them.
 
 ## Release Artifacts
 
