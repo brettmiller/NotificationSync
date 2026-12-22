@@ -51,7 +51,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.airbnb.android.showkase.annotation.ShowkaseComposable
 import com.matejdro.pebblenotificationcenter.navigation.keys.OnboardingKey
 import com.matejdro.pebblenotificationcenter.navigation.keys.ToolsScreenKey
-import com.matejdro.pebblenotificationcenter.tools.ui.debug.TestAppLook
 import com.matejdro.pebblenotificationcenter.tools.ui.debug.TestNotifications
 import com.matejdro.pebblenotificationcenter.tools.ui.debug.TestType
 import com.matejdro.pebblenotificationcenter.ui.components.ErrorAlertDialog
@@ -189,8 +188,8 @@ private fun ToolsScreenContent(
 private fun TestNotificationsCard() {
    val context = LocalContext.current
    var type by rememberSaveable { mutableStateOf(TestType.CHAT) }
-   var look by rememberSaveable { mutableStateOf(TestAppLook.WHATSAPP) }
-   var delay by rememberSaveable { mutableIntStateOf(DELAYS[1]) }
+   var look by rememberSaveable { mutableStateOf(TestType.CHAT.looks.first()) }
+   var delay by rememberSaveable { mutableIntStateOf(DELAYS[0]) }
    var allowed by remember { mutableStateOf(TestNotifications.canPost(context)) }
    var status by remember { mutableStateOf<String?>(null) }
 
@@ -210,11 +209,18 @@ private fun TestNotificationsCard() {
 
       ChipGroup("Kind") {
          TestType.entries.forEach {
-            FilterChip(selected = type == it, onClick = { type = it }, label = { Text(it.label) })
+            FilterChip(
+               selected = type == it,
+               onClick = {
+                  type = it
+                  if (look !in it.looks) look = it.looks.first()
+               },
+               label = { Text(it.label) },
+            )
          }
       }
       ChipGroup("Looks like") {
-         TestAppLook.entries.forEach {
+         type.looks.forEach {
             FilterChip(selected = look == it, onClick = { look = it }, label = { Text(it.label) })
          }
       }
@@ -250,11 +256,11 @@ private fun TestNotificationsCard() {
             ) { Text("Send") }
             OutlinedButton(
                onClick = {
-                  TestNotifications.sendAll(context, look, delay)
-                  status = "Sending one of each, a couple of seconds apart" +
+                  TestNotifications.sendAll(context, delay)
+                  status = "Sending one of each kind, a couple of seconds apart" +
                      if (delay == 0) "." else ", starting in $delay seconds."
                }
-            ) { Text("Send one of each") }
+            ) { Text("Send one of each Kind") }
             TextButton(
                onClick = {
                   TestNotifications.clearAll(context)

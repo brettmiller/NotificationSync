@@ -251,10 +251,10 @@ When a rule muted or hid a notification, the reason names it, for example *Hidde
 
 Sends pretend notifications from this phone, so you can try the watch app without waiting for real ones. They're posted like any other app's notifications, so the watch gets them the normal way, and their buttons really work (what you press is written to Save logs).
 
-- **Kind**: Chat message, Group chat, Photo, Email, Long text, Calendar reminder, Silent, Stack of 3, Edited later, Download progress.
-- **Looks like**: which app the notification pretends to come from (WhatsApp, Messages, Gmail and others), so you can see icons and styling.
+- **Kind**: Chat message, Group chat, Photo, Email, Long notification, Calendar reminder, Silent, Stack of 3, Edited later, Download progress.
+- **Looks like**: which app name the notification shows. The icon is always Notification Sync's, because the watch gets icons from the phone app that actually posted the notification. The choices depend on the kind, for example WhatsApp or Signal for a chat, Gmail or Outlook for an email.
 - **Arrives**: Now, or in 5, 10 or 30 seconds. Pick a delay, then lock the phone so the watch alerts as it would for real.
-- **Send**, **Send one of each**, **Clear**.
+- **Send**, **Send one of each Kind** (each kind looks like its usual app), **Clear**.
 
 If Notification Sync isn't allowed to show notifications, tap **Allow notifications** first.
 

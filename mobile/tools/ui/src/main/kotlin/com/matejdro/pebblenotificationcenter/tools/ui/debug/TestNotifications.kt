@@ -27,18 +27,30 @@ import logcat.logcat
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Kinds of notification the Tools page can send, each exercising a different part of the watch app. */
-enum class TestType(val label: String) {
-   CHAT("Chat message"),
-   GROUP_CHAT("Group chat"),
-   PHOTO("Photo"),
-   EMAIL("Email"),
-   LONG_TEXT("Long text"),
-   CALENDAR("Calendar reminder"),
-   SILENT("Silent"),
-   STACK("Stack of 3"),
-   EDITED("Edited later"),
-   PROGRESS("Download progress"),
+enum class TestType(val label: String, val looks: List<TestAppLook>) {
+   CHAT("Chat message", CHAT_LOOKS),
+   GROUP_CHAT("Group chat", CHAT_LOOKS),
+   PHOTO(
+      "Photo",
+      listOf(TestAppLook.WHATSAPP, TestAppLook.INSTAGRAM, TestAppLook.MESSAGES, TestAppLook.TELEGRAM, TestAppLook.SIGNAL),
+   ),
+   EMAIL("Email", listOf(TestAppLook.GMAIL, TestAppLook.OUTLOOK)),
+   LONG_TEXT("Long notification", TestAppLook.entries),
+   CALENDAR("Calendar reminder", listOf(TestAppLook.CALENDAR, TestAppLook.OUTLOOK)),
+   SILENT("Silent", listOf(TestAppLook.OWN, TestAppLook.CALENDAR, TestAppLook.OUTLOOK)),
+   STACK("Stack of 3", CHAT_LOOKS),
+   EDITED("Edited later", CHAT_LOOKS),
+   PROGRESS("Download progress", listOf(TestAppLook.OWN, TestAppLook.YOUTUBE)),
 }
+
+private val CHAT_LOOKS = listOf(
+   TestAppLook.WHATSAPP,
+   TestAppLook.MESSAGES,
+   TestAppLook.TELEGRAM,
+   TestAppLook.SIGNAL,
+   TestAppLook.DISCORD,
+   TestAppLook.SLACK,
+)
 
 /** Which app the watch should think a test notification is from, for its icon and colour. */
 enum class TestAppLook(val label: String, val appName: String?) {
@@ -91,11 +103,11 @@ object TestNotifications {
       handler.postDelayed({ post(appContext, type, look) }, delaySeconds * 1000L)
    }
 
-   fun sendAll(context: Context, look: TestAppLook, delaySeconds: Int) {
+   fun sendAll(context: Context, delaySeconds: Int) {
       val appContext = context.applicationContext
-      logcat(TAG) { "Scheduled one of each as ${look.label} in ${delaySeconds}s" }
+      logcat(TAG) { "Scheduled one of each kind, each with its usual look, in ${delaySeconds}s" }
       TestType.entries.forEachIndexed { index, type ->
-         handler.postDelayed({ post(appContext, type, look) }, delaySeconds * 1000L + index * ALL_SPACING_MS)
+         handler.postDelayed({ post(appContext, type, type.looks.first()) }, delaySeconds * 1000L + index * ALL_SPACING_MS)
       }
    }
 
@@ -258,7 +270,7 @@ object TestNotifications {
             "when you reach the end. Emoji too: ☀️🌧️⚡"
       }
       return base(context, id, look, TestType.LONG_TEXT)
-         .setContentTitle("Long read")
+         .setContentTitle("Long notification")
          .setContentText(text.take(80))
          .setStyle(NotificationCompat.BigTextStyle().bigText(text))
          .addAction(simpleAction(context, id, look, TestType.LONG_TEXT, "Mark as read", "read"))
@@ -276,8 +288,8 @@ object TestNotifications {
 
    private fun silent(context: Context, id: Int, look: TestAppLook): NotificationCompat.Builder {
       return base(context, id, look, TestType.SILENT, CHANNEL_SILENT)
-         .setContentTitle("Weekly summary")
-         .setContentText("You walked 42,000 steps this week. A silent notification, so it shouldn't buzz.")
+         .setContentTitle("Silent notification")
+         .setContentText("Posted on a low-priority channel, so the watch shouldn't buzz or pop up for it.")
          .setPriority(NotificationCompat.PRIORITY_LOW)
          .addAction(simpleAction(context, id, look, TestType.SILENT, "Mark as read", "read"))
    }
