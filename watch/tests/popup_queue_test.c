@@ -34,12 +34,13 @@ int main(void)
     assert(back(1) == 2);
     assert(back(2) == 0);
 
-    // Two alerts held while reading card 9 from the list: the newest (2) shows first, Back then shows 1, then the list.
+    // Two alerts held while reading card 9 from the list: the oldest (1) shows first, Back then shows 2, then the list.
     popup_queue_clear();
     popup_queue_add(1);
     popup_queue_add(2);
-    assert(back(2) == 1);
-    assert(back(1) == 0);
+    assert(back(9) == 1);
+    assert(back(1) == 2);
+    assert(back(2) == 0);
     // Back from a card the user opened, with nothing held: straight to the list.
     assert(back(9) == 0);
 
@@ -60,12 +61,27 @@ int main(void)
     assert(popup_queue_next(1) == 2);
     assert(popup_queue_next(2) == 1);
 
-    // A repeat alert moves to the back of the line.
+    // A repeat alert of an unseen one keeps its place; once seen it queues again at the back.
     popup_queue_clear();
     popup_queue_add(1);
     popup_queue_add(2);
     popup_queue_add(1);
+    assert(popup_queue_next(0) == 1);
+    assert(popup_queue_contains(1));
+    popup_queue_mark_seen(1);
+    assert(!popup_queue_contains(1));
+    popup_queue_add(1);
     assert(popup_queue_next(0) == 2);
+    assert(back(2) == 1);
+
+    // Oldest usable: one not loaded yet is skipped without losing its place.
+    popup_queue_clear();
+    popup_queue_add(1);
+    popup_queue_add(2);
+    removed_bucket = 1;
+    assert(popup_queue_oldest(exists) == 2);
+    removed_bucket = 0;
+    assert(popup_queue_oldest(exists) == 1);
 
     // Full: the oldest makes room.
     popup_queue_clear();

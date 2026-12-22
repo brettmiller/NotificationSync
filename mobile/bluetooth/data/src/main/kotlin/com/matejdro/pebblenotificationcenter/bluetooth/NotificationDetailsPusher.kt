@@ -452,7 +452,7 @@ class NotificationDetailsPusherImpl(
    // Use is not required for memory-only Buffer
    @Suppress("MagicNumber", "MissingUseCall")
    private fun pushVibration(vibration: NextVibration?) {
-      logcat { "Next vibration: ${vibration?.pattern?.contentToString() ?: "null"} for ${vibration?.bucketId}" }
+      logcat { "Next vibration: ${vibration?.pattern?.contentToString() ?: "null"} for ${vibration?.bucketIds}" }
       if (vibration == null) {
          return
       }
@@ -468,6 +468,9 @@ class NotificationDetailsPusherImpl(
             0u to PebbleDictionaryItem.UInt8(7u),
             1u to PebbleDictionaryItem.Bytes(buffer.readByteArray()),
             vibration.bucketId?.let { 2u to PebbleDictionaryItem.UInt8(it.toUByte()) },
+            // Key 3: every bucket that buzzed, oldest first (key 2 is the newest, for older watch apps).
+            vibration.bucketIds.takeIf { it.isNotEmpty() }
+               ?.let { ids -> 3u to PebbleDictionaryItem.Bytes(ByteArray(ids.size) { ids[it].toByte() }) },
          ).toMap()
          @Suppress("SuspendFunSwallowedCancellation") // Reset vibration before re-throwing
          try {

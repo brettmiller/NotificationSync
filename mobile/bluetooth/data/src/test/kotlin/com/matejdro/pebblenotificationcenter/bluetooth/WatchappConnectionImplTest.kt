@@ -452,7 +452,7 @@ class WatchappConnectionImplTest {
       sender.sentPackets.clear()
 
       notificationsRepository.nextVibration = intArrayOf(20, 20, 20, 20)
-      notificationsRepository.nextVibrationBucketId = 2
+      notificationsRepository.nextVibrationBucketIds = listOf(1, 2)
 
       bucketSyncRepository.updateBucket(1u, byteArrayOf(1))
       bucketSyncRepository.updateBucket(2u, byteArrayOf(2))
@@ -469,6 +469,7 @@ class WatchappConnectionImplTest {
             )
          ),
          2u to PebbleDictionaryItem.UInt8(2),
+         3u to PebbleDictionaryItem.Bytes(byteArrayOf(1, 2)),
       )
    }
 

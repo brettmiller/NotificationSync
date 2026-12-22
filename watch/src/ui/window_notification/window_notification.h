@@ -35,7 +35,9 @@ void window_notification_ui_on_phone_answered(void);
 void window_notification_ui_open_phone_launch_detail(uint8_t bucket_id);
 
 /** Phone asked us to vibrate for a new notification. */
-void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, uint32_t num_segments, uint8_t bucket_id);
+/** `bucket_ids`: the notifications that buzzed, oldest first; none means guess (older phone apps). */
+void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, uint32_t num_segments,
+                                                    const uint8_t* bucket_ids, uint16_t bucket_count);
 
 /** The user dismissed this notification from the watch and the request reached the phone. */
 void window_notification_ui_on_dismiss_sent(uint8_t bucket_id);

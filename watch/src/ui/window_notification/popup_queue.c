@@ -25,12 +25,10 @@ void popup_queue_mark_seen(const uint8_t bucket_id)
 
 void popup_queue_add(const uint8_t bucket_id)
 {
-    if (bucket_id == 0)
+    if (bucket_id == 0 || popup_queue_contains(bucket_id))
     {
         return;
     }
-    // A repeat alert counts as a new arrival.
-    popup_queue_mark_seen(bucket_id);
     if (count == MAX_BUCKETS)
     {
         remove_at(0);
@@ -59,6 +57,30 @@ uint8_t popup_queue_next(const uint8_t current)
         }
     }
     return 0;
+}
+
+uint8_t popup_queue_oldest(bool (*usable)(uint8_t bucket_id))
+{
+    for (unsigned i = 0; i < count; i++)
+    {
+        if (usable(queue[i]))
+        {
+            return queue[i];
+        }
+    }
+    return 0;
+}
+
+bool popup_queue_contains(const uint8_t bucket_id)
+{
+    for (unsigned i = 0; i < count; i++)
+    {
+        if (queue[i] == bucket_id)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void popup_queue_clear(void)

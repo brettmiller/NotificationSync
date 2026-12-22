@@ -8,7 +8,8 @@ interface NotificationRepository {
    fun pollNextVibration(): NextVibration?
 
    /**
-    * If the next vibration is null, re-set it to the set value
+    * Puts back a vibration that could not be sent: its buckets go ahead of any that buzzed since, and a newer
+    * pattern wins.
     */
    fun resetNextVibration(value: NextVibration)
 
@@ -24,6 +25,9 @@ interface NotificationRepository {
 }
 
 /**
- * [bucketId] is the notification that buzzed, so the watch shows that one instead of guessing.
+ * [bucketIds] are the notifications that buzzed since the last vibration was sent, oldest first, so the watch shows
+ * them in that order instead of guessing.
  */
-class NextVibration(val pattern: IntArray, val bucketId: Int?)
+class NextVibration(val pattern: IntArray, val bucketIds: List<Int>) {
+   val bucketId: Int? get() = bucketIds.lastOrNull()
+}

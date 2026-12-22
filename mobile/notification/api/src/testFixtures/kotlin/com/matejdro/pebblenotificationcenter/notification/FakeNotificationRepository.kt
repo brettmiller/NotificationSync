@@ -6,7 +6,7 @@ class FakeNotificationRepository : NotificationRepository {
    private val notifications = HashMap<Int, ProcessedNotification?>()
    val notificationsMarkedAsRead = ArrayList<Int>()
    var nextVibration: IntArray? = null
-   var nextVibrationBucketId: Int? = null
+   var nextVibrationBucketIds: List<Int> = emptyList()
 
    val notifiedPackageStatusesChanged = ArrayList<String>()
 
@@ -19,15 +19,15 @@ class FakeNotificationRepository : NotificationRepository {
    }
 
    override fun pollNextVibration(): NextVibration? {
-      val nextVibrationLocal = nextVibration?.let { NextVibration(it, nextVibrationBucketId) }
+      val nextVibrationLocal = nextVibration?.let { NextVibration(it, nextVibrationBucketIds) }
       nextVibration = null
-      nextVibrationBucketId = null
+      nextVibrationBucketIds = emptyList()
       return nextVibrationLocal
    }
 
    override fun resetNextVibration(value: NextVibration) {
       nextVibration = value.pattern
-      nextVibrationBucketId = value.bucketId
+      nextVibrationBucketIds = value.bucketIds
    }
 
    fun putNotification(bucketId: Int, processedNotification: ProcessedNotification) {

@@ -1963,7 +1963,7 @@ class NotificationProcessorTest {
 
    @Test
    fun `It should vibrate when the next vibration is manually set`() = runTest {
-      processor.resetNextVibration(NextVibration(intArrayOf(1, 2, 3), null))
+      processor.resetNextVibration(NextVibration(intArrayOf(1, 2, 3), emptyList()))
 
       processor.pollNextVibration()?.pattern shouldBe intArrayOf(1, 2, 3)
       processor.pollNextVibration() shouldBe null
@@ -1971,10 +1971,40 @@ class NotificationProcessorTest {
 
    @Test
    fun `resetNextVibration should not override existing vibration pattern`() = runTest {
-      processor.resetNextVibration(NextVibration(intArrayOf(1, 2, 3), null))
-      processor.resetNextVibration(NextVibration(intArrayOf(3, 2, 1), null))
+      processor.resetNextVibration(NextVibration(intArrayOf(1, 2, 3), emptyList()))
+      processor.resetNextVibration(NextVibration(intArrayOf(3, 2, 1), emptyList()))
 
       processor.pollNextVibration()?.pattern shouldBe intArrayOf(1, 2, 3)
+   }
+
+   @Test
+   fun `Every notification that buzzed before the vibration was sent is reported, oldest first`() = runTest {
+      for (key in listOf("a", "b", "c")) {
+         processor.onNotificationPosted(
+            ParsedNotification(key, "com.app", key, "", "Body", Instant.ofEpochSecond(1_767_554_305), isSilent = false)
+         )
+      }
+      processor.onNotificationDismissed("b")
+
+      processor.pollNextVibration().shouldNotBeNull().bucketIds.shouldContainExactly(1, 3)
+      processor.pollNextVibration() shouldBe null
+   }
+
+   @Test
+   fun `A vibration that failed to send keeps its buckets ahead of newer ones`() = runTest {
+      for (key in listOf("a", "b", "c")) {
+         processor.onNotificationPosted(
+            ParsedNotification(key, "com.app", key, "", "Body", Instant.ofEpochSecond(1_767_554_305), isSilent = false)
+         )
+      }
+      processor.pollNextVibration()
+      processor.onNotificationPosted(
+         ParsedNotification("d", "com.app", "d", "", "Body", Instant.ofEpochSecond(1_767_554_306), isSilent = false)
+      )
+
+      processor.resetNextVibration(NextVibration(intArrayOf(1, 2), listOf(1, 2)))
+
+      processor.pollNextVibration().shouldNotBeNull().bucketIds.shouldContainExactly(1, 2, 4)
    }
 
    @Test

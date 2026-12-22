@@ -264,7 +264,11 @@ class NotificationProcessor(
          globalPreferenceStore.data.first()[GlobalPreferenceKeys.popUpOnWatch]
       ) {
          logcat { "Vibrating with ${vibrationPattern.contentToString()}" }
-         nextVibration.set(PendingVibration(vibrationPattern, bucketId, System.currentTimeMillis()))
+         // Every bucket that buzzed before the watch heard about it stays queued, so none is skipped in a burst.
+         nextVibration.updateAndGet { pending ->
+            val earlier = pending?.takeIf { it.isFresh() }?.bucketIds.orEmpty() - bucketId
+            PendingVibration(vibrationPattern, earlier + bucketId, System.currentTimeMillis())
+         }
          val now = System.currentTimeMillis()
          val lastPopUp = lastPopUpByKey[notification.key]
          val reposted = removedSincePopUp.remove(notification.key)
@@ -731,27 +735,40 @@ class NotificationProcessor(
    }
 
    override fun pollNextVibration(): NextVibration? {
-      return nextVibration.getAndSet(null)?.takeIf { it.isCurrent() }?.let { NextVibration(it.pattern, it.bucketId) }
+      return nextVibration.getAndSet(null)?.current()
    }
 
    fun peekNextVibration(): IntArray? {
-      return nextVibration.get()?.takeIf { it.isCurrent() }?.pattern
+      return nextVibration.get()?.current()?.pattern
    }
 
    override fun resetNextVibration(value: NextVibration) {
-      nextVibration.compareAndSet(null, PendingVibration(value.pattern, value.bucketId, System.currentTimeMillis()))
+      nextVibration.updateAndGet { pending ->
+         if (pending == null || !pending.isFresh()) {
+            PendingVibration(value.pattern, value.bucketIds, System.currentTimeMillis())
+         } else {
+            val merged = value.bucketIds - pending.bucketIds.toSet() + pending.bucketIds
+            PendingVibration(pending.pattern, merged, pending.createdAtMillis)
+         }
+      }
+   }
+
+   private fun PendingVibration.isFresh(): Boolean {
+      return System.currentTimeMillis() - createdAtMillis < PENDING_VIBRATION_MAX_AGE_MILLIS
    }
 
    /**
-    * A buzz that could not be delivered stays pending only while its notification is still there and recent;
+    * A buzz that could not be delivered stays pending only while its notifications are still there and recent;
     * otherwise a later, unrelated update (or reconnect) would buzz for something old or already dismissed.
     */
-   private fun PendingVibration.isCurrent(): Boolean {
-      val fresh = System.currentTimeMillis() - createdAtMillis < PENDING_VIBRATION_MAX_AGE_MILLIS
-      return fresh && (bucketId == null || notifications.containsKey(bucketId))
+   private fun PendingVibration.current(): NextVibration? {
+      if (!isFresh()) return null
+      val live = bucketIds.filter { notifications.containsKey(it) }
+      if (bucketIds.isNotEmpty() && live.isEmpty()) return null
+      return NextVibration(pattern, live)
    }
 
-   private class PendingVibration(val pattern: IntArray, val bucketId: Int?, val createdAtMillis: Long)
+   private class PendingVibration(val pattern: IntArray, val bucketIds: List<Int>, val createdAtMillis: Long)
 
    override suspend fun markAsRead(bucketId: Int) {
       logcat { "Marking $bucketId as read" }

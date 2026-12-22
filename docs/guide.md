@@ -67,7 +67,7 @@ How the watch tells you about new notifications.
 | ↳ **Use the app's vibration** | When an app sets its own vibration pattern, use it instead. *[Per app](#advanced-1).* |
 | ↳ **Repeat buzz** | Keep buzzing now and then until you press a button, so you don't miss an important notification. *[Per app](#advanced-1).* |
 | ↳ **Wait until watchface** | Hold new notifications while you're in another watch app and show them when you go back to the watchface. |
-| ↳ **Don't interrupt reading** | While you're using the watch (pressing buttons or touching the screen), a new notification waits instead of replacing the card you're reading. It pops up with a short tap when you go back to the list, or once you've stopped using the watch for the **Reading time**. If several arrive, the newest pops up first and Back then shows the others. If you're on the list, it's just added there as an unread row. |
+| ↳ **Don't interrupt reading** | While you're using the watch (pressing buttons or touching the screen), a new notification waits instead of replacing the card you're reading. It pops up with a short tap when you go back to the list, or once you've stopped using the watch for the **Reading time**. If several arrive, the oldest pops up first and Back then shows the others in the order they arrived. If you're on the list, it's just added there as an unread row. |
 | ↳↳ **Reading time** | How many seconds after your last button press or touch still count as reading. Only shown while Don't interrupt reading is on. |
 | ↳ **Quiet while phone is in use** | Mirror without buzzing while the phone is unlocked, since you're already looking at it. |
 | ↳ **Auto-close** | Close a popped-up notification after this many seconds, so the watch goes back to the watchface. 0 = off. Each button press restarts the countdown. |
@@ -322,7 +322,7 @@ Selecting a notification opens its card: the app icon and name in the top bar, t
 | Double-press Down | Jump to the next notification. |
 | Double-press Up | Jump to the previous notification (or to the top of this one if there's no previous one). |
 | Select | Open the action menu. |
-| Back | Back to the list (or out of the app, for a pop-up). Notifications held back by **Don't interrupt reading** show first. |
+| Back | Back to the list (or out of the app, for a pop-up). Notifications that buzzed but you haven't seen yet, including ones held back by **Don't interrupt reading**, show first, oldest first. |
 | Double-press Back | Leave the app straight away. |
 
 On a touchscreen watch (Pebble Time 2, Pebble Round 2) you can also use touch:
@@ -358,7 +358,7 @@ When more than one of the mute and hide actions is switched on, they are grouped
 
 ### Pop-ups
 
-With **Pop up on the watch** on, a new notification buzzes and opens straight on its card. Back from a pop-up first shows any other notifications that buzzed but you haven't seen yet, oldest first. A notification counts as seen once it has been on screen for about 1.5 seconds or you've pressed a button or touched the screen on it. When none are left, Back closes the app instead of showing the list. Double-press Back to leave straight away. **Auto-close** closes it on its own after the time you set. **Wait until watchface** and **Don't interrupt reading** control when a pop-up may interrupt you.
+With **Pop up on the watch** on, a new notification buzzes and opens straight on its card. Several at once show in the order they arrived: the oldest you haven't seen yet is on screen, and one that arrives while that card is still unseen buzzes but waits its turn instead of replacing it. Back then shows the next one you haven't seen, oldest first. A notification counts as seen once it has been on screen for about 1.5 seconds or you've pressed a button or touched the screen on it. When none are left, Back closes the app instead of showing the list. Double-press Back to leave straight away. **Auto-close** closes it on its own after the time you set. **Wait until watchface** and **Don't interrupt reading** control when a pop-up may interrupt you.
 
 ## Good to know
 

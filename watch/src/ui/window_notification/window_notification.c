@@ -1758,7 +1758,7 @@ static void restart_popup_seen_timer(void)
 
 static void cancel_pending_alert(void);
 
-// A pop-up session walks through every notification that alerted before it ends, oldest first.
+// Back walks through every notification that alerted and wasn't seen, oldest first.
 static bool show_next_unseen(void)
 {
     const uint8_t current = detail_window_current_bucket();
@@ -1787,14 +1787,7 @@ static void on_detail_back(void)
         return;
     }
 
-    // Alerts held while away from the list come first: the newest that never showed, then the oldest unseen.
-    const uint8_t held = pending_alert_held_away ? pending_alert_bucket : 0;
-    if (held != 0)
-    {
-        cancel_pending_alert();
-        open_detail(held, true);
-        return;
-    }
+    // Alerts held while away from the list are queued too, so this also shows them, oldest first.
     if (show_next_unseen())
     {
         return;
@@ -1871,6 +1864,12 @@ static void cancel_launch_timeout(void)
     }
 }
 
+static bool is_loaded(const uint8_t bucket_id)
+{
+    const NotificationItem* item = notification_store_item_by_bucket(bucket_id);
+    return item != NULL && item->loaded;
+}
+
 static uint8_t pick_launch_target(const bool may_wait)
 {
     if (launch_target_bucket != 0)
@@ -1906,7 +1905,12 @@ static void finish_phone_launch(const bool may_wait)
         return;
     }
 
-    const uint8_t target = pick_launch_target(may_wait);
+    // The oldest that buzzed first, so a burst shows in the order it arrived.
+    uint8_t target = popup_queue_oldest(is_loaded);
+    if (target == 0)
+    {
+        target = pick_launch_target(may_wait);
+    }
     if (target == 0)
     {
         if ((!may_wait || !bucket_sync_is_currently_syncing) && notification_store_count() == 0)
@@ -2010,17 +2014,14 @@ static void deliver_alert(void)
     if (decision == ALERT_DROP)
     {
         cancel_pending_alert();
+        // The list already shows them, so Back from a card opened later shouldn't bring them up.
+        popup_queue_clear();
         return;
     }
     if (decision == ALERT_HOLD)
     {
         pending_alert_was_held = true;
         pending_alert_held_away = pending_alert_held_away || !list_on_top;
-        if (!popup_session && !list_on_top)
-        {
-            // Remembered for Back even if a newer alert takes its place as the one pending.
-            popup_queue_add(bucket);
-        }
         schedule_alert_retry();
         return;
     }
@@ -2084,14 +2085,20 @@ static uint8_t newest_changed_unread(void)
 }
 
 void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, const uint32_t num_segments,
-                                                    const uint8_t bucket_id)
+                                                    const uint8_t* bucket_ids, const uint16_t bucket_count)
 {
+    // Every alert is queued in the order it buzzed: the screen shows the oldest unseen, Back the next.
+    for (uint16_t i = 0; i < bucket_count; i++)
+    {
+        popup_queue_add(bucket_ids[i]);
+    }
+
     if (waiting_for_launch_target)
     {
-        // A launch bucket the phone already sent with the hello stays the target.
-        if (launch_target_bucket == 0)
+        // A launch bucket the phone already sent with the hello stays the fallback target.
+        if (launch_target_bucket == 0 && bucket_count > 0)
         {
-            launch_target_bucket = bucket_id;
+            launch_target_bucket = bucket_ids[0];
         }
         // Vibrate when the notification is actually on screen, like a PebbleOS popup.
         const uint32_t copied = num_segments < MAX_DEFERRED_VIBE_SEGMENTS ? num_segments : MAX_DEFERRED_VIBE_SEGMENTS;
@@ -2103,21 +2110,30 @@ void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, c
     play_vibration(durations, num_segments);
 
     // A vibration means "this is a new notification the user should see" (muted/silent ones never
-    // vibrate). Bring the one the phone says buzzed to the screen, else guess the newest such notification.
-    const NotificationItem* buzzed = bucket_id != 0 ? notification_store_item_by_bucket(bucket_id) : NULL;
-    uint8_t target = buzzed != NULL && buzzed->loaded ? bucket_id : newest_changed_unread();
-    if (target == 0)
+    // vibrate). Without word from the phone on which one buzzed, guess the newest such notification.
+    if (popup_queue_oldest(is_loaded) == 0)
     {
-        target = notification_store_newest(true);
+        const uint8_t guess = newest_changed_unread();
+        popup_queue_add(guess != 0 ? guess : notification_store_newest(true));
     }
+    const uint8_t target = popup_queue_oldest(is_loaded);
     if (target == 0)
     {
         return;
     }
 
-    if (popup_session)
+    const uint8_t current = detail_window_is_open() ? detail_window_current_bucket() : 0;
+    if (current != 0 && popup_queue_contains(current))
     {
-        popup_queue_add(target);
+        // The card on screen hasn't been seen yet: it stays, and the new alert waits its turn for Back.
+        for (uint16_t i = 0; i < bucket_count; i++)
+        {
+            if (bucket_ids[i] == current)
+            {
+                restart_popup_seen_timer();
+            }
+        }
+        return;
     }
 
     unacknowledged_alert_bucket = target;
