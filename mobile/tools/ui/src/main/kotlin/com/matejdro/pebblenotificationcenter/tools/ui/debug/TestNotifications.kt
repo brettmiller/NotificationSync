@@ -92,6 +92,7 @@ object TestNotifications {
    internal const val REPLY_KEY = "reply"
 
    private val nextId = AtomicInteger(FIRST_ID)
+   private val nextNumber = AtomicInteger(1)
    private val handler = Handler(Looper.getMainLooper())
    private val posted = mutableSetOf<Int>()
 
@@ -118,6 +119,7 @@ object TestNotifications {
          posted.forEach { manager.cancel(it) }
          posted.clear()
       }
+      nextNumber.set(1)
       logcat(TAG) { "Cleared all test notifications" }
    }
 
@@ -125,20 +127,24 @@ object TestNotifications {
    private fun post(context: Context, type: TestType, look: TestAppLook) {
       createChannels(context)
       val id = nextId.getAndIncrement()
-      logcat(TAG) { "Posting #$id ${type.name} as ${look.label}" }
+      val label = nextLabel(look)
+      logcat(TAG) { "Posting #$id ${type.name} as $label" }
       when (type) {
-         TestType.CHAT -> notify(context, id, chat(context, id, look, group = false))
-         TestType.GROUP_CHAT -> notify(context, id, chat(context, id, look, group = true))
-         TestType.PHOTO -> notify(context, id, photo(context, id, look))
-         TestType.EMAIL -> notify(context, id, email(context, id, look))
-         TestType.LONG_TEXT -> notify(context, id, longText(context, id, look))
-         TestType.CALENDAR -> notify(context, id, calendar(context, id, look))
-         TestType.SILENT -> notify(context, id, silent(context, id, look))
-         TestType.STACK -> stack(context, id, look)
-         TestType.EDITED -> edited(context, id, look)
-         TestType.PROGRESS -> progress(context, id, look, 0)
+         TestType.CHAT -> notify(context, id, chat(context, id, look, label, group = false))
+         TestType.GROUP_CHAT -> notify(context, id, chat(context, id, look, label, group = true))
+         TestType.PHOTO -> notify(context, id, photo(context, id, look, label))
+         TestType.EMAIL -> notify(context, id, email(context, id, look, label))
+         TestType.LONG_TEXT -> notify(context, id, longText(context, id, look, label))
+         TestType.CALENDAR -> notify(context, id, calendar(context, id, look, label))
+         TestType.SILENT -> notify(context, id, silent(context, id, look, label))
+         TestType.STACK -> stack(context, id, look, label)
+         TestType.EDITED -> edited(context, id, look, label)
+         TestType.PROGRESS -> progress(context, id, look, label, 0)
       }
    }
+
+   /** First line of the body so same-looking test notifications can be told apart, and their order checked, on the watch. */
+   private fun nextLabel(look: TestAppLook): String = "${look.label} #${nextNumber.getAndIncrement()}"
 
    private fun createChannels(context: Context) {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -184,7 +190,7 @@ object TestNotifications {
          )
    }
 
-   private fun chat(context: Context, id: Int, look: TestAppLook, group: Boolean): NotificationCompat.Builder {
+   private fun chat(context: Context, id: Int, look: TestAppLook, label: String, group: Boolean): NotificationCompat.Builder {
       val me = Person.Builder().setName("You").setKey("me").build()
       val alex = Person.Builder().setName("Alex Rivera").setKey("alex").setImportant(true).build()
       val sam = Person.Builder().setName("Sam").setKey("sam").build()
@@ -194,10 +200,10 @@ object TestNotifications {
          style.setConversationTitle("Weekend hike 🥾").setGroupConversation(true)
          style.addMessage("Who's in for Saturday?", now - 120_000, alex)
          style.addMessage("Me! What time?", now - 60_000, sam)
-         style.addMessage("8am at the trailhead, bring water 💧", now, alex)
+         style.addMessage("$label\n8am at the trailhead, bring water 💧", now, alex)
       } else {
          style.addMessage("Hey, are you around?", now - 60_000, alex)
-         style.addMessage("Want to grab lunch at 12:30? 🍜", now, alex)
+         style.addMessage("$label\nWant to grab lunch at 12:30? 🍜", now, alex)
       }
       val shortcutId = publishShortcut(context, look, if (group) "group" else "chat", if (group) "Weekend hike" else "Alex Rivera")
       return base(context, id, look, if (group) TestType.GROUP_CHAT else TestType.CHAT)
@@ -232,11 +238,11 @@ object TestNotifications {
       return id
    }
 
-   private fun photo(context: Context, id: Int, look: TestAppLook): NotificationCompat.Builder {
+   private fun photo(context: Context, id: Int, look: TestAppLook, label: String): NotificationCompat.Builder {
       val picture = samplePicture()
       return base(context, id, look, TestType.PHOTO)
          .setContentTitle("Jordan")
-         .setContentText("📷 Sent a photo: sunset from the pier")
+         .setContentText("$label\n📷 Sent a photo: sunset from the pier")
          .setLargeIcon(picture)
          .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?))
          .setCategory(NotificationCompat.CATEGORY_SOCIAL)
@@ -244,16 +250,16 @@ object TestNotifications {
          .addAction(simpleAction(context, id, look, TestType.PHOTO, "❤️ Love", "love"))
    }
 
-   private fun email(context: Context, id: Int, look: TestAppLook): NotificationCompat.Builder {
+   private fun email(context: Context, id: Int, look: TestAppLook, label: String): NotificationCompat.Builder {
       return base(context, id, look, TestType.EMAIL)
          .setContentTitle("Taylor from Acme Co.")
-         .setContentText("Quarterly report draft")
+         .setContentText("$label\nQuarterly report draft")
          .setSubText("work@example.com")
          .setStyle(
             NotificationCompat.BigTextStyle()
                .setBigContentTitle("Taylor from Acme Co.")
                .bigText(
-                  "Quarterly report draft\nHi! I've attached the draft of the quarterly report. Could you take a " +
+                  "$label\nQuarterly report draft\nHi! I've attached the draft of the quarterly report. Could you take a " +
                      "look at the numbers on page 3 before Friday? Thanks!"
                )
          )
@@ -263,12 +269,12 @@ object TestNotifications {
          .addAction(simpleAction(context, id, look, TestType.EMAIL, "Delete", "delete"))
    }
 
-   private fun longText(context: Context, id: Int, look: TestAppLook): NotificationCompat.Builder {
+   private fun longText(context: Context, id: Int, look: TestAppLook, label: String): NotificationCompat.Builder {
       val text = (1..8).joinToString("\n\n") { paragraph ->
          "Paragraph $paragraph. This is a long notification to test scrolling on the watch. " +
             "It keeps going so you can check that the text wraps, scrolls smoothly and loads the rest " +
             "when you reach the end. Emoji too: ☀️🌧️⚡"
-      }
+      }.let { "$label\n$it" }
       return base(context, id, look, TestType.LONG_TEXT)
          .setContentTitle("Long notification")
          .setContentText(text.take(80))
@@ -276,35 +282,36 @@ object TestNotifications {
          .addAction(simpleAction(context, id, look, TestType.LONG_TEXT, "Mark as read", "read"))
    }
 
-   private fun calendar(context: Context, id: Int, look: TestAppLook): NotificationCompat.Builder {
+   private fun calendar(context: Context, id: Int, look: TestAppLook, label: String): NotificationCompat.Builder {
       return base(context, id, look, TestType.CALENDAR)
          .setSmallIcon(IconCompat.createWithResource(context, android.R.drawable.ic_menu_my_calendar))
          .setContentTitle("Dentist appointment")
-         .setContentText("In 15 minutes · 3:00 – 3:45 PM · 12 Main St")
+         .setContentText("$label\nIn 15 minutes · 3:00 – 3:45 PM · 12 Main St")
          .setCategory(NotificationCompat.CATEGORY_EVENT)
          .addAction(simpleAction(context, id, look, TestType.CALENDAR, "Snooze 5 min", "snooze"))
          .addAction(simpleAction(context, id, look, TestType.CALENDAR, "Dismiss", "dismiss"))
    }
 
-   private fun silent(context: Context, id: Int, look: TestAppLook): NotificationCompat.Builder {
+   private fun silent(context: Context, id: Int, look: TestAppLook, label: String): NotificationCompat.Builder {
       return base(context, id, look, TestType.SILENT, CHANNEL_SILENT)
          .setContentTitle("Silent notification")
-         .setContentText("Posted on a low-priority channel, so the watch shouldn't buzz or pop up for it.")
+         .setContentText("$label\nPosted on a low-priority channel, so the watch shouldn't buzz or pop up for it.")
          .setPriority(NotificationCompat.PRIORITY_LOW)
          .addAction(simpleAction(context, id, look, TestType.SILENT, "Mark as read", "read"))
    }
 
-   private fun stack(context: Context, firstId: Int, look: TestAppLook) {
+   private fun stack(context: Context, firstId: Int, look: TestAppLook, firstLabel: String) {
       val group = "test_stack_${look.name}_$firstId"
       val senders = listOf("Mia" to "Running 5 min late", "Noah" to "Got the tickets 🎟️", "Ava" to "Call me when free")
       senders.take(STACK_SIZE).forEachIndexed { index, (name, text) ->
          val id = if (index == 0) firstId else nextId.getAndIncrement()
+         val label = if (index == 0) firstLabel else nextLabel(look)
          notify(
             context,
             id,
             base(context, id, look, TestType.STACK)
                .setContentTitle(name)
-               .setContentText(text)
+               .setContentText("$label\n$text")
                .setGroup(group)
                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                .addAction(replyAction(context, id, look, TestType.STACK))
@@ -326,24 +333,24 @@ object TestNotifications {
       )
    }
 
-   private fun edited(context: Context, id: Int, look: TestAppLook) {
+   private fun edited(context: Context, id: Int, look: TestAppLook, label: String) {
       val builder = base(context, id, look, TestType.EDITED)
          .setContentTitle("Chris")
-         .setContentText("Meeting moved to 3pm")
+         .setContentText("$label\nMeeting moved to 3pm")
          .addAction(simpleAction(context, id, look, TestType.EDITED, "Mark as read", "read"))
       notify(context, id, builder)
       handler.postDelayed(
          {
             if (synchronized(posted) { id in posted }) {
                logcat(TAG) { "Editing #$id" }
-               notify(context, id, builder.setContentText("Meeting moved to 3:30pm (edited)").setOnlyAlertOnce(true))
+               notify(context, id, builder.setContentText("$label\nMeeting moved to 3:30pm (edited)").setOnlyAlertOnce(true))
             }
          },
          EDIT_DELAY_MS
       )
    }
 
-   private fun progress(context: Context, id: Int, look: TestAppLook, step: Int) {
+   private fun progress(context: Context, id: Int, look: TestAppLook, label: String, step: Int) {
       if (step > 0 && synchronized(posted) { id !in posted }) {
          return
       }
@@ -356,7 +363,7 @@ object TestNotifications {
             )
          )
          .setContentTitle(if (done) "Download complete" else "Downloading holiday-photos.zip")
-         .setContentText(if (done) "holiday-photos.zip · 48 MB" else "${step * 100 / PROGRESS_STEPS}%")
+         .setContentText(if (done) "$label\nholiday-photos.zip · 48 MB" else "$label\n${step * 100 / PROGRESS_STEPS}%")
          .setOnlyAlertOnce(true)
          .setOngoing(!done)
       if (!done) {
@@ -365,7 +372,7 @@ object TestNotifications {
       }
       notify(context, id, builder)
       if (!done) {
-         handler.postDelayed({ progress(context, id, look, step + 1) }, PROGRESS_STEP_MS)
+         handler.postDelayed({ progress(context, id, look, label, step + 1) }, PROGRESS_STEP_MS)
       }
    }
 
