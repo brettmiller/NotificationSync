@@ -730,16 +730,16 @@ class NotificationProcessor(
       return notificationIdsByKeys[key]?.let { notifications[it] }
    }
 
-   override fun pollNextVibration(): IntArray? {
-      return nextVibration.getAndSet(null)?.takeIf { it.isCurrent() }?.pattern
+   override fun pollNextVibration(): NextVibration? {
+      return nextVibration.getAndSet(null)?.takeIf { it.isCurrent() }?.let { NextVibration(it.pattern, it.bucketId) }
    }
 
    fun peekNextVibration(): IntArray? {
       return nextVibration.get()?.takeIf { it.isCurrent() }?.pattern
    }
 
-   override fun resetNextVibration(value: IntArray) {
-      nextVibration.compareAndSet(null, PendingVibration(value, null, System.currentTimeMillis()))
+   override fun resetNextVibration(value: NextVibration) {
+      nextVibration.compareAndSet(null, PendingVibration(value.pattern, value.bucketId, System.currentTimeMillis()))
    }
 
    /**

@@ -12,6 +12,7 @@ import com.matejdro.pebble.bluetooth.common.util.writeUByte
 import com.matejdro.pebble.bluetooth.common.util.writeUShort
 import com.matejdro.pebblenotificationcenter.bluetooth.images.DrawableExtractor
 import com.matejdro.pebblenotificationcenter.notification.ActionOrderRepository
+import com.matejdro.pebblenotificationcenter.notification.NextVibration
 import com.matejdro.pebblenotificationcenter.notification.NotificationRepository
 import com.matejdro.pebblenotificationcenter.notification.NotificationServiceController
 import com.matejdro.pebblenotificationcenter.notification.model.Action
@@ -84,7 +85,7 @@ class NotificationDetailsPusherImpl(
       markAsRead: Boolean,
       includeVibration: Boolean,
    ) {
-      var vibrationPattern: IntArray? = null
+      var vibration: NextVibration? = null
       var vibrationGeneration = 0L
       try {
          val notification = liveNotificationForDetails(bucketId) ?: return
@@ -92,8 +93,8 @@ class NotificationDetailsPusherImpl(
             notificationRepository.markAsRead(bucketId)
          }
          if (includeVibration) {
-            vibrationPattern = notificationRepository.pollNextVibration()
-            if (vibrationPattern != null) vibrationGeneration = vibrationSequence.incrementAndGet()
+            vibration = notificationRepository.pollNextVibration()
+            if (vibration != null) vibrationGeneration = vibrationSequence.incrementAndGet()
          }
 
          val detailsPackets = createDetailsPackets(
@@ -124,12 +125,12 @@ class NotificationDetailsPusherImpl(
          }
          queue.sendPackets(detailsPackets.packets, priority)
 
-         if (vibrationGeneration == vibrationSequence.get()) pushVibration(vibrationPattern)
+         if (vibrationGeneration == vibrationSequence.get()) pushVibration(vibration)
       } catch (e: CancellationException) {
-         vibrationPattern?.let(notificationRepository::resetNextVibration)
+         vibration?.let(notificationRepository::resetNextVibration)
          throw e
       } catch (e: Exception) {
-         vibrationPattern?.let(notificationRepository::resetNextVibration)
+         vibration?.let(notificationRepository::resetNextVibration)
          errorReporter.report(UnknownCauseException("Failed to push notification details", e))
       }
    }
@@ -450,31 +451,32 @@ class NotificationDetailsPusherImpl(
    // Magic numbers are a whole point of this function (protocol constants).
    // Use is not required for memory-only Buffer
    @Suppress("MagicNumber", "MissingUseCall")
-   private fun pushVibration(vibrationPattern: IntArray?) {
-      logcat { "Next vibration: ${vibrationPattern?.contentToString() ?: "null"}" }
-      if (vibrationPattern == null) {
+   private fun pushVibration(vibration: NextVibration?) {
+      logcat { "Next vibration: ${vibration?.pattern?.contentToString() ?: "null"} for ${vibration?.bucketId}" }
+      if (vibration == null) {
          return
       }
 
       previousVibrationSendingJob?.cancel()
       previousVibrationSendingJob = scope.launch {
          val buffer = Buffer()
-         for (entry in vibrationPattern) {
+         for (entry in vibration.pattern) {
             buffer.writeUShort(entry.toUShort())
          }
 
-         val packet = mapOf(
+         val packet = listOfNotNull(
             0u to PebbleDictionaryItem.UInt8(7u),
-            1u to PebbleDictionaryItem.Bytes(buffer.readByteArray())
-         )
+            1u to PebbleDictionaryItem.Bytes(buffer.readByteArray()),
+            vibration.bucketId?.let { 2u to PebbleDictionaryItem.UInt8(it.toUByte()) },
+         ).toMap()
          @Suppress("SuspendFunSwallowedCancellation") // Reset vibration before re-throwing
          try {
             queue.sendPacket(packet, priority = PRIORITY_VIBRATION)
          } catch (e: CancellationException) {
-            notificationRepository.resetNextVibration(vibrationPattern)
+            notificationRepository.resetNextVibration(vibration)
             throw e
          } catch (e: Exception) {
-            notificationRepository.resetNextVibration(vibrationPattern)
+            notificationRepository.resetNextVibration(vibration)
             errorReporter.report(UnknownCauseException("Failed to send vibration", e))
          }
       }

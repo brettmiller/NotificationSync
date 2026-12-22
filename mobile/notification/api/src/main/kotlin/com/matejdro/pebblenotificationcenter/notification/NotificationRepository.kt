@@ -5,12 +5,12 @@ import com.matejdro.pebblenotificationcenter.notification.model.ProcessedNotific
 interface NotificationRepository {
    fun getAllActiveNotifications(): Collection<ProcessedNotification>
    fun getNotification(bucketId: Int): ProcessedNotification?
-   fun pollNextVibration(): IntArray?
+   fun pollNextVibration(): NextVibration?
 
    /**
     * If the next vibration is null, re-set it to the set value
     */
-   fun resetNextVibration(value: IntArray)
+   fun resetNextVibration(value: NextVibration)
 
    suspend fun markAsRead(bucketId: Int)
 
@@ -22,3 +22,8 @@ interface NotificationRepository {
     */
    suspend fun dismissFromWatch(bucketId: Int): Boolean
 }
+
+/**
+ * [bucketId] is the notification that buzzed, so the watch shows that one instead of guessing.
+ */
+class NextVibration(val pattern: IntArray, val bucketId: Int?)

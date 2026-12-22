@@ -931,6 +931,7 @@ class NotificationDetailsPusherImplTest {
       sender.pauseSending = true
 
       notificationRepository.nextVibration = intArrayOf(10, 10, 10, 10)
+      notificationRepository.nextVibrationBucketId = 12
 
       notificationRepository.putNotification(
          12,
@@ -952,6 +953,7 @@ class NotificationDetailsPusherImplTest {
       runCurrent()
 
       notificationRepository.nextVibration shouldBe intArrayOf(10, 10, 10, 10)
+      notificationRepository.nextVibrationBucketId shouldBe 12
    }
 
    @Test

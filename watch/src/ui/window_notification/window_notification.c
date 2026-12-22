@@ -2083,10 +2083,16 @@ static uint8_t newest_changed_unread(void)
     return best;
 }
 
-void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, const uint32_t num_segments)
+void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, const uint32_t num_segments,
+                                                    const uint8_t bucket_id)
 {
     if (waiting_for_launch_target)
     {
+        // A launch bucket the phone already sent with the hello stays the target.
+        if (launch_target_bucket == 0)
+        {
+            launch_target_bucket = bucket_id;
+        }
         // Vibrate when the notification is actually on screen, like a PebbleOS popup.
         const uint32_t copied = num_segments < MAX_DEFERRED_VIBE_SEGMENTS ? num_segments : MAX_DEFERRED_VIBE_SEGMENTS;
         memcpy(deferred_vibration, durations, copied * sizeof(uint32_t));
@@ -2097,8 +2103,9 @@ void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, c
     play_vibration(durations, num_segments);
 
     // A vibration means "this is a new notification the user should see" (muted/silent ones never
-    // vibrate). Bring the newest such notification to the screen.
-    uint8_t target = newest_changed_unread();
+    // vibrate). Bring the one the phone says buzzed to the screen, else guess the newest such notification.
+    const NotificationItem* buzzed = bucket_id != 0 ? notification_store_item_by_bucket(bucket_id) : NULL;
+    uint8_t target = buzzed != NULL && buzzed->loaded ? bucket_id : newest_changed_unread();
     if (target == 0)
     {
         target = notification_store_newest(true);

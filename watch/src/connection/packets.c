@@ -480,7 +480,9 @@ static void receive_vibrate_packet(const DictionaryIterator* iterator)
         segments[i] = read_uint16_from_byte_array(data->value->data, i * 2);
     }
 
-    window_notification_ui_play_or_defer_vibration(segments, num_segments);
+    // Older phone apps send no bucket ID; 0 lets the watch guess the target as before.
+    const Tuple* bucket = dict_find(iterator, 2);
+    window_notification_ui_play_or_defer_vibration(segments, num_segments, bucket != NULL ? bucket->value->uint8 : 0);
 }
 
 static void receive_submenu_packet(const DictionaryIterator* iterator)

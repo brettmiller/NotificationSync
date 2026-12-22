@@ -363,20 +363,23 @@ class WatchappConnectionImpl(
    // Use is not required for memory-only Buffer
    @Suppress("MagicNumber", "MissingUseCall")
    private suspend fun pushVibration() {
-      val vibrationPattern = notificationRepository.pollNextVibration()
-      logcat { "Next vibration after packets change: ${vibrationPattern?.contentToString() ?: "null"}" }
-      if (vibrationPattern == null) {
+      val vibration = notificationRepository.pollNextVibration()
+      logcat {
+         "Next vibration after packets change: ${vibration?.pattern?.contentToString() ?: "null"} for ${vibration?.bucketId}"
+      }
+      if (vibration == null) {
          return
       }
 
       val buffer = Buffer()
-      for (entry in vibrationPattern) {
+      for (entry in vibration.pattern) {
          buffer.writeUShort(entry.toUShort())
       }
 
-      val packet = mapOf(
+      val packet = mapOfNotNull(
          0u to PebbleDictionaryItem.UInt8(7u),
-         1u to PebbleDictionaryItem.Bytes(buffer.readByteArray())
+         1u to PebbleDictionaryItem.Bytes(buffer.readByteArray()),
+         vibration.bucketId?.let { 2u to PebbleDictionaryItem.UInt8(it.toUByte()) },
       )
       packetQueue.sendPacket(packet, priority = PRIORITY_VIBRATION)
    }

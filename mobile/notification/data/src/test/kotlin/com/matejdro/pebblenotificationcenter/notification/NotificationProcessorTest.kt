@@ -581,7 +581,7 @@ class NotificationProcessorTest {
       processor.onNotificationPosted(notification)
 
       openController.watchappOpened shouldBe true
-      processor.pollNextVibration().shouldNotBeNull().toList().shouldContainExactly(
+      processor.pollNextVibration().shouldNotBeNull().pattern.toList().shouldContainExactly(
          50, 50, 50, 50, 50, 50, 50, 50, 50, 50
       )
       processor.getNotificationByKey("key").shouldNotBeNull()
@@ -1193,7 +1193,7 @@ class NotificationProcessorTest {
       processor.onNotificationPosted(notification)
 
       openController.watchappOpened shouldBe true
-      processor.pollNextVibration().shouldNotBeNull().toList().shouldContainExactly(10, 20, 30, 40)
+      processor.pollNextVibration().shouldNotBeNull().pattern.toList().shouldContainExactly(10, 20, 30, 40)
    }
 
    @Test
@@ -1217,7 +1217,7 @@ class NotificationProcessorTest {
       processor.onNotificationPosted(notification)
 
       openController.watchappOpened shouldBe true
-      processor.pollNextVibration().shouldNotBeNull().toList().shouldContainExactly(
+      processor.pollNextVibration().shouldNotBeNull().pattern.toList().shouldContainExactly(
          1, 2, 3, 4
       )
    }
@@ -1963,18 +1963,18 @@ class NotificationProcessorTest {
 
    @Test
    fun `It should vibrate when the next vibration is manually set`() = runTest {
-      processor.resetNextVibration(intArrayOf(1, 2, 3))
+      processor.resetNextVibration(NextVibration(intArrayOf(1, 2, 3), null))
 
-      processor.pollNextVibration() shouldBe intArrayOf(1, 2, 3)
+      processor.pollNextVibration()?.pattern shouldBe intArrayOf(1, 2, 3)
       processor.pollNextVibration() shouldBe null
    }
 
    @Test
    fun `resetNextVibration should not override existing vibration pattern`() = runTest {
-      processor.resetNextVibration(intArrayOf(1, 2, 3))
-      processor.resetNextVibration(intArrayOf(3, 2, 1))
+      processor.resetNextVibration(NextVibration(intArrayOf(1, 2, 3), null))
+      processor.resetNextVibration(NextVibration(intArrayOf(3, 2, 1), null))
 
-      processor.pollNextVibration() shouldBe intArrayOf(1, 2, 3)
+      processor.pollNextVibration()?.pattern shouldBe intArrayOf(1, 2, 3)
    }
 
    @Test

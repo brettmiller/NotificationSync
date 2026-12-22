@@ -35,7 +35,7 @@ void window_notification_ui_on_phone_answered(void);
 void window_notification_ui_open_phone_launch_detail(uint8_t bucket_id);
 
 /** Phone asked us to vibrate for a new notification. */
-void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, uint32_t num_segments);
+void window_notification_ui_play_or_defer_vibration(const uint32_t* durations, uint32_t num_segments, uint8_t bucket_id);
 
 /** The user dismissed this notification from the watch and the request reached the phone. */
 void window_notification_ui_on_dismiss_sent(uint8_t bucket_id);
