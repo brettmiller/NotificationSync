@@ -1021,8 +1021,19 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     // A little breathing room between the icon and the text.
     const int16_t icon_gap = 5;
     const int16_t text_left = inset + (icon_size.w > 25 ? icon_size.w : 25) + icon_gap;
-    // A closed stack keeps room on the right for its count.
-    const int16_t right_room = PBL_IF_ROUND_ELSE(inset, 5) + (row->kind == ROW_STACK ? 22 : 0);
+    // A closed stack keeps room on the right for its count; the box grows past 16 px only for counts that need it.
+    char count[6];
+    snprintf(count, sizeof(count), "%d", row->count);
+    const GFont count_font = card_gothic(list_style.header_points, true);
+    const int16_t count_height = list_style.header_points + 4;
+    int16_t count_width = 16;
+    if (row->kind == ROW_STACK)
+    {
+        const int16_t needed = graphics_text_layout_get_content_size(count, count_font, GRect(0, 0, 100, count_height),
+                                                                     GTextOverflowModeFill, GTextAlignmentRight).w + 2;
+        count_width = needed > count_width ? needed : count_width;
+    }
+    const int16_t right_room = PBL_IF_ROUND_ELSE(inset, 5) + (row->kind == ROW_STACK ? 22 + count_width - 16 : 0);
     const GRect text_box = grect_inset(bounds, GEdgeInsets(0, right_room, 0, text_left));
     const GFont title_font = card_gothic(list_style.title_points, true);
     const GFont subtitle_font = card_gothic(list_style.subtitle_points, false);
@@ -1093,13 +1104,10 @@ static void draw_item_row(GContext* ctx, const Layer* cell_layer, const GRect bo
     if (row->kind == ROW_STACK)
     {
         // A closed stack: how many notifications it holds, with a caret to open it.
-        char count[6];
-        snprintf(count, sizeof(count), "%d", row->count);
-        const GFont font = card_gothic(list_style.header_points, true);
-        const int16_t text_height = list_style.header_points + 4;
         const int16_t right = bounds.size.w - PBL_IF_ROUND_ELSE(inset, 5);
         const int16_t middle = bounds.size.h / 2;
-        graphics_draw_text(ctx, count, font, GRect(right - 26, middle - text_height / 2 - 1, 16, text_height),
+        graphics_draw_text(ctx, count, count_font,
+                           GRect(right - 10 - count_width, middle - count_height / 2 - 1, count_width, count_height),
                            GTextOverflowModeFill,
                            GTextAlignmentRight, NULL);
         graphics_context_set_fill_color(ctx, highlighted ? PBL_IF_COLOR_ELSE(GColorWhite, theme_bg()) : theme_fg());
